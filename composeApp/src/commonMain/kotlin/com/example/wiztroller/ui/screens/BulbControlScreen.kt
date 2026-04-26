@@ -288,21 +288,21 @@ private fun BrightnessControlCard(
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
-            Slider(
-                value = brightness.toFloat(),
-                onValueChange = { value -> onBrightnessChange(value.toInt()) },
-                valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
-                steps = 0,
-                enabled = enabled,
-                colors = SliderDefaults.colors(
-                    thumbColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    activeTrackColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                    disabledThumbColor = MaterialTheme.colorScheme.outlineVariant,
-                    disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+             Slider(
+                 value = brightness.toFloat(),
+                 onValueChange = { value -> onBrightnessChange(value.toInt()) },
+                 valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
+                 steps = 90, // 90 steps for smooth 1% increments
+                 enabled = enabled,
+                 colors = SliderDefaults.colors(
+                     thumbColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                     activeTrackColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                     inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                     disabledThumbColor = MaterialTheme.colorScheme.outlineVariant,
+                     disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                 ),
+                 modifier = Modifier.fillMaxWidth()
+             )
         }
     }
 }
@@ -366,39 +366,40 @@ private fun TemperatureControlCard(
             }
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Gradient track
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(8.dp)
-                    .clip(RoundedCornerShape(4.dp))
-                    .background(
-                        brush = Brush.horizontalGradient(
-                            colors = listOf(
-                                Color(0xFFFF8A65),
-                                Color(0xFFFFCC80),
-                                Color(0xFFFFF9C4),
-                                Color(0xFFE1F5FE),
-                                Color(0xFF81D4FA)
-                            )
-                        )
-                    )
-            )
+             // Gradient track - pre-calculated colors for better performance
+             val gradientColors = remember {
+                 listOf(
+                     Color(0xFFFF8A65), // warm (2700K)
+                     Color(0xFFFFCC80),
+                     Color(0xFFFFF9C4),
+                     Color(0xFFE1F5FE),
+                     Color(0xFF81D4FA)  // cool (6500K)
+                 )
+             }
+             Box(
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .height(8.dp)
+                     .clip(RoundedCornerShape(4.dp))
+                     .background(
+                         brush = Brush.horizontalGradient(colors = gradientColors)
+                     )
+             )
             Spacer(modifier = Modifier.height(4.dp))
-            Slider(
-                value = temperature.toFloat(),
-                onValueChange = { value -> onTemperatureChange(value.toInt()) },
-                valueRange = minTemp.toFloat()..maxTemp.toFloat(),
-                steps = (maxTemp - minTemp) / 100 - 1,
-                enabled = enabled,
-                colors = SliderDefaults.colors(
-                    thumbColor = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
-                    activeTrackColor = Color.Transparent,
-                    inactiveTrackColor = Color.Transparent,
-                    disabledThumbColor = MaterialTheme.colorScheme.outlineVariant
-                ),
-                modifier = Modifier.fillMaxWidth()
-            )
+             Slider(
+                 value = temperature.toFloat(),
+                 onValueChange = { value -> onTemperatureChange(value.toInt()) },
+                 valueRange = minTemp.toFloat()..maxTemp.toFloat(),
+                 steps = (maxTemp - minTemp) / 100, // Smooth 100K steps
+                 enabled = enabled,
+                 colors = SliderDefaults.colors(
+                     thumbColor = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
+                     activeTrackColor = Color.Transparent,
+                     inactiveTrackColor = Color.Transparent,
+                     disabledThumbColor = MaterialTheme.colorScheme.outlineVariant
+                 ),
+                 modifier = Modifier.fillMaxWidth()
+             )
         }
     }
 }

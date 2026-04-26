@@ -495,18 +495,18 @@ private fun GlobalControlsCard(
                     )
                 }
                 Spacer(modifier = Modifier.height(8.dp))
-                Slider(
-                    value = globalBrightness.toFloat(),
-                    onValueChange =  { value -> onGlobalBrightnessChange(value.toInt()) } ,
-                    valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
-                    steps = 0,
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+                 Slider(
+                     value = globalBrightness.toFloat(),
+                     onValueChange =  { value -> onGlobalBrightnessChange(value.toInt()) } ,
+                     valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
+                     steps = 90, // 90 steps for smooth 1% increments
+                     colors = SliderDefaults.colors(
+                         thumbColor = MaterialTheme.colorScheme.primary,
+                         activeTrackColor = MaterialTheme.colorScheme.primary,
+                         inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                     ),
+                     modifier = Modifier.fillMaxWidth()
+                 )
             }
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -566,18 +566,18 @@ private fun GlobalControlsCard(
                             )
                     )
                     Spacer(modifier = Modifier.height(4.dp))
-                    Slider(
-                        value = globalTemp.toFloat(),
-                        onValueChange =  { value -> onGlobalTempChange(value.toInt()) } ,
-                        valueRange = 2700f..6500f,
-                        steps = (6500 - 2700) / 100 - 1, // Steps of 100 (38 steps)
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.secondary,
-                            activeTrackColor = Color.Transparent,
-                            inactiveTrackColor = Color.Transparent
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                     Slider(
+                         value = globalTemp.toFloat(),
+                         onValueChange =  { value -> onGlobalTempChange(value.toInt()) } ,
+                         valueRange = 2700f..6500f,
+                         steps = (6500 - 2700) / 100, // Smooth 100K steps
+                         colors = SliderDefaults.colors(
+                             thumbColor = MaterialTheme.colorScheme.secondary,
+                             activeTrackColor = Color.Transparent,
+                             inactiveTrackColor = Color.Transparent
+                         ),
+                         modifier = Modifier.fillMaxWidth()
+                     )
                 }
             }
         }

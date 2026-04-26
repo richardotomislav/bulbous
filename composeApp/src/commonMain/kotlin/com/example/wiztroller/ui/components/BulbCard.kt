@@ -116,23 +116,23 @@ fun BulbCard(
         Column(
             modifier = Modifier.fillMaxWidth()
         ) {
-            // Subtle gradient glow overlay when ON
-            if (bulb.state) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(100.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    animatedBulbColor.copy(alpha = glowAlpha),
-                                    Color.Transparent
-                                )
-                            ),
-                            shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-                        )
-                )
-            }
+             // Subtle gradient glow overlay when ON
+             if (bulb.state) {
+                 Box(
+                     modifier = Modifier
+                         .fillMaxWidth()
+                         .height(32.dp) // Reduced from 100.dp to 32.dp
+                         .background(
+                             brush = Brush.verticalGradient(
+                                 colors = listOf(
+                                     animatedBulbColor.copy(alpha = glowAlpha),
+                                     Color.Transparent
+                                 )
+                             ),
+                             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+                         )
+                 )
+             }
 
             Row(
                 modifier = Modifier
@@ -264,19 +264,20 @@ fun BulbCard(
                 }
             }
 
-            // Brightness Slider - always visible, disabled when bulb is off
-            Slider(
-                value = localDimming.toFloat(),
-                onValueChange = { value ->
-                    localDimming = value.toInt()
-                    onBrightnessChange(value.toInt())
-                },
-                valueRange = 10f..100f,
-                enabled = bulb.state,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 24.dp, vertical = 8.dp)
-            )
+             // Brightness Slider - always visible, disabled when bulb is off
+             Slider(
+                 value = localDimming.toFloat(),
+                 onValueChange = { value ->
+                     localDimming = value.toInt()
+                     onBrightnessChange(value.toInt())
+                 },
+                 valueRange = 10f..100f,
+                 steps = 90, // 90 steps for smooth 1% increments
+                 enabled = bulb.state,
+                 modifier = Modifier
+                     .fillMaxWidth()
+                     .padding(horizontal = 24.dp, vertical = 8.dp)
+             )
         }
     }
 }
