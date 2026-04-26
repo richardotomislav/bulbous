@@ -1,324 +1,355 @@
-package com.example.wiztroller.repository
-
-import com.example.wiztroller.AppLogger
-import com.example.wiztroller.BulbStorage
-import com.example.wiztroller.StoredBulbData
-import com.example.wiztroller.model.WizBulb
-import com.example.wiztroller.protocol.WizProtocol
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
-
-/**
- * Single source of truth for bulb state.
- * All operations enforce Dispatchers.IO for network calls.
- * Bulbs are keyed by MAC address (stable across IP changes).
- * 
- * Uses optional BulbStorage for persistence across app restarts.
- */
-class BulbRepository(
-    private val protocol: WizProtocol,
-    private val storage: BulbStorage? = null
-) {
-
-    private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
-    val bulbs: StateFlow<List<WizBulb>> = _bulbs.asStateFlow()
-    
-    private val log = AppLogger(false)
-
-    /**
-     * Load previously stored bulbs from persistence.
-     */
-    suspend fun loadPersistedBulbs() = withContext(Dispatchers.IO) {
-        if (storage == null) return@withContext
-        
-        try {
-            val storedBulbs = storage.loadBulbs()
-            if (storedBulbs.isNotEmpty()) {
-                log.i("BulbRepository", "Loaded ${storedBulbs.size} persisted bulbs")
-                _bulbs.update { existing ->
-                    val existingByMac = existing.associateBy { it.mac }
-                    val merged = mutableListOf<WizBulb>()
-                    existing.forEach { bulb -> merged.add(bulb) }
-                    storedBulbs.forEach { stored ->
-                        if (existingByMac[stored.mac] == null) {
-                            merged.add(stored)
-                        }
-                    }
-                    merged
-                }
-            }
-        } catch (e: Exception) {
-            log.e("BulbRepository", "Failed to load persisted bulbs: ${e.message}", e)
-        }
-    }
-
-    /**
-     * Save current bulb list to persistence.
-     */
-    suspend fun saveBulbs() = withContext(Dispatchers.IO) {
-        if (storage == null) return@withContext
-        
-        try {
-            storage.saveBulbs(_bulbs.value)
-            log.i("BulbRepository", "Saved ${_bulbs.value.size} bulbs to storage")
-        } catch (e: Exception) {
-            log.e("BulbRepository", "Failed to save bulbs: ${e.message}", e)
-        }
-    }
-
-    /**
-     * Discover all WiZ bulbs on the LAN and merge with existing state.
-     * First does UDP broadcast discovery, then checks for any previously known
-     * bulbs that weren't found and tries direct IP queries to their last known addresses.
-     * Preserves user-assigned aliases from previously known bulbs.
-     * 
-     * @param forceRefresh If true, ignores cached/persisted bulbs and does fresh discovery only
-     */
-    suspend fun discoverBulbs(forceRefresh: Boolean = false): List<WizBulb> = withContext(Dispatchers.IO) {
-        log.i("BulbRepository", "Starting discovery (forceRefresh=$forceRefresh)")
-        
-        val discovered = protocol.discover()
-        log.i("BulbRepository", "UDP broadcast found ${discovered.size} bulbs")
-        
-        val knownBulbs = if (!forceRefresh && storage != null) {
-            try {
-                val loaded = storage.loadBulbs()
-                log.i("BulbRepository", "Loaded ${loaded.size} known bulbs from storage")
-                loaded
-            } catch (e: Exception) {
-                log.w("BulbRepository", "Could not load known bulbs: ${e.message}")
-                emptyList()
-            }
-        } else {
-            emptyList()
-        }
-        
-        // Check if any known bulbs weren't found via broadcast
-        val knownMacs = knownBulbs.map { it.mac }.toSet()
-        val discoveredMacs = discovered.map { it.mac }.toSet()
-        val missingMacs = knownMacs - discoveredMacs
-        
-        val foundMissing = mutableListOf<WizBulb>()
-        
-        if (missingMacs.isNotEmpty()) {
-            log.i("BulbRepository", "${missingMacs.size} known bulbs not found via broadcast, trying direct IP queries")
-            
-            for (knownBulb in knownBulbs) {
-                if (knownBulb.mac in missingMacs) {
-                    log.d("BulbRepository", "Trying direct query to ${knownBulb.ip} for MAC ${knownBulb.mac}")
-                    val refreshed = protocol.refreshBulb(knownBulb.ip, knownBulb.mac)
-                    if (refreshed != null) {
-                        log.i("BulbRepository", "Found missing bulb ${knownBulb.mac} at ${knownBulb.ip} via direct query")
-                        foundMissing.add(refreshed.copy(alias = knownBulb.alias))
-                    } else {
-                        log.w("BulbRepository", "Could not reach known bulb ${knownBulb.mac} at ${knownBulb.ip}")
-                    }
-                }
-            }
-        }
-        
-        // Merge all results
-        val allFound = discovered + foundMissing
-        
-        _bulbs.update { existing ->
-            val existingByMac = existing.associateBy { it.mac }
-            allFound.map { newBulb ->
-                val old = existingByMac[newBulb.mac]
-                if (old != null) {
-                    newBulb.copy(alias = old.alias.ifBlank { newBulb.alias })
-                } else {
-                    newBulb
-                }
-            }
-        }
-        
-        // Save the updated list if storage is available
-        if (storage != null) {
-            saveBulbs()
-        }
-        
-        log.i("BulbRepository", "Discovery complete: ${_bulbs.value.size} total bulbs")
-        _bulbs.value
-    }
-
-    /**
-     * Refresh state for a single bulb by MAC.
-     * First tries the current IP, then falls back to stored IP if different.
-     */
-    suspend fun refreshBulb(mac: String) = withContext(Dispatchers.IO) {
-        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
-            log.w("BulbRepository", "refreshBulb: Bulb with MAC $mac not found")
-            return@withContext
-        }
-        
-        log.d("BulbRepository", "Refreshing bulb $mac at ${bulb.ip}")
-        
-        val updated = protocol.refreshBulb(bulb.ip, mac) ?: run {
-            log.w("BulbRepository", "refreshBulb: Could not refresh ${bulb.mac} at ${bulb.ip}, trying stored IPs")
-            
-            if (storage != null) {
-                try {
-                    val storedBulbs = storage.loadBulbs()
-                    val stored = storedBulbs.find { it.mac == mac }
-                    if (stored != null && stored.ip != bulb.ip) {
-                        log.d("BulbRepository", "Trying stored IP ${stored.ip} for $mac")
-                        val fromStored = protocol.refreshBulb(stored.ip, mac)
-                        if (fromStored != null) {
-                            _bulbs.update { list ->
-                                list.map { 
-                                    if (it.mac == mac) it.copy(ip = stored.ip) else it 
-                                }
-                            }
-                            return@withContext
-                        }
-                    }
-                } catch (e: Exception) {
-                    log.e("BulbRepository", "Failed to check stored IP for $mac", e)
-                }
-            }
-            return@withContext
-        }
-        
-        _bulbs.update { list ->
-            list.map { if (it.mac == mac) updated.copy(alias = it.alias) else it }
-        }
-        
-        log.d("BulbRepository", "Refreshed bulb $mac: state=${updated.state}, dimming=${updated.dimming}")
-    }
-
-    /**
-     * Toggle a bulb on/off.
-     */
-    suspend fun toggleBulb(mac: String) = withContext(Dispatchers.IO) {
-        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
-            log.w("BulbRepository", "toggleBulb: Bulb with MAC $mac not found")
-            return@withContext
-        }
-        
-        log.d("BulbRepository", "Toggling bulb $mac (current state: ${bulb.state})")
-        
-        val targetState = !bulb.state
-        val success = if (targetState) {
-            protocol.turnOn(bulb.ip, bulb.dimming)
-        } else {
-            protocol.turnOff(bulb.ip)
-        }
-        
-        if (success) {
-            _bulbs.update { list ->
-                list.map { if (it.mac == mac) it.copy(state = targetState) else it }
-            }
-            log.d("BulbRepository", "Toggled bulb $mac to $targetState")
-        } else {
-            log.w("BulbRepository", "Failed to toggle bulb $mac")
-        }
-    }
-
-    /**
-     * Set brightness for a bulb.
-     * Optimistically updates UI for smooth slider experience, then sends command.
-     */
-    suspend fun setBrightness(mac: String, dimming: Int) = withContext(Dispatchers.IO) {
-        _bulbs.update { list ->
-            list.map { if (it.mac == mac) it.copy(dimming = dimming) else it }
-        }
-        val bulb = _bulbs.value.find { it.mac == mac } ?: return@withContext
-        protocol.setBrightness(bulb.ip, dimming)
-        log.d("BulbRepository", "Set brightness for $mac to $dimming")
-    }
-
-    /**
-     * Set RGB color for a bulb.
-     */
-    suspend fun setColor(mac: String, r: Int, g: Int, b: Int) = withContext(Dispatchers.IO) {
-        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
-            log.w("BulbRepository", "setColor: Bulb with MAC $mac not found")
-            return@withContext
-        }
-        if (protocol.setColor(bulb.ip, r, g, b, bulb.dimming)) {
-            _bulbs.update { list ->
-                list.map {
-                    if (it.mac == mac) it.copy(
-                        r = r, g = g, b = b,
-                        sceneId = 0, temp = null
-                    ) else it
-                }
-            }
-            log.d("BulbRepository", "Set color for $mac to RGB($r,$g,$b)")
-        } else {
-            log.w("BulbRepository", "Failed to set color for $mac")
-        }
-    }
-
-    /**
-     * Set color temperature for a bulb.
-     */
-    suspend fun setTemperature(mac: String, temp: Int) = withContext(Dispatchers.IO) {
-        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
-            log.w("BulbRepository", "setTemperature: Bulb with MAC $mac not found")
-            return@withContext
-        }
-        if (protocol.setTemperature(bulb.ip, temp, bulb.dimming)) {
-            _bulbs.update { list ->
-                list.map {
-                    if (it.mac == mac) it.copy(
-                        temp = temp, sceneId = 0,
-                        r = null, g = null, b = null
-                    ) else it
-                }
-            }
-            log.d("BulbRepository", "Set temperature for $mac to $temp K")
-        } else {
-            log.w("BulbRepository", "Failed to set temperature for $mac")
-        }
-    }
-
-    /**
-     * Set a scene for a bulb.
-     */
-    suspend fun setScene(mac: String, sceneId: Int) = withContext(Dispatchers.IO) {
-        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
-            log.w("BulbRepository", "setScene: Bulb with MAC $mac not found")
-            return@withContext
-        }
-        if (protocol.setScene(bulb.ip, sceneId)) {
-            _bulbs.update { list ->
-                list.map {
-                    if (it.mac == mac) it.copy(
-                        sceneId = sceneId,
-                        r = null, g = null, b = null, temp = null
-                    ) else it
-                }
-            }
-            log.d("BulbRepository", "Set scene for $mac to $sceneId")
-        } else {
-            log.w("BulbRepository", "Failed to set scene for $mac")
-        }
-    }
-
-    /**
-     * Set a user-friendly alias for a bulb.
-     */
-    fun setAlias(mac: String, alias: String) {
-        _bulbs.update { list ->
-            list.map { if (it.mac == mac) it.copy(alias = alias) else it }
-        }
-        log.d("BulbRepository", "Set alias for $mac to '$alias'")
-    }
-    
-    /**
-     * Clear all bulbs from memory and optionally from storage.
-     */
-    suspend fun clearAll(clearStorage: Boolean = true) = withContext(Dispatchers.IO) {
-        _bulbs.value = emptyList()
-        if (clearStorage && storage != null) {
-            storage.clearBulbs()
-        }
-        log.i("BulbRepository", "Cleared all bulbs (clearStorage=$clearStorage)")
-    }
-
-}
+package com.example.wiztroller.repository
+
+import com.example.wiztroller.AppLogger
+import com.example.wiztroller.BulbStorage
+import com.example.wiztroller.StoredBulbData
+import com.example.wiztroller.model.WizBulb
+import com.example.wiztroller.protocol.WizProtocol
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
+
+/**
+ * Single source of truth for bulb state.
+ * All operations enforce Dispatchers.IO for network calls.
+ * Bulbs are keyed by MAC address (stable across IP changes).
+ * 
+ * Uses optional BulbStorage for persistence across app restarts.
+ */
+class BulbRepository(
+    private val protocol: WizProtocol,
+    private val storage: BulbStorage? = null
+) {
+
+    private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
+    val bulbs: StateFlow<List<WizBulb>> = _bulbs.asStateFlow()
+    
+    private val log = AppLogger(false)
+
+    /**
+     * Load previously stored bulbs from persistence.
+     */
+    suspend fun loadPersistedBulbs() = withContext(Dispatchers.IO) {
+        if (storage == null) return@withContext
+        
+        try {
+            val storedBulbs = storage.loadBulbs()
+            if (storedBulbs.isNotEmpty()) {
+                log.i("BulbRepository", "Loaded ${storedBulbs.size} persisted bulbs")
+                _bulbs.update { existing ->
+                    val existingByMac = existing.associateBy { it.mac }
+                    val merged = mutableListOf<WizBulb>()
+                    existing.forEach { bulb -> merged.add(bulb) }
+                    storedBulbs.forEach { stored ->
+                        if (existingByMac[stored.mac] == null) {
+                            merged.add(stored)
+                        }
+                    }
+                    merged
+                }
+            }
+        } catch (e: Exception) {
+            log.e("BulbRepository", "Failed to load persisted bulbs: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Save current bulb list to persistence.
+     */
+    suspend fun saveBulbs() = withContext(Dispatchers.IO) {
+        if (storage == null) return@withContext
+        
+        try {
+            storage.saveBulbs(_bulbs.value)
+            log.i("BulbRepository", "Saved ${_bulbs.value.size} bulbs to storage")
+        } catch (e: Exception) {
+            log.e("BulbRepository", "Failed to save bulbs: ${e.message}", e)
+        }
+    }
+
+    /**
+     * Discover all WiZ bulbs on the LAN and merge with existing state.
+     * First does UDP broadcast discovery, then checks for any previously known
+     * bulbs that weren't found and tries direct IP queries to their last known addresses.
+     * Preserves user-assigned aliases from previously known bulbs.
+     * 
+     * @param forceRefresh If true, ignores cached/persisted bulbs and does fresh discovery only
+     */
+    suspend fun discoverBulbs(forceRefresh: Boolean = false): List<WizBulb> = withContext(Dispatchers.IO) {
+        log.i("BulbRepository", "Starting discovery (forceRefresh=$forceRefresh)")
+        
+        val discovered = protocol.discover()
+        log.i("BulbRepository", "UDP broadcast found ${discovered.size} bulbs")
+        // If no bulbs found via broadcast, try subnet scanning as last resort
+        val scannedBulbs = if (discovered.isEmpty()) {
+            val subnetPrefix = "192.168.1."  // Most common subnet, will be improved later
+            val scanned = scanSubnet(subnetPrefix)
+            log.i("BulbRepository", "Subnet scan found ${scanned.size} bulbs")
+            scanned
+        } else {
+            emptyList()
+        }
+
+        
+        val knownBulbs = if (!forceRefresh && storage != null) {
+            try {
+                val loaded = storage.loadBulbs()
+                log.i("BulbRepository", "Loaded ${loaded.size} known bulbs from storage")
+                loaded
+            } catch (e: Exception) {
+                log.w("BulbRepository", "Could not load known bulbs: ${e.message}")
+                emptyList()
+            }
+        } else {
+            emptyList()
+        }
+        
+        // Check if any known bulbs weren't found via broadcast
+        val knownMacs = knownBulbs.map { it.mac }.toSet()
+        val discoveredMacs = discovered.map { it.mac }.toSet()
+        val missingMacs = knownMacs - discoveredMacs
+        
+        val foundMissing = mutableListOf<WizBulb>()
+        
+        if (missingMacs.isNotEmpty()) {
+            log.i("BulbRepository", "${missingMacs.size} known bulbs not found via broadcast, trying direct IP queries")
+            
+            for (knownBulb in knownBulbs) {
+                if (knownBulb.mac in missingMacs) {
+                    log.d("BulbRepository", "Trying direct query to ${knownBulb.ip} for MAC ${knownBulb.mac}")
+                    val refreshed = protocol.refreshBulb(knownBulb.ip, knownBulb.mac)
+                    if (refreshed != null) {
+                        log.i("BulbRepository", "Found missing bulb ${knownBulb.mac} at ${knownBulb.ip} via direct query")
+                        foundMissing.add(refreshed.copy(alias = knownBulb.alias))
+                    } else {
+                        log.w("BulbRepository", "Could not reach known bulb ${knownBulb.mac} at ${knownBulb.ip}")
+                    }
+                }
+            }
+        }
+        
+        // Merge all results
+        val allFound = discovered + scannedBulbs + foundMissing
+        
+        _bulbs.update { existing ->
+            val existingByMac = existing.associateBy { it.mac }
+            allFound.map { newBulb ->
+                val old = existingByMac[newBulb.mac]
+                if (old != null) {
+                    newBulb.copy(alias = old.alias.ifBlank { newBulb.alias })
+                } else {
+                    newBulb
+                }
+            }
+        }
+        
+        // Save the updated list if storage is available
+        if (storage != null) {
+            saveBulbs()
+        }
+        
+        log.i("BulbRepository", "Discovery complete: ${_bulbs.value.size} total bulbs")
+        _bulbs.value
+    }
+
+    /**
+     * Refresh state for a single bulb by MAC.
+     * First tries the current IP, then falls back to stored IP if different.
+     */
+    suspend fun refreshBulb(mac: String) = withContext(Dispatchers.IO) {
+        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
+            log.w("BulbRepository", "refreshBulb: Bulb with MAC $mac not found")
+            return@withContext
+        }
+        
+        log.d("BulbRepository", "Refreshing bulb $mac at ${bulb.ip}")
+        
+        val updated = protocol.refreshBulb(bulb.ip, mac) ?: run {
+            log.w("BulbRepository", "refreshBulb: Could not refresh ${bulb.mac} at ${bulb.ip}, trying stored IPs")
+            
+            if (storage != null) {
+                try {
+                    val storedBulbs = storage.loadBulbs()
+                    val stored = storedBulbs.find { it.mac == mac }
+                    if (stored != null && stored.ip != bulb.ip) {
+                        log.d("BulbRepository", "Trying stored IP ${stored.ip} for $mac")
+                        val fromStored = protocol.refreshBulb(stored.ip, mac)
+                        if (fromStored != null) {
+                            _bulbs.update { list ->
+                                list.map { 
+                                    if (it.mac == mac) it.copy(ip = stored.ip) else it 
+                                }
+                            }
+                            return@withContext
+                        }
+                    }
+                } catch (e: Exception) {
+                    log.e("BulbRepository", "Failed to check stored IP for $mac", e)
+                }
+            }
+            return@withContext
+        }
+        
+        _bulbs.update { list ->
+            list.map { if (it.mac == mac) updated.copy(alias = it.alias) else it }
+        }
+        
+        log.d("BulbRepository", "Refreshed bulb $mac: state=${updated.state}, dimming=${updated.dimming}")
+    }
+
+    /**
+     * Toggle a bulb on/off.
+     */
+    suspend fun toggleBulb(mac: String) = withContext(Dispatchers.IO) {
+        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
+            log.w("BulbRepository", "toggleBulb: Bulb with MAC $mac not found")
+            return@withContext
+        }
+        
+        log.d("BulbRepository", "Toggling bulb $mac (current state: ${bulb.state})")
+        
+        val targetState = !bulb.state
+        val success = if (targetState) {
+            protocol.turnOn(bulb.ip, bulb.dimming)
+        } else {
+            protocol.turnOff(bulb.ip)
+        }
+        
+        if (success) {
+            _bulbs.update { list ->
+                list.map { if (it.mac == mac) it.copy(state = targetState) else it }
+            }
+            log.d("BulbRepository", "Toggled bulb $mac to $targetState")
+        } else {
+            log.w("BulbRepository", "Failed to toggle bulb $mac")
+        }
+    }
+
+    /**
+     * Set brightness for a bulb.
+     * Optimistically updates UI for smooth slider experience, then sends command.
+     */
+    suspend fun setBrightness(mac: String, dimming: Int) = withContext(Dispatchers.IO) {
+        _bulbs.update { list ->
+            list.map { if (it.mac == mac) it.copy(dimming = dimming) else it }
+        }
+        val bulb = _bulbs.value.find { it.mac == mac } ?: return@withContext
+        protocol.setBrightness(bulb.ip, dimming)
+        log.d("BulbRepository", "Set brightness for $mac to $dimming")
+    }
+
+    /**
+     * Set RGB color for a bulb.
+     */
+    suspend fun setColor(mac: String, r: Int, g: Int, b: Int) = withContext(Dispatchers.IO) {
+        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
+            log.w("BulbRepository", "setColor: Bulb with MAC $mac not found")
+            return@withContext
+        }
+        if (protocol.setColor(bulb.ip, r, g, b, bulb.dimming)) {
+            _bulbs.update { list ->
+                list.map {
+                    if (it.mac == mac) it.copy(
+                        r = r, g = g, b = b,
+                        sceneId = 0, temp = null
+                    ) else it
+                }
+            }
+            log.d("BulbRepository", "Set color for $mac to RGB($r,$g,$b)")
+        } else {
+            log.w("BulbRepository", "Failed to set color for $mac")
+        }
+    }
+
+    /**
+     * Set color temperature for a bulb.
+     */
+    suspend fun setTemperature(mac: String, temp: Int) = withContext(Dispatchers.IO) {
+        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
+            log.w("BulbRepository", "setTemperature: Bulb with MAC $mac not found")
+            return@withContext
+        }
+        if (protocol.setTemperature(bulb.ip, temp, bulb.dimming)) {
+            _bulbs.update { list ->
+                list.map {
+                    if (it.mac == mac) it.copy(
+                        temp = temp, sceneId = 0,
+                        r = null, g = null, b = null
+                    ) else it
+                }
+            }
+            log.d("BulbRepository", "Set temperature for $mac to $temp K")
+        } else {
+            log.w("BulbRepository", "Failed to set temperature for $mac")
+        }
+    }
+
+    /**
+     * Set a scene for a bulb.
+     */
+    suspend fun setScene(mac: String, sceneId: Int) = withContext(Dispatchers.IO) {
+        val bulb = _bulbs.value.find { it.mac == mac } ?: run {
+            log.w("BulbRepository", "setScene: Bulb with MAC $mac not found")
+            return@withContext
+        }
+        if (protocol.setScene(bulb.ip, sceneId)) {
+            _bulbs.update { list ->
+                list.map {
+                    if (it.mac == mac) it.copy(
+                        sceneId = sceneId,
+                        r = null, g = null, b = null, temp = null
+                    ) else it
+                }
+            }
+            log.d("BulbRepository", "Set scene for $mac to $sceneId")
+        } else {
+            log.w("BulbRepository", "Failed to set scene for $mac")
+        }
+    }
+
+    /**
+     * Set a user-friendly alias for a bulb.
+     */
+    fun setAlias(mac: String, alias: String) {
+        _bulbs.update { list ->
+            list.map { if (it.mac == mac) it.copy(alias = alias) else it }
+        }
+        log.d("BulbRepository", "Set alias for $mac to '$alias'")
+    }
+    
+    /**
+     * Clear all bulbs from memory and optionally from storage.
+     */
+    suspend fun clearAll(clearStorage: Boolean = true) = withContext(Dispatchers.IO) {
+        _bulbs.value = emptyList()
+        if (clearStorage && storage != null) {
+            storage.clearBulbs()
+        }
+        log.i("BulbRepository", "Cleared all bulbs (clearStorage=$clearStorage)")
+    }
+
+    /**
+     * Scan local subnet as last resort when no bulbs found.
+     * Tries all IPs from .1 to .254 based on a subnet prefix.
+     */
+    private suspend fun scanSubnet(subnetPrefix: String): List<WizBulb> = withContext(Dispatchers.IO) {
+        log.i("BulbRepository", "Scanning subnet: $subnetPrefix")
+        val found = mutableListOf<WizBulb>()
+        for (i in 1..254) {
+            val ip = "${subnetPrefix}$i"
+            try {
+                val bulb = protocol.refreshBulb(ip, "scan::$i")
+                if (bulb != null && found.none { it.mac == bulb.mac }) {
+                    found.add(bulb)
+                    log.i("BulbRepository", "Found bulb via subnet scan: ${bulb.mac} at $ip")
+                }
+            } catch (e: Exception) {
+                // ignore individual failures
+            }
+        }
+        found
+    }
+}
