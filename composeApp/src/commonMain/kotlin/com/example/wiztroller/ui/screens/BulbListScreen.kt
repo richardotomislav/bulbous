@@ -51,10 +51,10 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.AlertDialog
@@ -328,37 +328,37 @@ fun BulbListScreen(
             }
         }
     }
-            // Rename bulb dialog
-            val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
-            var renameDialogValue by remember { mutableStateOf("") }
-            
-            renamingBulbMac?.let { mac ->
-                AlertDialog(
-                    onDismissRequest = { viewModel.cancelRename() },
-                    title = { Text("Rename Bulb") },
-                    text = {
-                        OutlinedTextField(
-                            value = renameDialogValue,
-                            onValueChange = { renameDialogValue = it },
-                            label = { Text("New name") },
-                            singleLine = true
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            viewModel.setNewName(renameDialogValue)
-                            renameDialogValue = ""
-                        }) {
-                            Text("Rename")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { viewModel.cancelRename() }) {
-                            Text("Cancel")
-                        }
-                    }
+    // Rename bulb dialog
+    val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
+    var renameDialogValue by remember { mutableStateOf("") }
+    
+    renamingBulbMac?.let { mac ->
+        AlertDialog(
+            onDismissRequest = { viewModel.cancelRename() },
+            title = { Text("Rename Bulb") },
+            text = {
+                OutlinedTextField(
+                    value = renameDialogValue,
+                    onValueChange = { renameDialogValue = it },
+                    label = { Text("New name") },
+                    singleLine = true
                 )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setNewName(renameDialogValue)
+                    renameDialogValue = ""
+                }) {
+                    Text("Rename")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.cancelRename() }) {
+                    Text("Cancel")
+                }
             }
+        )
+    }
 }
 
 @Composable

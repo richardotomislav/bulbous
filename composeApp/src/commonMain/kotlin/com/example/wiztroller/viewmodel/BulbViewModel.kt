@@ -345,10 +345,13 @@ class BulbViewModel(storage: BulbStorage? = null) : ViewModel() {
             _repository.saveBulbs()
         }
     }
+
     fun clearError() {
         _error.value = null
     }
-    fun clearError() {
+
+    // ── Rename Actions ───────────────────────────────────────────────
+
     /**
      * Request to rename a bulb. Shows rename dialog.
      */
@@ -371,8 +374,6 @@ class BulbViewModel(storage: BulbStorage? = null) : ViewModel() {
      */
     fun cancelRename() {
         _renamingBulbMac.value = null
-    }
-        _error.value = null
     }
 
     /**

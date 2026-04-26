@@ -5,10 +5,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.activity.OnBackPressedCallback
 import com.example.wiztroller.viewmodel.BulbViewModel
 
 class MainActivity : ComponentActivity() {
@@ -23,7 +20,7 @@ class MainActivity : ComponentActivity() {
         viewModel.useRepository(WizApplication.instance.repository)
 
         // Handle predictive back gesture
-        onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 val selectedBulb = viewModel.selectedBulb.value
                 if (selectedBulb != null) {
@@ -34,25 +31,12 @@ class MainActivity : ComponentActivity() {
                     // (which will close the app since we're at the root)
                     isEnabled = false
                     onBackPressedDispatcher.onBackPressed()
-                    isEnabled = true
                 }
             }
         })
 
         setContent {
             App(viewModel)
-        }
-    }
-
-    /**
-     * Legacy back button support
-     */
-    override fun onBackPressed() {
-        val selectedBulb = viewModel.selectedBulb.value
-        if (selectedBulb != null) {
-            viewModel.selectBulb(null)
-        } else {
-            super.onBackPressed()
         }
     }
 }
