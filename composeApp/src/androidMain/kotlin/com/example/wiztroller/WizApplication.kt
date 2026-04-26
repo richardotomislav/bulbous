@@ -3,11 +3,11 @@ package com.example.wiztroller
 import android.app.Application
 import com.example.wiztroller.protocol.WizProtocol
 import com.example.wiztroller.repository.BulbRepository
+import com.example.wiztroller.widget.WidgetUpdater
 
 /**
  * Application subclass that provides a shared BulbRepository singleton.
- * This allows Android services (TileService, ControlsProviderService)
- * to access bulb state without a ViewModel.
+ * This allows Android services (TileService, ControlsProviderService) to access bulb state without a ViewModel.
  */
 class WizApplication : Application() {
 
@@ -21,6 +21,9 @@ class WizApplication : Application() {
         val protocol = WizProtocol()
         val storage = BulbStorage().apply { setContext(this@WizApplication) }
         repository = BulbRepository(protocol, storage)
+
+        // Initialize widget auto-refresh
+        WidgetUpdater.getInstance(this).startListening()
     }
 
     companion object {
