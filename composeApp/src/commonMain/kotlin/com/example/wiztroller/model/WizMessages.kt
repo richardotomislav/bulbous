@@ -2,6 +2,8 @@ package com.example.wiztroller.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 
 /**
  * A command sent to a WiZ bulb over UDP.
@@ -25,6 +27,37 @@ data class WizResponse(
 )
 
 /**
+ * WiZ protocol error codes as per AGENTS.md section 3.7
+ */
+enum class WizErrorCode(val code: Int, val message: String) {
+    PARSE_ERROR(-32700, "Parse error - Invalid JSON"),
+    INVALID_REQUEST(-32600, "Invalid request"),
+    METHOD_NOT_FOUND(-32601, "Method not found"),
+    INVALID_PARAMS(-32602, "Invalid parameters"),
+    INTERNAL_ERROR(-32603, "Internal error");
+
+    companion object {
+        private val byCode = entries.associateBy { it.code }
+        fun fromCode(code: Int): WizErrorCode? = byCode[code]
+    }
+}
+
+/**
+ * Parse error from WizResponse if present.
+ */
+fun WizResponse.getError(): WizErrorCode? {
+    val errorObj = this.error ?: return null
+    val code = errorObj["code"]?.jsonPrimitive?.int ?: return null
+    return WizErrorCode.fromCode(code)
+}
+
+/**
+ * Check if this response represents an error.
+ */
+val WizResponse.isError: Boolean
+    get() = this.error != null
+
+/**
  * Known WiZ scene IDs with human-readable names.
  * Simplified to only Night Light (sceneId=10) as requested.
  */
@@ -35,7 +68,6 @@ enum class WizScene(val id: Int, val displayName: String) {
         private val byId = entries.associateBy { it.id }
 
         fun fromId(id: Int): WizScene? = byId[id]
-
         /** Only Night Light scene is available as requested. */
         val selectable: List<WizScene> = entries.toList()
         
