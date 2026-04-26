@@ -24,10 +24,16 @@ class WizApplication : Application() {
 
         // Initialize widget auto-refresh
         WidgetUpdater.getInstance(this).startListening()
+        
+        // Start local HTTP log server
+        logServer = HttpLogServer()
+        logServer.start(8080)
     }
 
     companion object {
         lateinit var instance: WizApplication
+            private set
+        lateinit var logServer: HttpLogServer
             private set
     }
 }

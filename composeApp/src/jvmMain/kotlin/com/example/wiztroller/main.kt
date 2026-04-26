@@ -20,6 +20,12 @@ fun main() = application {
     // To enable: pass logToFile=true to AppLogger constructor.
     // Logs go to ~/WiZController/wiz_controller.log on desktop
     val viewModel = remember { BulbViewModel(storage) }
+    
+    // Start local HTTP log server
+    remember { 
+        HttpLogServer().apply { start(8080) }
+    }
+    
     val trayState = rememberTrayState()
 
     // Window visibility — closing the window hides it to tray, doesn't exit

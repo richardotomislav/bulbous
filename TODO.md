@@ -49,6 +49,10 @@
 ## 📝 Recent Changes
 
 ### Added
+- [x] **2026-04-26**: Added local HTTP log server for browser-based log viewing
+  - Implemented `HttpLogServer` using `java.net.ServerSocket` in `androidMain` and `jvmMain`.
+  - Serves logs at `http://localhost:8080` (Desktop) or `http://<device-ip>:8080` (Android).
+  - Automatically starts during app initialization in `WizApplication` and `Main.kt`.
 - [x] **2026-04-26**: Added quick pull of bulb statuses on startup
   - Modified `BulbRepository.kt`'s `loadPersistedBulbs()` to launch an asynchronous refresh for all stored bulbs after loading them from storage. This ensures the app shows up-to-date statuses without blocking startup.
 - [x] **2026-04-26**: Fixed discovery bugs, UI slider bugs, and added log export button.
