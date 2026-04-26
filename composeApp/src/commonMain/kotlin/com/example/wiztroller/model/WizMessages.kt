@@ -74,7 +74,7 @@ object WizConstants {
     const val COMMAND_PORT = 38899
     const val HEARTBEAT_PORT = 38900
     const val BROADCAST_ADDRESS = "255.255.255.255"
-    const val DISCOVERY_TIMEOUT_MS = 3000L
+    const val DISCOVERY_TIMEOUT_MS = 5000L  // Increased from 3000 to 5000 for better reliability
     const val COMMAND_TIMEOUT_MS = 2000L
     const val MAX_RETRIES = 3
     const val RETRY_DELAY_MS = 500L
