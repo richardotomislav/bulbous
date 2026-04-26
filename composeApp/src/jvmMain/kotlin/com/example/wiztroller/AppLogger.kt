@@ -5,9 +5,13 @@ import java.io.FileWriter
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 actual class AppLogger actual constructor(logToFile: Boolean) {
     private val logToFile: Boolean = logToFile
+    private var memoryLoggingEnabled: Boolean = false
+    
     private val dateFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
     
     private val logFile: File? by lazy {
@@ -34,6 +38,26 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
                 }
             }
         }
+    }
+    
+    actual fun enableMemoryLogging() {
+        memoryLoggingEnabled = true
+        MemoryLogStorage.enable()
+    }
+    
+    actual suspend fun disableMemoryLogging() {
+        memoryLoggingEnabled = false
+        MemoryLogStorage.disable()
+    }
+    
+    actual fun isMemoryLoggingEnabled(): Boolean = memoryLoggingEnabled && MemoryLogStorage.isEnabled()
+    
+    actual suspend fun getLogs(): String = withContext(Dispatchers.Default) {
+        MemoryLogStorage.getAll()
+    }
+    
+    actual suspend fun clearLogs() = withContext(Dispatchers.Default) {
+        MemoryLogStorage.clear()
     }
     
     actual fun v(tag: String, message: String) {
@@ -67,3 +91,4 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
         throwable.printStackTrace(System.err)
     }
 }
+

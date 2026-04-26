@@ -1,11 +1,43 @@
 package com.example.wiztroller
 
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
 /**
  * Cross-platform logging utility.
  * On Android: logs to Logcat + optional file
  * On Desktop: logs to console + optional file
+ * 
+ * Supports in-memory logging for export without file permissions.
  */
 expect class AppLogger(logToFile: Boolean = false) {
+    
+    /**
+     * Enable in-memory log storage. Logs will be kept in memory and can be exported.
+     */
+    fun enableMemoryLogging()
+    
+    /**
+     * Disable in-memory log storage and clear all stored logs.
+     */
+    suspend fun disableMemoryLogging()
+    
+    /**
+     * Check if in-memory logging is enabled.
+     */
+    fun isMemoryLoggingEnabled(): Boolean
+    
+    /**
+     * Get all logs stored in memory as a formatted string.
+     * Returns empty string if memory logging is not enabled.
+     */
+    suspend fun getLogs(): String
+    
+    /**
+     * Clear all logs from memory.
+     */
+    suspend fun clearLogs()
+    
     fun v(tag: String, message: String)
     fun d(tag: String, message: String)
     fun i(tag: String, message: String)
@@ -13,3 +45,44 @@ expect class AppLogger(logToFile: Boolean = false) {
     fun e(tag: String, message: String)
     fun e(tag: String, message: String, throwable: Throwable)
 }
+
+/**
+ * Shared in-memory log storage across all AppLogger instances.
+ * Thread-safe using Mutex for concurrent access.
+ */
+object MemoryLogStorage {
+    private val mutex = Mutex()
+    private val logs = mutableListOf<String>()
+    private var enabled = false
+    private const val MAX_LOGS = 1000  // Prevent memory overflow
+    
+    fun enable() {
+        enabled = true
+    }
+    
+    suspend fun disable() {
+        mutex.withLock {
+            logs.clear()
+            enabled = false
+        }
+    }
+    
+    fun isEnabled(): Boolean = enabled
+    
+    suspend fun add(tag: String, level: String, message: String) {
+        mutex.withLock {
+            if (enabled && logs.size < MAX_LOGS) {
+                logs.add("[$level] $tag: $message")
+            }
+        }
+    }
+    
+    suspend fun getAll(): String = mutex.withLock {
+        logs.joinToString("\n")
+    }
+    
+    suspend fun clear() = mutex.withLock {
+        logs.clear()
+    }
+}
+

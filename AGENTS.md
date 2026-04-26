@@ -1,8 +1,12 @@
 # AGENTS.md — WiZ Bulb Controller (Kotlin/Compose Multiplatform)
 
+> **⚠️ REQUIREMENT**: Before reading this document, YOU MUST read and use [TODO.md](./TODO.md). This file tracks active tasks and MUST be updated for EVERY prompt/run.
+
 > **Purpose**: This document is the single source of truth for any LLM or developer working on this project. It contains every technical detail needed to build, extend, and debug the application.
 
 > **⚠️ IMPORTANT**: Always commit changes frequently with meaningful messages. Use the `dev` branch for development and merge to `master` for stable releases. Run `git add .`, `git commit -m "description"`, and `git push` regularly to track progress.
+
+> **⚠️ IMPORTANT 2**: YOU ARE DEVELOPING ON A WINDOWS ENVIROMENT WITH POWERSHELL. So, USE powershell commands. 
 
 ---
 
@@ -658,23 +662,4 @@ composeApp/src/
 ## 10. Reference Links
 
 ### WiZ Protocol
-- [pywizlight](https://github.com/sbidy/pywizlight) — Most complete Python reference (527 ★)
-- [wiz-local-control](https://github.com/Suisse00/wiz-local-control) — NodeJS/TypeScript reference
-- [wizsla](https://github.com/airtaki/wizsla) — REST API wrapper for WiZ
-- [local-smart-home-control](https://github.com/ankurkakroo2/local-smart-home-control) — Python toolkit with WiZ protocol analysis
-- [Cycling74 Forum](https://cycling74.com/forums/controlling-wiz-wifi-led-rgb-lightbulbs) — Port numbers and parameter documentation
-- [Home Assistant WiZ](https://www.home-assistant.io/integrations/wiz/) — Official HA integration (local push)
-- [HA Community Thread](https://community.home-assistant.io/t/ability-to-control-philips-wiz-connected-wifi-smart-led-lights/145953) — Reverse-engineering discussion
-- [WiZ Pro API Docs](https://docs.pro.wizconnected.com/#introduction) — Official (limited) API documentation
-
-### Android APIs
-- [Quick Settings Tiles](https://developer.android.com/develop/ui/views/quicksettings-tiles) — `TileService` guide
-- [Device Controls](https://developer.android.com/reference/kotlin/android/service/controls/ControlsProviderService) — `ControlsProviderService` API
-- [AppWidgetProvider](https://developer.android.com/reference/android/appwidget/AppWidgetProvider) — Widget API
-- [Jetpack Glance](https://developer.android.com/jetpack/androidx/releases/glance) — Compose-based widgets
-
-### Compose Multiplatform
-- [KMP Getting Started](https://kotlinlang.org/docs/multiplatform/get-started.html)
-- [Compose Desktop Tray/Notifications](https://github.com/JetBrains/compose-multiplatform/blob/master/tutorials/Tray_Notifications_MenuBar_new/README.md)
-- [ComposeNativeTray](https://github.com/kdroidFilter/ComposeNativeTray) — Advanced tray library
-- [Desktop Components](https://kotlinlang.org/docs/multiplatform/compose-desktop-components.html)
+- [pywizlight](https://github.com/sbidy/pywizlight) — Most complete Python reference
