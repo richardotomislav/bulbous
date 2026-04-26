@@ -46,11 +46,9 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
         }
     }
     
-    private suspend fun logToMemory(level: String, tag: String, message: String) {
-        if (memoryLoggingEnabled) {
-            withContext(Dispatchers.Default) {
-                MemoryLogStorage.add(tag, level, message)
-            }
+    private fun logToMemory(level: String, tag: String, message: String) {
+        if (memoryLoggingEnabled || MemoryLogStorage.isEnabled()) {
+            MemoryLogStorage.add(tag, level, message)
         }
     }
     
@@ -154,34 +152,36 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
     actual fun v(tag: String, message: String) {
         Log.v(tag, message)
         logToFile("[V/${dateFormat.format(Date())}] $tag: $message")
-        // Don't store verbose logs in memory by default
+        logToMemory("V", tag, message)
     }
 
     actual fun d(tag: String, message: String) {
         Log.d(tag, message)
         logToFile("[D/${dateFormat.format(Date())}] $tag: $message")
-        // Don't store debug logs in memory by default
+        logToMemory("D", tag, message)
     }
 
     actual fun i(tag: String, message: String) {
         Log.i(tag, message)
         logToFile("[I/${dateFormat.format(Date())}] $tag: $message")
-        // Note: For in-memory logging that persists across instances, 
-        // consider enabling memory logging explicitly
+        logToMemory("I", tag, message)
     }
 
     actual fun w(tag: String, message: String) {
         Log.w(tag, message)
         logToFile("[W/${dateFormat.format(Date())}] $tag: $message")
+        logToMemory("W", tag, message)
     }
 
     actual fun e(tag: String, message: String) {
         Log.e(tag, message)
         logToFile("[E/${dateFormat.format(Date())}] $tag: $message")
+        logToMemory("E", tag, message)
     }
 
     actual fun e(tag: String, message: String, throwable: Throwable) {
         Log.e(tag, message, throwable)
         logToFile("[E/${dateFormat.format(Date())}] $tag: $message\n${throwable.stackTraceToString()}")
+        logToMemory("E", tag, "$message\n${throwable.stackTraceToString()}")
     }
 }

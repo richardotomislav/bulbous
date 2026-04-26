@@ -40,6 +40,12 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
         }
     }
     
+    private fun logToMemory(level: String, tag: String, message: String) {
+        if (memoryLoggingEnabled || MemoryLogStorage.isEnabled()) {
+            MemoryLogStorage.add(tag, level, message)
+        }
+    }
+    
     actual fun enableMemoryLogging() {
         memoryLoggingEnabled = true
         MemoryLogStorage.enable()
@@ -87,31 +93,37 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
     actual fun v(tag: String, message: String) {
         println("[V/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
         logToFile(tag, "V", message)
+        logToMemory("V", tag, message)
     }
 
     actual fun d(tag: String, message: String) {
         println("[D/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
         logToFile(tag, "D", message)
+        logToMemory("D", tag, message)
     }
 
     actual fun i(tag: String, message: String) {
         println("[I/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
         logToFile(tag, "I", message)
+        logToMemory("I", tag, message)
     }
 
     actual fun w(tag: String, message: String) {
         System.err.println("[W/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
         logToFile(tag, "W", message)
+        logToMemory("W", tag, message)
     }
 
     actual fun e(tag: String, message: String) {
         System.err.println("[E/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
         logToFile(tag, "E", message)
+        logToMemory("E", tag, message)
     }
 
     actual fun e(tag: String, message: String, throwable: Throwable) {
         System.err.println("[E/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
         logToFile(tag, "E", "$message\n${throwable.stackTraceToString()}")
+        logToMemory("E", tag, "$message\n${throwable.stackTraceToString()}")
         throwable.printStackTrace(System.err)
     }
 }

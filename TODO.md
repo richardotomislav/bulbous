@@ -101,6 +101,11 @@
   - Initialized in WizApplication.onCreate() for automatic start
 
 ### Fixed
+- [x] **2026-04-26**: Fixed log export functionality always producing empty files
+  - Found that `MemoryLogStorage` was disabled by default and used a `suspend` locking mechanism, preventing logs from being stored.
+  - Enabled memory logging by default.
+  - Updated `MemoryLogStorage.add()` to use `GlobalScope.launch` so it can be called synchronously.
+  - Updated `AppLogger` implementations in `androidMain` and `jvmMain` to properly call `MemoryLogStorage.add()` on every log call.
 - [x] **2025-01-XX**: Fixed AppLogger.kt compilation errors
   - Changed `MemoryLogStorage.disable()` from `fun` to `suspend fun`
   - Fixed `tryLock()?.let { it.unlock() }` pattern to use `withLock`

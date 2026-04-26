@@ -1,5 +1,8 @@
 package com.example.wiztroller
 
+import kotlinx.coroutines.GlobalScope
+import kotlinx.coroutines.launch
+
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -61,7 +64,7 @@ expect class AppLogger(logToFile: Boolean = false) {
 object MemoryLogStorage {
     private val mutex = Mutex()
     private val logs = mutableListOf<String>()
-    private var enabled = false
+    private var enabled = true
     private const val MAX_LOGS = 1000  // Prevent memory overflow
     
     fun enable() {
@@ -77,10 +80,16 @@ object MemoryLogStorage {
     
     fun isEnabled(): Boolean = enabled
     
-    suspend fun add(tag: String, level: String, message: String) {
-        mutex.withLock {
-            if (enabled && logs.size < MAX_LOGS) {
-                logs.add("[$level] $tag: $message")
+    fun add(tag: String, level: String, message: String) {
+        if (!enabled) return
+        GlobalScope.launch {
+            mutex.withLock {
+                if (enabled) {
+                    if (logs.size >= MAX_LOGS) {
+                        logs.removeAt(0)
+                    }
+                    logs.add("[$level] $tag: $message")
+                }
             }
         }
     }
