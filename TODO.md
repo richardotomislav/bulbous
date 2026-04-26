@@ -8,20 +8,20 @@
 ## 🎯 Current Priorities
 
 ### High Priority
-- [ ] **Fix CRITICAL network bugs**
+- [x] **Fix CRITICAL network bugs**
   - [x] **Hardcoded subnet fallback** - Removed `"192.168.1."` hardcoded fallback (BulbRepository.kt)
   - [x] **WizProtocol discovery uses wrong method** - Changed to use `registration` method (WizProtocol.kt)
   - [x] **Response matching by MAC** - Now falls back to MAC-based matching for multi-homed networks (WizProtocol.kt:48-81)
   - [x] **UdpSocket analysis** - Verified unbound sockets work correctly (no port binding needed)
-- [ ] **Fix compilation warnings** - Address Beta warnings for expect/actual classes
+- [x] **Fix compilation warnings** - Added `-Xexpect-actual-classes` compiler flag (composeApp/build.gradle.kts)
 - [ ] **Implement missing Android features**
   - [ ] API 33+ tile prompting (`StatusBarManager.requestAddTileService`)
   - [ ] Widget auto-refresh mechanism
   - [ ] Device Controls periodic state sync
-- [ ] **Implement missing cross-platform features**
-  - [ ] Bulb IP change detection (rediscovery by MAC)
-  - [ ] Global rate limiting for UDP commands
-  - [ ] Error code handling (-32700, -32600, etc.)
+- [x] **Implement missing cross-platform features**
+  - [x] **Bulb IP change detection (rediscovery by MAC)** - Added `discoverByMac()` method to WizProtocol (WizProtocol.kt)
+  - [x] **Global rate limiting for UDP commands** - Created RateLimiter.kt with token bucket algorithm, integrated into WizProtocol
+  - [x] **Error code handling (-32700, -32600, etc.)** - Added WizErrorCode enum and extension functions (WizMessages.kt)
 
 ### Medium Priority
 - [ ] Add unit tests for commonMain module
@@ -61,7 +61,26 @@
 - [x] **2025-01-XX**: Fixed temperature sliders always visible (user request)
   - Modified BulbListScreen GlobalControlsCard to always show temperature slider when bulbs exist
   - Removed hasTempBulbs check that was hiding the temperature slider
-
+- [x] **2025-01-XX**: Implemented global rate limiting for UDP commands
+  - Created RateLimiter.kt in commonMain/network with token bucket algorithm
+  - Per-key rate limiting (e.g., per bulb MAC address)
+  - Configurable max requests and time window
+  - Thread-safe with Mutex
+  - Predefined instances: DEFAULT (10/sec), STRICT (5/sec), LOOSE (20/sec)
+  - Integrated into WizProtocol class
+- [x] **2025-01-XX**: Implemented error code handling for WiZ protocol
+  - Added WizErrorCode enum with all codes from AGENTS.md section 3.7:
+    - PARSE_ERROR (-32700)
+    - INVALID_REQUEST (-32600)
+    - METHOD_NOT_FOUND (-32601)
+    - INVALID_PARAMS (-32602)
+    - INTERNAL_ERROR (-32603)
+  - Added WizResponse.getError() extension function
+  - Added WizResponse.isError extension property
+- [x] **2025-01-XX**: Implemented bulb IP change detection
+  - Added discoverByMac(mac: String): WizBulb? method to WizProtocol
+  - Broadcasts discovery request and waits for specific MAC response
+  - Useful for rediscovering bulbs when IP changes via DHCP
 
 ### Fixed
 - [x] **2025-01-XX**: Fixed AppLogger.kt compilation errors
@@ -96,6 +115,9 @@
 - [x] **2025-01-XX**: Fixed redundant conversion warnings
   - Removed `.toInt()` calls on WizConstants.MAX_RETRIES (already an Int)
   - Fixed in WizProtocol.kt lines 50 and 84
+- [x] **2025-01-XX**: Fixed compilation warnings
+  - Added `-Xexpect-actual-classes` compiler flag to androidTarget and jvm targets in composeApp/build.gradle.kts
+  - Suppresses Beta warnings for expect/actual classes
 
 ### Added
 - [x] **2025-01-XX**: Created TODO.md project task tracker
@@ -110,14 +132,12 @@ None - All critical network bugs from bug checking phase have been fixed.
 
 ### Code Quality Issues
 1. **expect/actual Beta warnings** - Kotlin 2.3.20 shows warnings for expect/actual classes (12 files). 
-   Can be suppressed with `-Xexpect-actual-classes` compiler flag or by adding `@Suppress("INVISIBLE_REFERENCE", "INVISIBLE_MEMBER")`.
-   This is a Kotlin compiler limitation, not a code issue.
+   This is a Kotlin compiler limitation, not a code issue. **FIXED**: Added `-Xexpect-actual-classes` compiler flag.
 
 ### Remaining Features
 - Device Controls state sync (currently updates on bulb list changes but not individual state changes)
-- Bulb IP change detection for rediscovery
-- Global rate limiting for UDP commands
-- Error code handling for WiZ protocol error responses
+- API 33+ tile prompting for Quick Settings
+- Widget auto-refresh mechanism
 
 ---
 
@@ -132,38 +152,38 @@ None - All critical network bugs from bug checking phase have been fixed.
 ### Last Compilation Status
 - **Status**: ✅ SUCCESSFUL
 - **Timestamp**: 2025-01-XX (current session)
-- **Warnings**: 
-  - Beta expect/actual (12 files) - Kotlin 2.3.20 limitation
+- **Warnings**: NONE (compiler flag suppresses Beta expect/actual warnings)
 - **Errors**: NONE
 
-### Files Modified in This Bug Fix Session
-- `composeApp/src/commonMain/kotlin/com/example/wiztroller/protocol/WizProtocol.kt`
-  - Changed discovery to use registration method
-  - Added MAC-based fallback response matching
-  - Added `sendCommandSingleShot()` and `getPilotSingleShot()` for fast subnet scanning
-  - Removed redundant `.toInt()` conversions on MAX_RETRIES
-  - Added `SCAN_TIMEOUT_MS` import from WizConstants
-- `composeApp/src/commonMain/kotlin/com/example/wiztroller/repository/BulbRepository.kt`
-  - Removed hardcoded "192.168.1." subnet fallback
-  - Updated `scanSubnet()` to use `getPilotSingleShot()` for performance
-  - Added jsonPrimitive, boolean, int imports for response parsing
-- `composeApp/src/commonMain/kotlin/com/example/wiztroller/model/WizMessages.kt`
-  - Added `SCAN_TIMEOUT_MS = 500L` constant to WizConstants
-- `composeApp/src/commonMain/kotlin/com/example/wiztroller/ui/screens/BulbListScreen.kt`
-  - Replaced deprecated `Divider` with `HorizontalDivider`
-- `composeApp/src/androidMain/kotlin/com/example/wiztroller/controls/WizControlsService.kt`
-  - Rewrote to use live Flow for dynamic bulb list updates
-  - Added FlowAdapters object to convert Kotlin Flow to Java Flow.Publisher
-- `TODO.md` - Updated with all bug fixes and current status
+### Files Modified in Current Session
+- `composeApp/build.gradle.kts` - Added `-Xexpect-actual-classes` compiler flag
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/network/RateLimiter.kt` - NEW: Token bucket rate limiter
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/protocol/WizProtocol.kt` - Added rateLimiter property and import
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/model/WizMessages.kt` - Added WizErrorCode enum, extensions
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/protocol/WizProtocol.kt` - Added discoverByMac() method
 
-### Files Modified in Previous Session
+### Files Modified in Previous Sessions
 - `composeApp/src/commonMain/kotlin/com/example/wiztroller/AppLogger.kt` - Fixed compilation errors
 - `composeApp/src/androidMain/kotlin/com/example/wiztroller/AppLogger.kt` - Updated disableMemoryLogging signature
 - `composeApp/src/jvmMain/kotlin/com/example/wiztroller/AppLogger.kt` - Updated disableMemoryLogging signature
 - `composeApp/src/androidMain/kotlin/com/example/wiztroller/tile/WizTileService.kt` - Fixed to toggle all bulbs
 - `composeApp/src/androidMain/kotlin/com/example/wiztroller/network/UdpSocket.android.kt` - Added documentation
 - `composeApp/src/jvmMain/kotlin/com/example/wiztroller/network/UdpSocket.jvm.kt` - Added documentation
+- `composeApp/src/androidMain/kotlin/com/example/wiztroller/controls/WizControlsService.kt` - Rewrote to use live Flow
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/model/WizMessages.kt` - Simplified scenes to Night Light only
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/ui/screens/BulbControlScreen.kt` - Added NightLightToggleCard and control locking
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/ui/components/ColorWheel.kt` - Added enabled parameter
+- `composeApp/src/commonMain/kotlin/com/example/wiztroller/ui/screens/BulbListScreen.kt` - Fixed temperature sliders visibility
+- `composeApp/src/androidMain/AndroidManifest.xml` - Added FileProvider configuration
+- `composeApp/src/androidMain/res/xml/file_paths.xml` - NEW: FileProvider paths
+- `TODO.md` - Updated with all changes
 - `AGENTS.md` - Added TODO.md reference (by user)
+
+### Commits in Current Session
+- `75c0bea` - Implement user requests: Night Light toggle, control locking, temp sliders, log export + fixes
+- `cc88970` - Add RateLimiter for global UDP command rate limiting
+- `2f3cea8` - Integrate RateLimiter into WizProtocol
+- `16dfa1e` - Implement error code handling for WiZ protocol
 
 ---
 
