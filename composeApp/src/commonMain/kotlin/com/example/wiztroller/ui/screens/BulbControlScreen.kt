@@ -70,6 +70,9 @@ import com.example.wiztroller.model.WizScene
 import com.example.wiztroller.twoStepToggle
 import com.example.wiztroller.ui.components.ColorWheel
 import com.example.wiztroller.viewmodel.BulbViewModel
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.LaunchedEffect
 
 /**
  * Full control panel for a selected WiZ bulb.
@@ -193,11 +196,22 @@ fun BulbControlScreen(
                     ),
                 contentAlignment = Alignment.Center
             ) {
+                val powerInteractionSource = remember { MutableInteractionSource() }
+                LaunchedEffect(powerInteractionSource) {
+                    powerInteractionSource.interactions.collect { interaction ->
+                        when (interaction) {
+                            is PressInteraction.Press -> haptic.mediumFeedback()
+                            is PressInteraction.Release -> haptic.lightFeedback()
+                            is PressInteraction.Cancel -> haptic.lightFeedback()
+                        }
+                    }
+                }
+                
                 IconButton(
                     onClick = { 
-                        haptic.twoStepToggle(scope)
                         viewModel.toggle(bulb.mac) 
                     },
+                    interactionSource = powerInteractionSource,
                     modifier = Modifier.size(100.dp)
                 ) {
                     Icon(
@@ -255,10 +269,21 @@ fun BulbControlScreen(
             }
 
             // Night Light toggle card
+            val nightLightInteractionSource = remember { MutableInteractionSource() }
+            LaunchedEffect(nightLightInteractionSource) {
+                nightLightInteractionSource.interactions.collect { interaction ->
+                    when (interaction) {
+                        is PressInteraction.Press -> haptic.mediumFeedback()
+                        is PressInteraction.Release -> haptic.lightFeedback()
+                        is PressInteraction.Cancel -> haptic.lightFeedback()
+                    }
+                }
+            }
+            
             NightLightToggleCard(
                 isNightLightActive = isNightLightActive,
+                interactionSource = nightLightInteractionSource,
                 onNightLightToggle = { isEnabled ->
-                    haptic.twoStepToggle(scope)
                     val targetSceneId = if (isEnabled) WizScene.NIGHT_LIGHT_ID else 0
                     viewModel.setScene(bulb.mac, targetSceneId)
                 }
@@ -509,7 +534,8 @@ private fun ColorControlCard(
 @Composable
 private fun NightLightToggleCard(
     isNightLightActive: Boolean,
-    onNightLightToggle: (Boolean) -> Unit
+    onNightLightToggle: (Boolean) -> Unit,
+    interactionSource: MutableInteractionSource
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -553,9 +579,9 @@ private fun NightLightToggleCard(
                 Switch(
                     checked = isNightLightActive,
                     onCheckedChange = { newValue ->
-                        haptic.clickFeedback()
                         onNightLightToggle(newValue)
                     },
+                    interactionSource = interactionSource,
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = MaterialTheme.colorScheme.primary,
                         checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,

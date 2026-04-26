@@ -51,6 +51,9 @@ import com.example.wiztroller.haptic
 
 import androidx.compose.runtime.rememberCoroutineScope
 import com.example.wiztroller.twoStepToggle
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.runtime.LaunchedEffect
 
 /**
  * A card representing a single WiZ bulb in the list.
@@ -247,11 +250,20 @@ fun BulbCard(
                 }
 
                 // Power toggle button
+                val toggleInteractionSource = remember { MutableInteractionSource() }
+                LaunchedEffect(toggleInteractionSource) {
+                    toggleInteractionSource.interactions.collect { interaction ->
+                        when (interaction) {
+                            is PressInteraction.Press -> haptic.mediumFeedback()
+                            is PressInteraction.Release -> haptic.lightFeedback()
+                            is PressInteraction.Cancel -> haptic.lightFeedback()
+                        }
+                    }
+                }
+                
                 IconButton(
-                    onClick = { 
-                        haptic.twoStepToggle(scope)
-                        onToggle() 
-                    },
+                    onClick = { onToggle() },
+                    interactionSource = toggleInteractionSource,
                     modifier = Modifier
                         .size(44.dp)
                         .background(

@@ -98,11 +98,13 @@ class BulbRepository(
                 // Do a quick pull to get current statuses without blocking initialization
                 CoroutineScope(Dispatchers.IO).launch {
                     storedBulbs.forEach { stored ->
-                        try {
-                            log.d("BulbRepository", "Doing quick pull for stored bulb ${stored.mac} on startup")
-                            refreshBulb(stored.mac)
-                        } catch (e: Exception) {
-                            log.w("BulbRepository", "Failed to refresh stored bulb ${stored.mac} on startup: ${e.message}")
+                        launch { // Run each refresh in parallel
+                            try {
+                                log.d("BulbRepository", "Doing quick pull for stored bulb ${stored.mac} on startup")
+                                refreshBulb(stored.mac)
+                            } catch (e: Exception) {
+                                log.w("BulbRepository", "Failed to refresh stored bulb ${stored.mac} on startup: ${e.message}")
+                            }
                         }
                     }
                 }

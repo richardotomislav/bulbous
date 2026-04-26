@@ -93,6 +93,8 @@ import com.example.wiztroller.ui.theme.WizTrollerTheme
 import com.example.wiztroller.twoStepToggle
 import com.example.wiztroller.exportLogs
 import com.example.wiztroller.viewmodel.BulbViewModel
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 
 /**
  * Main screen showing all discovered WiZ bulbs.
@@ -272,7 +274,6 @@ fun BulbListScreen(
                                     viewModel.setGlobalTemperature(value)
                                 },
                                 onGlobalToggleAll = { 
-                                    haptic.twoStepToggle(coroutineScope)
                                     viewModel.toggleAll() 
                                 },
                                 onGlobalColorClick = { 
@@ -455,8 +456,20 @@ private fun GlobalControlsCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 // Global toggle all button
+                val globalToggleInteractionSource = remember { MutableInteractionSource() }
+                LaunchedEffect(globalToggleInteractionSource) {
+                    globalToggleInteractionSource.interactions.collect { interaction ->
+                        when (interaction) {
+                            is PressInteraction.Press -> haptic.mediumFeedback()
+                            is PressInteraction.Release -> haptic.lightFeedback()
+                            is PressInteraction.Cancel -> haptic.lightFeedback()
+                        }
+                    }
+                }
+                
                 Button(
                     onClick = onGlobalToggleAll,
+                    interactionSource = globalToggleInteractionSource,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = if (anyOn) {
                             MaterialTheme.colorScheme.error
