@@ -19,10 +19,27 @@ actual class HttpLogServer actual constructor() {
         if (serverJob != null && serverJob?.isActive == true) return
 
         serverJob = scope.launch {
+            var currentPort = port
+            val maxAttempts = 10
+            var attempts = 0
+            
+            while (attempts < maxAttempts) {
+                try {
+                    serverSocket = ServerSocket(currentPort)
+                    AppLogger().i("HttpLogServer", "Log server started on port $currentPort. Accessible via http://<device-ip>:$currentPort")
+                    break
+                } catch (e: Exception) {
+                    attempts++
+                    AppLogger().w("HttpLogServer", "Port $currentPort is busy, trying ${currentPort + 1}... (Attempt $attempts/$maxAttempts)")
+                    currentPort++
+                    if (attempts >= maxAttempts) {
+                        AppLogger().e("HttpLogServer", "Could not find an available port for log server after $maxAttempts attempts.")
+                        return@launch
+                    }
+                }
+            }
+
             try {
-                serverSocket = ServerSocket(port)
-                AppLogger().i("HttpLogServer", "Log server started on port $port. Accessible via http://<device-ip>:$port")
-                
                 while (isActive) {
                     val clientSocket = try {
                         serverSocket?.accept()
