@@ -37,14 +37,18 @@ actual class BulbStorage actual constructor() {
         val jsonString = prefs.getString(KEY_BULBS, "") ?: return emptyList()
         return try {
             val storedBulbs = json.decodeFromString<List<StoredBulbData>>(jsonString)
-            storedBulbs.map { 
+            storedBulbs.map { stored ->
                 WizBulb(
-                    ip = it.ip,
-                    mac = it.mac,
-                    alias = it.alias,
-                    state = false,
-                    dimming = 100,
-                    sceneId = 0,
+                    ip = stored.ip,
+                    mac = stored.mac,
+                    alias = stored.alias,
+                    state = stored.state,
+                    dimming = stored.dimming,
+                    sceneId = stored.sceneId,
+                    temp = stored.temp,
+                    r = stored.r,
+                    g = stored.g,
+                    b = stored.b,
                     rssi = 0
                 )
             }
@@ -55,11 +59,18 @@ actual class BulbStorage actual constructor() {
     
     actual suspend fun saveBulbs(bulbs: List<WizBulb>) {
         val prefs = prefs ?: return
-        val storedBulbs = bulbs.map { 
+        val storedBulbs = bulbs.map { bulb ->
             StoredBulbData(
-                ip = it.ip,
-                mac = it.mac,
-                alias = it.alias
+                ip = bulb.ip,
+                mac = bulb.mac,
+                alias = bulb.alias,
+                state = bulb.state,
+                dimming = bulb.dimming,
+                sceneId = bulb.sceneId,
+                temp = bulb.temp,
+                r = bulb.r,
+                g = bulb.g,
+                b = bulb.b
             )
         }
         val jsonString = json.encodeToString(storedBulbs)

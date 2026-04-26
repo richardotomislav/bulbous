@@ -28,10 +28,18 @@ expect class BulbStorage {
 
 /**
  * Simple data class for persisting bulb info.
+ * Stores all essential bulb state so it can be restored across app restarts.
  */
 @Serializable
 data class StoredBulbData(
     val ip: String,
     val mac: String,
-    val alias: String = ""
+    val alias: String = "",
+    val state: Boolean = false,
+    val dimming: Int = 100,
+    val sceneId: Int = 0,
+    val temp: Int? = null,
+    val r: Int? = null,
+    val g: Int? = null,
+    val b: Int? = null
 )
