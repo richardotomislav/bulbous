@@ -11,8 +11,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 /**
- * Quick Settings TileService for toggling the first discovered WiZ bulb.
+ * Quick Settings TileService for toggling ALL WiZ bulbs.
  * Appears in the notification shade as a quick toggle tile.
+ * When tapped, toggles ALL discovered bulbs on/off.
  *
  * API Level: 24+ (TileService)
  */
@@ -30,23 +31,20 @@ class WizTileService : TileService() {
         super.onClick()
 
         val bulbs = repository.bulbs.value
-        if (bulbs.isEmpty()) {
-            // No bulbs discovered — try discovery first, then toggle
-            serviceScope.launch {
+        serviceScope.launch {
+            if (bulbs.isEmpty()) {
+                // No bulbs discovered — try discovery first
                 repository.discoverBulbs()
-                val discovered = repository.bulbs.value
-                if (discovered.isNotEmpty()) {
-                    repository.toggleBulb(discovered.first().mac)
+            }
+            
+            // Toggle all discovered bulbs
+            val currentBulbs = repository.bulbs.value
+            if (currentBulbs.isNotEmpty()) {
+                currentBulbs.forEach { bulb ->
+                    repository.toggleBulb(bulb.mac)
                 }
-                updateTileState()
             }
-        } else {
-            // Toggle the first bulb
-            val targetBulb = bulbs.first()
-            serviceScope.launch {
-                repository.toggleBulb(targetBulb.mac)
-                updateTileState()
-            }
+            updateTileState()
         }
     }
 
@@ -56,16 +54,25 @@ class WizTileService : TileService() {
 
         if (bulbs.isEmpty()) {
             tile.state = Tile.STATE_INACTIVE
-            tile.label = "WiZ Light"
+            tile.label = "WiZ Lights"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = "No bulbs"
+                tile.subtitle = "No bulbs discovered"
             }
         } else {
-            val bulb = bulbs.first()
-            tile.state = if (bulb.state) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            tile.label = bulb.displayName
+            // Tile controls ALL bulbs - show aggregated state
+            val allOn = bulbs.all { it.state }
+            
+            // STATE_ACTIVE = all on, STATE_INACTIVE = at least one off (ready to turn on)
+            tile.state = if (allOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            
+            tile.label = "WiZ Lights"
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = if (bulb.state) "${bulb.dimming}%" else "Off"
+                if (allOn) {
+                    tile.subtitle = "${bulbs.size} on"
+                } else {
+                    val onCount = bulbs.count { it.state }
+                    tile.subtitle = if (onCount == 0) "${bulbs.size} off" else "$onCount/${bulbs.size} on"
+                }
             }
         }
         tile.updateTile()

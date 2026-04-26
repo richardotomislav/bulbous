@@ -10,6 +10,9 @@ import java.net.InetAddress
  * Android actual implementation of UdpSocket.
  * Uses standard java.net.DatagramSocket with Dispatchers.IO enforcement.
  * On Android (single WiFi NIC), standard 255.255.255.255 broadcast is sufficient.
+ * 
+ * Note: Socket is not bound to a specific port. The OS assigns an ephemeral port
+ * when the first send() is called, and responses are automatically routed to that port.
  */
 actual class UdpSocket actual constructor() {
     private val socket = DatagramSocket().apply {

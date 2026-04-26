@@ -7,6 +7,10 @@ import com.example.wiztroller.getLocalIpAddress
 import com.example.wiztroller.model.WizBulb
 import com.example.wiztroller.protocol.WizProtocol
 import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -28,6 +32,7 @@ class BulbRepository(
     private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
     val bulbs: StateFlow<List<WizBulb>> = _bulbs.asStateFlow()
     
+
     private val log = AppLogger(false)
 
     /**
@@ -84,6 +89,7 @@ class BulbRepository(
         
         val discovered = protocol.discover()
         log.i("BulbRepository", "UDP broadcast found ${discovered.size} bulbs")
+        
         // If no bulbs found via broadcast, try subnet scanning as last resort
         val scannedBulbs = if (discovered.isEmpty()) {
             // Try to determine subnet from local IP or known bulbs
@@ -92,14 +98,20 @@ class BulbRepository(
             } else { emptyList() }
             val subnetPrefix = knownList.firstOrNull()?.ip?.let { ip ->
                 val lastDot = ip.lastIndexOf('.')
-                if (lastDot > 0) ip.substring(0, lastDot + 1) else "192.168.1."
+                if (lastDot > 0) ip.substring(0, lastDot + 1) else null
             } ?: getLocalIpAddress()?.let { localIp ->
                 val lastDot = localIp.lastIndexOf('.')
-                if (lastDot > 0) localIp.substring(0, lastDot + 1) else "192.168.1."
-            } ?: "192.168.1."
-            val scanned = scanSubnet(subnetPrefix)
-            log.i("BulbRepository", "Subnet scan found ${scanned.size} bulbs on $subnetPrefix*")
-            scanned
+                if (lastDot > 0) localIp.substring(0, lastDot + 1) else null
+            }
+            
+            if (subnetPrefix != null) {
+                val scanned = scanSubnet(subnetPrefix)
+                log.i("BulbRepository", "Subnet scan found ${scanned.size} bulbs on $subnetPrefix*")
+                scanned
+            } else {
+                log.w("BulbRepository", "Cannot determine subnet prefix - skipping subnet scan")
+                emptyList()
+            }
         } else {
             emptyList()
         }
@@ -331,6 +343,7 @@ class BulbRepository(
         log.d("BulbRepository", "Set alias for $mac to '$alias'")
     }
     
+
     /**
      * Clear all bulbs from memory and optionally from storage.
      */
@@ -344,21 +357,46 @@ class BulbRepository(
 
     /**
      * Scan local subnet as last resort when no bulbs found.
-     * Tries all IPs from .1 to .254 based on a subnet prefix.
+     * Tries all IPs from .2 to .254 based on a subnet prefix.
+     * 
+     * Uses fast single-shot queries (no retries) with short timeout (500ms).
+     * Worst case: ~253 IPs * 500ms = ~126 seconds for a full /24 subnet.
+     * Bulbs usually respond quickly, so this is much faster in practice.
      */
     private suspend fun scanSubnet(subnetPrefix: String): List<WizBulb> = withContext(Dispatchers.IO) {
         log.i("BulbRepository", "Scanning subnet: $subnetPrefix")
         val found = mutableListOf<WizBulb>()
-        for (i in 1..254) {
+        val seenMacs = mutableSetOf<String>()
+        
+        // Skip router gateway (typically .1), start from .2
+        for (i in 2..254) {
             val ip = "${subnetPrefix}$i"
             try {
-                val bulb = protocol.refreshBulb(ip, "scan::$i")
-                if (bulb != null && found.none { it.mac == bulb.mac }) {
+                // Use single-shot fast query for scanning (no retries, short timeout)
+                val response = protocol.getPilotSingleShot(ip)
+                val result = response?.result ?: continue
+                val mac = result["mac"]?.jsonPrimitive?.content ?: continue
+                
+                if (mac !in seenMacs) {
+                    seenMacs.add(mac)
+                    val bulb = WizBulb(
+                        ip = ip,
+                        mac = mac,
+                        state = result["state"]?.jsonPrimitive?.boolean ?: false,
+                        dimming = result["dimming"]?.jsonPrimitive?.int ?: 100,
+                        sceneId = result["sceneId"]?.jsonPrimitive?.int ?: 0,
+                        temp = result["temp"]?.jsonPrimitive?.int,
+                        r = result["r"]?.jsonPrimitive?.int,
+                        g = result["g"]?.jsonPrimitive?.int,
+                        b = result["b"]?.jsonPrimitive?.int,
+                        rssi = result["rssi"]?.jsonPrimitive?.int ?: 0,
+                        speed = result["speed"]?.jsonPrimitive?.int
+                    )
                     found.add(bulb)
                     log.i("BulbRepository", "Found bulb via subnet scan: ${bulb.mac} at $ip")
                 }
             } catch (e: Exception) {
-                // ignore individual failures
+                // ignore individual failures - IP is likely not a bulb
             }
         }
         found

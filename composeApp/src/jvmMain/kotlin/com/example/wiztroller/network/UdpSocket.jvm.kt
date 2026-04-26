@@ -12,6 +12,9 @@ import java.net.NetworkInterface
  * Critical difference from Android: broadcasts on ALL network interfaces
  * to handle Windows multi-NIC configurations where 255.255.255.255 only
  * goes out on the default route.
+ * 
+ * Note: Socket is not bound to a specific port. The OS assigns an ephemeral port
+ * when the first send() is called, and responses are automatically routed to that port.
  */
 actual class UdpSocket actual constructor() {
     private val socket = DatagramSocket().apply {

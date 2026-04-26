@@ -20,9 +20,12 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
-import java.util.concurrent.Flow
-import java.util.function.Consumer
+import java.util.concurrent.Flow as JFlow
 
 /**
  * ControlsProviderService for exposing WiZ bulbs in the Android 11+ power-menu
@@ -39,88 +42,65 @@ class WizControlsService : ControlsProviderService() {
     /**
      * Called when the system wants to enumerate all available controls.
      * Returns stateless Control objects for each discovered bulb.
+     * Uses live Flow to ensure bulb list is up-to-date.
      */
-    override fun createPublisherForAllAvailable(): Flow.Publisher<Control> {
-        return Flow.Publisher { subscriber ->
-            subscriber.onSubscribe(object : Flow.Subscription {
-                override fun request(n: Long) {
-                    serviceScope.launch {
-                        try {
-                            repository.bulbs.value.forEach { bulb ->
-                                val control = Control.StatelessBuilder(bulb.mac, getPendingIntent())
-                                    .setTitle(bulb.displayName)
-                                    .setSubtitle(bulb.ip)
-                                    .setDeviceType(DeviceTypes.TYPE_LIGHT)
-                                    .build()
-                                subscriber.onNext(control)
-                            }
-                            subscriber.onComplete()
-                        } catch (e: Exception) {
-                            subscriber.onError(e)
-                        }
+    override fun createPublisherForAllAvailable(): JFlow.Publisher<Control> {
+        return FlowAdapters.toFlowPublisher(
+            flow {
+                // Watch for bulb list changes and emit controls
+                repository.bulbs.collect { bulbs ->
+                    bulbs.forEach { bulb ->
+                        emit(Control.StatelessBuilder(bulb.mac, getPendingIntent())
+                            .setTitle(bulb.displayName)
+                            .setSubtitle(bulb.ip)
+                            .setDeviceType(DeviceTypes.TYPE_LIGHT)
+                            .build())
                     }
                 }
-
-                override fun cancel() {}
-            })
-        }
+            }
+        )
     }
 
     /**
      * Called for subscribed controls — returns stateful controls with current state.
      * Provides a ToggleRangeTemplate (combined toggle + brightness slider).
      */
-    override fun createPublisherFor(controlIds: MutableList<String>): Flow.Publisher<Control> {
-        return Flow.Publisher { subscriber ->
-            subscriber.onSubscribe(object : Flow.Subscription {
-                override fun request(n: Long) {
-                    serviceScope.launch {
-                        try {
-                            // First, refresh all requested bulbs
-                            controlIds.forEach { mac ->
-                                repository.refreshBulb(mac)
-                            }
-
-                            // Then emit stateful controls
-                            val bulbs = repository.bulbs.value
-                            controlIds.forEach { mac ->
-                                val bulb = bulbs.find { it.mac == mac }
-                                if (bulb != null) {
-                                    val control = Control.StatefulBuilder(bulb.mac, getPendingIntent())
-                                        .setTitle(bulb.displayName)
-                                        .setSubtitle(
-                                            if (bulb.state) "${bulb.dimming}%" else "Off"
+    override fun createPublisherFor(controlIds: MutableList<String>): JFlow.Publisher<Control> {
+        return FlowAdapters.toFlowPublisher(
+            flow {
+                // Watch bulb state changes and re-emit controls when they change
+                repository.bulbs.collect { bulbs ->
+                    controlIds.forEach { mac ->
+                        val bulb = bulbs.find { it.mac == mac }
+                        if (bulb != null) {
+                            val control = Control.StatefulBuilder(bulb.mac, getPendingIntent())
+                                .setTitle(bulb.displayName)
+                                .setSubtitle(
+                                    if (bulb.state) "${bulb.dimming}%" else "Off"
+                                )
+                                .setDeviceType(DeviceTypes.TYPE_LIGHT)
+                                .setStatus(Control.STATUS_OK)
+                                .setControlTemplate(
+                                    ToggleRangeTemplate(
+                                        "toggle_range_${bulb.mac}",
+                                        ControlButton(bulb.state, bulb.state.toString()),
+                                        RangeTemplate(
+                                            "range_${bulb.mac}",
+                                            WizConstants.MIN_DIMMING.toFloat(),
+                                            WizConstants.MAX_DIMMING.toFloat(),
+                                            bulb.dimming.toFloat(),
+                                            1f,
+                                            "%,.0f%%"
                                         )
-                                        .setDeviceType(DeviceTypes.TYPE_LIGHT)
-                                        .setStatus(Control.STATUS_OK)
-                                        .setControlTemplate(
-                                            ToggleRangeTemplate(
-                                                "toggle_range_${bulb.mac}",
-                                                ControlButton(bulb.state, bulb.state.toString()),
-                                                RangeTemplate(
-                                                    "range_${bulb.mac}",
-                                                    WizConstants.MIN_DIMMING.toFloat(),
-                                                    WizConstants.MAX_DIMMING.toFloat(),
-                                                    bulb.dimming.toFloat(),
-                                                    1f,
-                                                    "%,.0f%%"
-                                                )
-                                            )
-                                        )
-                                        .build()
-                                    subscriber.onNext(control)
-                                }
-                            }
-                            subscriber.onComplete()
-                        } catch (e: Exception) {
-                            subscriber.onError(e)
+                                    )
+                                )
+                                .build()
+                            emit(control)
                         }
                     }
                 }
-
-                override fun cancel() {}
-            })
-        }
+            }
+        )
     }
 
     /**
@@ -129,7 +109,7 @@ class WizControlsService : ControlsProviderService() {
     override fun performControlAction(
         controlId: String,
         action: ControlAction,
-        consumer: Consumer<Int>
+        consumer: java.util.function.Consumer<Int>
     ) {
         serviceScope.launch {
             try {
@@ -159,5 +139,30 @@ class WizControlsService : ControlsProviderService() {
     override fun onDestroy() {
         super.onDestroy()
         serviceScope.cancel()
+    }
+}
+
+/**
+ * Adapter to convert Kotlin Flow to Java Flow.Publisher
+ */
+object FlowAdapters {
+    fun <T> toFlowPublisher(flow: Flow<T>): JFlow.Publisher<T> {
+        return JFlow.Publisher { subscriber ->
+            val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+            val job = flow
+                .onEach { value -> subscriber.onNext(value) }
+                .launchIn(scope)
+            
+            subscriber.onSubscribe(object : JFlow.Subscription {
+                override fun request(n: Long) {
+                    // Flow is push-based, no backpressure needed
+                }
+                
+                override fun cancel() {
+                    job.cancel()
+                    scope.cancel()
+                }
+            })
+        }
     }
 }
