@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WiZ Controller</string>
+    
+    <!-- General -->
+    <string name="discover">Discover</string>
+    <string name="refresh">Refresh</string>
+    <string name="settings">Settings</string>
+    <string name="about">About</string>
+    
+    <!-- Bulb states -->
+    <string name="bulb_on">On</string>
+    <string name="bulb_off">Off</string>
+    <string name="bulb_state_off">Off</string>
+    <string name="bulb_state_on">On</string>
+    
+    <!-- Controls -->
+    <string name="toggle_all">Toggle All</string>
+    <string name="brightness">Brightness</string>
+    <string name="color_temperature">Color Temperature</string>
+    <string name="color">Color</string>
+    <string name="scene">Scene</string>
+    
+    <!-- Scenes -->
+    <string name="scene_night_light">Night Light</string>
+    
+    <!-- Actions -->
+    <string name="rename">Rename</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    
+    <!-- Messages -->
+    <string name="no_bulbs_found">No bulbs found. Make sure you\'re on the same network and \'Allow local communication\' is enabled in the WiZ app.</string>
+    <string name="discovery_failed">Discovery failed: %s</string>
+    <string name="rescan_failed">Re-scan failed: %s</string>
+    <string name="toggle_failed">Toggle failed: %s</string>
+    
+    <!-- Signal strength -->
+    <string name="signal_excellent">Excellent</string>
+    <string name="signal_good">Good</string>
+    <string name="signal_fair">Fair</string>
+    <string name="signal_weak">Weak</string>
+    
+    <!-- Night Light -->
+    <string name="night_light">Night Light</string>
+    <string name="night_light_description">Other controls are disabled while Night Light is active</string>
+</resources>

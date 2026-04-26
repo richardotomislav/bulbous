@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Contrôleur WiZ</string>
+    
+    <!-- General -->
+    <string name="discover">Découvrir</string>
+    <string name="refresh">Rafraîchir</string>
+    <string name="settings">Paramètres</string>
+    <string name="about">À propos</string>
+    
+    <!-- Bulb states -->
+    <string name="bulb_on">Allumé</string>
+    <string name="bulb_off">Éteint</string>
+    <string name="bulb_state_off">Éteint</string>
+    <string name="bulb_state_on">Allumé</string>
+    
+    <!-- Controls -->
+    <string name="toggle_all">Tout basculer</string>
+    <string name="brightness">Luminosité</string>
+    <string name="color_temperature">Température de couleur</string>
+    <string name="color">Couleur</string>
+    <string name="scene">Scène</string>
+    
+    <!-- Scenes -->
+    <string name="scene_night_light">Lumière Nocturne</string>
+    
+    <!-- Actions -->
+    <string name="rename">Renommer</string>
+    <string name="save">Enregistrer</string>
+    <string name="cancel">Annuler</string>
+    
+    <!-- Messages -->
+    <string name="no_bulbs_found">Aucune ampoule trouvée. Assurez-vous d\'être sur le même réseau et que \'Autoriser la communication locale\' est activé dans l\'application WiZ.</string>
+    <string name="discovery_failed">Échec de la découverte: %s</string>
+    <string name="rescan_failed">Échec du nouveau balayage: %s</string>
+    <string name="toggle_failed">Échec du basculement: %s</string>
+    
+    <!-- Signal strength -->
+    <string name="signal_excellent">Excellent</string>
+    <string name="signal_good">Bon</string>
+    <string name="signal_fair">Moyen</string>
+    <string name="signal_weak">Faible</string>
+    
+    <!-- Night Light -->
+    <string name="night_light">Lumière Nocturne</string>
+    <string name="night_light_description">Les autres commandes sont désactivées lorsque la Lumière Nocturne est active</string>
+</resources>

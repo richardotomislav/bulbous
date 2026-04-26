@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Controlador WiZ</string>
+    
+    <!-- General -->
+    <string name="discover">Descubrir</string>
+    <string name="refresh">Actualizar</string>
+    <string name="settings">Configuración</string>
+    <string name="about">Acerca de</string>
+    
+    <!-- Bulb states -->
+    <string name="bulb_on">Encendido</string>
+    <string name="bulb_off">Apagado</string>
+    <string name="bulb_state_off">Apagado</string>
+    <string name="bulb_state_on">Encendido</string>
+    
+    <!-- Controls -->
+    <string name="toggle_all">Alternar Todo</string>
+    <string name="brightness">Brillo</string>
+    <string name="color_temperature">Temperatura de Color</string>
+    <string name="color">Color</string>
+    <string name="scene">Escena</string>
+    
+    <!-- Scenes -->
+    <string name="scene_night_light">Luz Nocturna</string>
+    
+    <!-- Actions -->
+    <string name="rename">Renombrar</string>
+    <string name="save">Guardar</string>
+    <string name="cancel">Cancelar</string>
+    
+    <!-- Messages -->
+    <string name="no_bulbs_found">No se encontraron bombillas. Asegúrate de estar en la misma red y de que "Permitir comunicación local" esté activado en la app WiZ.</string>
+    <string name="discovery_failed">Error en el descubrimiento: %s</string>
+    <string name="rescan_failed">Error en el nuevos análisis: %s</string>
+    <string name="toggle_failed">Error al alternar: %s</string>
+    
+    <!-- Signal strength -->
+    <string name="signal_excellent">Excelente</string>
+    <string name="signal_good">Bueno</string>
+    <string name="signal_fair">Regular</string>
+    <string name="signal_weak">Débil</string>
+    
+    <!-- Night Light -->
+    <string name="night_light">Luz Nocturna</string>
+    <string name="night_light_description">Los otros controles están deshabilitados mientras la Luz Nocturna está activa</string>
+</resources>
