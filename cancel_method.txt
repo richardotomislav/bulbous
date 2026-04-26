@@ -1,0 +1,9 @@
+
+
+    /**
+     * Cancel the auto-save scope to prevent resource leaks.
+     * Call this when the repository is no longer needed.
+     */
+    fun cancel() {
+        autoSaveScope.cancel()
+    }

@@ -2,5 +2,15 @@
   "$schema": "https://opencode.ai/config.json",
   "permission": {
     "lsp": "allow",
+    "webfetch": "allow",
+    "websearch": "allow",
+    "todowrite": "allow"
   },
+  "provider": {
+    "openrouter": {
+      "models": {
+        
+      }
+    }
+  }
 }
