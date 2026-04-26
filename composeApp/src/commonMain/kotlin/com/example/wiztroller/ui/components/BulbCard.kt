@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.example.wiztroller.model.SignalStrength
 import com.example.wiztroller.model.WizBulb
+import com.example.wiztroller.haptic
 
 /**
  * A card representing a single WiZ bulb in the list.
@@ -94,7 +95,10 @@ fun BulbCard(
                 ambientColor = animatedBulbColor.copy(alpha = glowAlpha),
                 spotColor = animatedBulbColor.copy(alpha = glowAlpha)
             )
-            .clickable(onClick = onClick),
+            .clickable(onClick = {
+                haptic.clickFeedback()
+                onClick()
+            }),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -185,6 +189,7 @@ fun BulbCard(
                                     onClick = {
                                         showMenu = false
                                         onRename(bulb.mac)
+                                    haptic.lightFeedback()
                                     }
                                 )
                             }
@@ -227,7 +232,8 @@ fun BulbCard(
 
                 // Power toggle button
                 IconButton(
-                    onClick = onToggle,
+                    onClick = { haptic.mediumFeedback()
+                        onToggle() },
                     modifier = Modifier
                         .size(44.dp)
                         .background(

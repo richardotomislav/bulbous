@@ -46,6 +46,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import com.example.wiztroller.haptic
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
@@ -149,7 +150,8 @@ fun BulbListScreen(
                 },
                 actions = {
                     IconButton(
-                        onClick = { viewModel.discover() },
+                        onClick = { haptic.clickFeedback()
+                        viewModel.discover() },
                         enabled = !isDiscovering
                     ) {
                         if (isDiscovering) {
@@ -175,7 +177,8 @@ fun BulbListScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { viewModel.discover() },
+                onClick = { haptic.clickFeedback()
+                        viewModel.discover() },
                 icon = {
                     Icon(
                         imageVector = Icons.Filled.Search,
@@ -353,7 +356,8 @@ fun BulbListScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { viewModel.cancelRename() }) {
+                TextButton(onClick = { haptic.lightFeedback()
+                viewModel.cancelRename() }) {
                     Text("Cancel")
                 }
             }
