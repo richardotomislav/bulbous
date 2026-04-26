@@ -6,16 +6,23 @@ import com.example.wiztroller.StoredBulbData
 import com.example.wiztroller.getLocalIpAddress
 import com.example.wiztroller.model.WizBulb
 import com.example.wiztroller.protocol.WizProtocol
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
-import kotlinx.coroutines.withContext
 
 /**
  * Single source of truth for bulb state.
@@ -23,7 +30,9 @@ import kotlinx.coroutines.withContext
  * Bulbs are keyed by MAC address (stable across IP changes).
  * 
  * Uses optional BulbStorage for persistence across app restarts.
+ * Auto-saves bulb state changes to storage after a debounce period.
  */
+@OptIn(FlowPreview::class)
 class BulbRepository(
     private val protocol: WizProtocol,
     private val storage: BulbStorage? = null
@@ -32,8 +41,34 @@ class BulbRepository(
     private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
     val bulbs: StateFlow<List<WizBulb>> = _bulbs.asStateFlow()
     
-
     private val log = AppLogger(false)
+    
+    // Auto-save debounce: save bulb state to storage after 2 seconds of inactivity
+    private val saveTrigger = MutableSharedFlow<Unit>(extraBufferCapacity = 16)
+    private val debounceMs = 2000L // 2 seconds
+    private val autoSaveScope = CoroutineScope(Dispatchers.IO)
+
+    init {
+        // Set up auto-save on changes
+        if (storage != null) {
+            saveTrigger
+                .debounce(debounceMs)
+                .onEach {
+                    saveBulbs()
+                }
+                .launchIn(autoSaveScope)
+        }
+    }
+
+    /**
+     * Trigger an auto-save of the current bulb state.
+     * Debounced to prevent excessive writes.
+     */
+    private fun triggerAutoSave() {
+        if (storage != null) {
+            saveTrigger.tryEmit(Unit)
+        }
+    }
 
     /**
      * Load previously stored bulbs from persistence.
@@ -206,6 +241,7 @@ class BulbRepository(
                                     if (it.mac == mac) it.copy(ip = stored.ip) else it 
                                 }
                             }
+                            triggerAutoSave()
                             return@withContext
                         }
                     }
@@ -220,6 +256,7 @@ class BulbRepository(
             list.map { if (it.mac == mac) updated.copy(alias = it.alias) else it }
         }
         
+        triggerAutoSave()
         log.d("BulbRepository", "Refreshed bulb $mac: state=${updated.state}, dimming=${updated.dimming}")
     }
 
@@ -245,6 +282,7 @@ class BulbRepository(
             _bulbs.update { list ->
                 list.map { if (it.mac == mac) it.copy(state = targetState) else it }
             }
+            triggerAutoSave()
             log.d("BulbRepository", "Toggled bulb $mac to $targetState")
         } else {
             log.w("BulbRepository", "Failed to toggle bulb $mac")
@@ -259,6 +297,7 @@ class BulbRepository(
         _bulbs.update { list ->
             list.map { if (it.mac == mac) it.copy(dimming = dimming) else it }
         }
+        triggerAutoSave()
         val bulb = _bulbs.value.find { it.mac == mac } ?: return@withContext
         protocol.setBrightness(bulb.ip, dimming)
         log.d("BulbRepository", "Set brightness for $mac to $dimming")
@@ -281,6 +320,7 @@ class BulbRepository(
                     ) else it
                 }
             }
+            triggerAutoSave()
             log.d("BulbRepository", "Set color for $mac to RGB($r,$g,$b)")
         } else {
             log.w("BulbRepository", "Failed to set color for $mac")
@@ -304,6 +344,7 @@ class BulbRepository(
                     ) else it
                 }
             }
+            triggerAutoSave()
             log.d("BulbRepository", "Set temperature for $mac to $temp K")
         } else {
             log.w("BulbRepository", "Failed to set temperature for $mac")
@@ -327,6 +368,7 @@ class BulbRepository(
                     ) else it
                 }
             }
+            triggerAutoSave()
             log.d("BulbRepository", "Set scene for $mac to $sceneId")
         } else {
             log.w("BulbRepository", "Failed to set scene for $mac")
@@ -340,6 +382,7 @@ class BulbRepository(
         _bulbs.update { list ->
             list.map { if (it.mac == mac) it.copy(alias = alias) else it }
         }
+        triggerAutoSave()
         log.d("BulbRepository", "Set alias for $mac to '$alias'")
     }
     

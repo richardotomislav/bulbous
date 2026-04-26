@@ -9,6 +9,8 @@ import com.example.wiztroller.model.WizConstants
 import com.example.wiztroller.protocol.WizProtocol
 import com.example.wiztroller.repository.BulbRepository
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -128,7 +130,8 @@ class BulbViewModel(storage: BulbStorage? = null) : ViewModel() {
         // Periodic state refresh for all bulbs (every 30 seconds)
         // This ensures UI stays in sync with actual bulb states
         viewModelScope.launch {
-            while (true) {
+            val job = coroutineContext[Job]!!
+            while (job.isActive) {
                 delay(30000) // 30 seconds
                 try {
                     val currentBulbs = bulbs.value
