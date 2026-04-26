@@ -17,6 +17,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
@@ -34,44 +35,53 @@ import kotlin.math.sqrt
 fun ColorWheel(
     selectedColor: Color,
     onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     var selectorPosition by remember { mutableStateOf(Offset.Zero) }
     var centerPoint by remember { mutableStateOf(Offset.Zero) }
     var radius by remember { mutableStateOf(0f) }
 
+    val alphaModifier = if (enabled) Modifier else Modifier.graphicsLayer { alpha = 0.5f }
+
     Box(
         modifier = modifier
             .size(220.dp)
             .aspectRatio(1f)
+            .then(alphaModifier)
     ) {
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
+                .then(alphaModifier)
                 .pointerInput(Unit) {
-                    detectTapGestures { offset ->
-                        val color = positionToColor(offset, centerPoint, radius)
-                        if (color != null) {
-                            selectorPosition = offset
-                            onColorSelected(
-                                (color.red * 255).toInt(),
-                                (color.green * 255).toInt(),
-                                (color.blue * 255).toInt()
-                            )
+                    if (enabled) {
+                        detectTapGestures { offset ->
+                            val color = positionToColor(offset, centerPoint, radius)
+                            if (color != null) {
+                                selectorPosition = offset
+                                onColorSelected(
+                                    (color.red * 255).toInt(),
+                                    (color.green * 255).toInt(),
+                                    (color.blue * 255).toInt()
+                                )
+                            }
                         }
                     }
                 }
                 .pointerInput(Unit) {
-                    detectDragGestures { change, _ ->
-                        change.consume()
-                        val color = positionToColor(change.position, centerPoint, radius)
-                        if (color != null) {
-                            selectorPosition = change.position
-                            onColorSelected(
-                                (color.red * 255).toInt(),
-                                (color.green * 255).toInt(),
-                                (color.blue * 255).toInt()
-                            )
+                    if (enabled) {
+                        detectDragGestures { change, _ ->
+                            change.consume()
+                            val color = positionToColor(change.position, centerPoint, radius)
+                            if (color != null) {
+                                selectorPosition = change.position
+                                onColorSelected(
+                                    (color.red * 255).toInt(),
+                                    (color.green * 255).toInt(),
+                                    (color.blue * 255).toInt()
+                                )
+                            }
                         }
                     }
                 }
@@ -81,7 +91,7 @@ fun ColorWheel(
             radius = canvasSize / 2f - 8f
 
             // Draw color wheel using sweep gradient + radial gradient for saturation
-            val hueColors = (0..360 step 5).map { hue ->
+            (0..360 step 5).map { hue ->
                 hsvToColor(hue.toFloat(), 1f, 1f)
             }
 

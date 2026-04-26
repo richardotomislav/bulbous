@@ -37,7 +37,15 @@ expect class AppLogger(logToFile: Boolean = false) {
      * Clear all logs from memory.
      */
     suspend fun clearLogs()
-    
+
+    /**
+     * Get all available logs for export.
+     * Platform implementations may include file-based logs if available.
+     * This is platform-specific - Android implementation may read from file,
+     * while desktop implementation returns in-memory logs only.
+     */
+    suspend fun getAllLogsForExport(): String
+
     fun v(tag: String, message: String)
     fun d(tag: String, message: String)
     fun i(tag: String, message: String)
@@ -85,4 +93,3 @@ object MemoryLogStorage {
         logs.clear()
     }
 }
-

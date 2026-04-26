@@ -26,46 +26,24 @@ data class WizResponse(
 
 /**
  * Known WiZ scene IDs with human-readable names.
- * Scene availability varies by firmware — these are the common ones.
+ * Simplified to only Night Light (sceneId=10) as requested.
  */
 enum class WizScene(val id: Int, val displayName: String) {
-    OCEAN(1, "Ocean"),
-    ROMANCE(2, "Romance"),
-    SUNSET(3, "Sunset"),
-    PARTY(4, "Party"),
-    FIREPLACE(5, "Fireplace"),
-    COZY(6, "Cozy"),
-    FOREST(7, "Forest"),
-    PASTEL_COLORS(8, "Pastel Colors"),
-    WAKE_UP(9, "Wake Up"),
-    BEDTIME(10, "Bedtime"),
-    WARM_WHITE(11, "Warm White"),
-    DAYLIGHT(12, "Daylight"),
-    TRUE_COLORS(13, "True Colors"),
-    TV_TIME(14, "TV Time"),
-    PLANT_GROWTH(15, "Plant Growth"),
-    SPRING(16, "Spring"),
-    SUMMER(17, "Summer"),
-    FALL(18, "Fall"),
-    DEEP_DIVE(19, "Deep Dive"),
-    JUNGLE(20, "Jungle"),
-    MOJITO(21, "Mojito"),
-    CLUB(22, "Club"),
-    CHRISTMAS(23, "Christmas"),
-    HALLOWEEN(24, "Halloween"),
-    CANDLELIGHT(25, "Candlelight"),
-    GOLDEN_WHITE(26, "Golden White"),
-    PULSE(27, "Pulse"),
-    STEAMPUNK(28, "Steampunk"),
-    RHYTHM(1000, "Rhythm");
+    NIGHT_LIGHT(10, "Night Light");
 
     companion object {
         private val byId = entries.associateBy { it.id }
 
         fun fromId(id: Int): WizScene? = byId[id]
 
-        /** All user-selectable scenes (excludes Rhythm which requires special setup). */
-        val selectable: List<WizScene> = entries.filter { it != RHYTHM }
+        /** Only Night Light scene is available as requested. */
+        val selectable: List<WizScene> = entries.toList()
+        
+        /** The Night Light scene ID */
+        const val NIGHT_LIGHT_ID = 10
+        
+        /** Check if a scene ID is Night Light */
+        fun isNightLight(sceneId: Int): Boolean = sceneId == NIGHT_LIGHT_ID
     }
 }
 

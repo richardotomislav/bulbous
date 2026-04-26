@@ -59,6 +59,30 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
     actual suspend fun clearLogs() = withContext(Dispatchers.Default) {
         MemoryLogStorage.clear()
     }
+
+    /**
+     * Get all available logs for export (combines file and memory logs).
+     * Platform implementation of the common getAllLogsForExport() method.
+     */
+    actual suspend fun getAllLogsForExport(): String = withContext(Dispatchers.IO) {
+        val fileLogs = if (logToFile && logFile?.exists() == true) {
+            try {
+                logFile?.readText() ?: ""
+            } catch (e: Exception) {
+                "Error reading log file: ${e.message}\n\n"
+            }
+        } else {
+            ""
+        }
+        val memoryLogs = getLogs()
+        if (fileLogs.isNotBlank() && memoryLogs.isNotBlank()) {
+            "=== File Logs ===\n$fileLogs\n\n=== Memory Logs ===\n$memoryLogs"
+        } else if (fileLogs.isNotBlank()) {
+            fileLogs
+        } else {
+            memoryLogs
+        }
+    }
     
     actual fun v(tag: String, message: String) {
         println("[V/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
@@ -91,4 +115,3 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
         throwable.printStackTrace(System.err)
     }
 }
-

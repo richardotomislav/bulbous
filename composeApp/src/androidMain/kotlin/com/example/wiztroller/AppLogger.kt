@@ -1,6 +1,10 @@
 package com.example.wiztroller
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.util.Log
+import androidx.core.content.FileProvider
 import java.io.File
 import java.io.FileWriter
 import java.io.IOException
@@ -69,6 +73,83 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
     actual suspend fun clearLogs() = withContext(Dispatchers.Default) {
         MemoryLogStorage.clear()
     }
+
+    /**
+     * Get all available logs for export (combines file and memory logs).
+     * Platform implementation of the common getAllLogsForExport() method.
+     */
+    actual suspend fun getAllLogsForExport(): String = withContext(Dispatchers.IO) {
+        val fileLogs = if (logToFile && logFile?.exists() == true) {
+            try {
+                logFile?.readText() ?: ""
+            } catch (e: Exception) {
+                "Error reading log file: ${e.message}\n\n"
+            }
+        } else {
+            ""
+        }
+        val memoryLogs = getLogs()
+        if (fileLogs.isNotBlank() && memoryLogs.isNotBlank()) {
+            "=== File Logs ===\n$fileLogs\n\n=== Memory Logs ===\n$memoryLogs"
+        } else if (fileLogs.isNotBlank()) {
+            fileLogs
+        } else {
+            memoryLogs
+        }
+    }
+
+    /**
+     * Export logs to a shareable file using Android's Intent system.
+     * Creates a copy of the log file (or in-memory logs) and shares it via Intent.
+     * 
+     * @param context Android context for starting the intent
+     */
+    suspend fun exportLogs(context: Context) = withContext(Dispatchers.IO) {
+        val logsContent = getAllLogsForExport()
+        
+        if (logsContent.isBlank()) {
+            withContext(Dispatchers.Main) {
+                Log.w("AppLogger", "No logs to export")
+            }
+            return@withContext
+        }
+        
+        try {
+            // Create a temporary file in cache directory for sharing
+            val cacheDir = context.cacheDir
+            val exportFile = File(cacheDir, "wiz_controller_logs_${System.currentTimeMillis()}.txt")
+            FileWriter(exportFile).use { writer ->
+                writer.write(logsContent)
+            }
+            
+            // Share the file using FileProvider
+            val uri = FileProvider.getUriForFile(
+                context,
+                "${context.packageName}.fileprovider",
+                exportFile
+            )
+            
+            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_SUBJECT, "WiZ Controller Logs")
+                putExtra(Intent.EXTRA_TITLE, "WiZ Controller Logs Export")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            
+            withContext(Dispatchers.Main) {
+                context.startActivity(Intent.createChooser(shareIntent, "Export WiZ Logs"))
+            }
+        } catch (e: Exception) {
+            Log.e("AppLogger", "Failed to export logs", e)
+            withContext(Dispatchers.Main) {
+                // Fallback: copy to clipboard
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val clip = android.content.ClipData.newPlainText("WiZ Logs", logsContent)
+                clipboard.setPrimaryClip(clip)
+            }
+        }
+    }
     
     actual fun v(tag: String, message: String) {
         Log.v(tag, message)
@@ -104,4 +185,3 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
         logToFile("[E/${dateFormat.format(Date())}] $tag: $message\n${throwable.stackTraceToString()}")
     }
 }
-

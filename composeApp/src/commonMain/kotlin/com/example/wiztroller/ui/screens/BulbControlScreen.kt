@@ -42,6 +42,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
@@ -71,7 +73,7 @@ import com.example.wiztroller.viewmodel.BulbViewModel
 /**
  * Full control panel for a selected WiZ bulb.
  * Features: power toggle, and control cards for brightness, color temperature,
- * RGB color wheel, and scene selector.
+ * RGB color wheel, and Night Light toggle.
  */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -85,6 +87,9 @@ fun BulbControlScreen(
         onBack()
         return
     }
+
+    // Check if Night Light is active
+    val isNightLightActive = WizScene.isNightLight(bulb.sceneId)
 
     // Local state for sliders (immediate UI feedback before network roundtrip)
     var localBrightness by remember(bulb.mac) { mutableIntStateOf(bulb.dimming) }
@@ -198,7 +203,8 @@ fun BulbControlScreen(
                 onBrightnessChange = { value ->
                     localBrightness = value
                     viewModel.setBrightness(bulb.mac, value)
-                }
+                },
+                enabled = !isNightLightActive
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -212,7 +218,8 @@ fun BulbControlScreen(
                         viewModel.setTemperature(bulb.mac, value)
                     },
                     minTemp = bulb.minTemp,
-                    maxTemp = bulb.maxTemp
+                    maxTemp = bulb.maxTemp,
+                    enabled = !isNightLightActive
                 )
                 Spacer(modifier = Modifier.height(16.dp))
             }
@@ -223,17 +230,19 @@ fun BulbControlScreen(
                     bulb = bulb,
                     onColorSelected = { r, g, b ->
                         viewModel.setColor(bulb.mac, r, g, b)
-                    }
+                    },
+                    enabled = !isNightLightActive
                 )
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Scenes card
-            SceneControlCard(
-                selectedSceneId = bulb.sceneId,
-                onSceneSelected = { sceneId ->
+            // Night Light toggle card
+            NightLightToggleCard(
+                isNightLightActive = isNightLightActive,
+                onNightLightToggle = { isEnabled ->
                     haptic.clickFeedback()
-                    viewModel.setScene(bulb.mac, sceneId)
+                    val targetSceneId = if (isEnabled) WizScene.NIGHT_LIGHT_ID else 0
+                    viewModel.setScene(bulb.mac, targetSceneId)
                 }
             )
 
@@ -245,7 +254,8 @@ fun BulbControlScreen(
 @Composable
 private fun BrightnessControlCard(
     brightness: Int,
-    onBrightnessChange: (Int) -> Unit
+    onBrightnessChange: (Int) -> Unit,
+    enabled: Boolean = true
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -261,20 +271,20 @@ private fun BrightnessControlCard(
             Icon(
                 imageVector = Icons.Filled.Tune,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
+                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Brightness",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(12.dp))
             Text(
                 text = "${brightness}%",
                 style = MaterialTheme.typography.displayLarge,
-                color = MaterialTheme.colorScheme.primary,
+                color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -283,10 +293,13 @@ private fun BrightnessControlCard(
                 onValueChange = { value -> onBrightnessChange(value.toInt()) },
                 valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
                 steps = 0,
+                enabled = enabled,
                 colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary,
-                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                    thumbColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    activeTrackColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+                    inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                    disabledThumbColor = MaterialTheme.colorScheme.outlineVariant,
+                    disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -299,7 +312,8 @@ private fun TemperatureControlCard(
     temperature: Int,
     onTemperatureChange: (Int) -> Unit,
     minTemp: Int = 2700,
-    maxTemp: Int = 6500
+    maxTemp: Int = 6500,
+    enabled: Boolean = true
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -315,20 +329,20 @@ private fun TemperatureControlCard(
             Icon(
                 imageVector = Icons.Filled.Thermostat,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.secondary,
+                tint = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "Color Temperature",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "${temperature}K",
                 style = MaterialTheme.typography.displayMedium,
-                color = MaterialTheme.colorScheme.secondary,
+                color = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(16.dp))
@@ -342,12 +356,12 @@ private fun TemperatureControlCard(
                 Text(
                     text = "Warm",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFFFF8A65)
+                    color = if (enabled) Color(0xFFFF8A65) else Color.Gray
                 )
                 Text(
                     text = "Cool",
                     style = MaterialTheme.typography.bodySmall,
-                    color = Color(0xFF81D4FA)
+                    color = if (enabled) Color(0xFF81D4FA) else Color.Gray
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
@@ -376,10 +390,12 @@ private fun TemperatureControlCard(
                 onValueChange = { value -> onTemperatureChange(value.toInt()) },
                 valueRange = minTemp.toFloat()..maxTemp.toFloat(),
                 steps = (maxTemp - minTemp) / 100 - 1,
+                enabled = enabled,
                 colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.secondary,
+                    thumbColor = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
                     activeTrackColor = Color.Transparent,
-                    inactiveTrackColor = Color.Transparent
+                    inactiveTrackColor = Color.Transparent,
+                    disabledThumbColor = MaterialTheme.colorScheme.outlineVariant
                 ),
                 modifier = Modifier.fillMaxWidth()
             )
@@ -390,7 +406,8 @@ private fun TemperatureControlCard(
 @Composable
 private fun ColorControlCard(
     bulb: WizBulb,
-    onColorSelected: (r: Int, g: Int, b: Int) -> Unit
+    onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
+    enabled: Boolean = true
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -406,14 +423,14 @@ private fun ColorControlCard(
             Icon(
                 imageVector = Icons.Filled.Palette,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
+                tint = if (enabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = "RGB Color",
                 style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface
+                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(modifier = Modifier.height(12.dp))
 
@@ -430,13 +447,16 @@ private fun ColorControlCard(
                 Box(
                     modifier = Modifier
                         .size(32.dp)
-                        .background(currentColor, CircleShape)
+                        .background(
+                            if (enabled) currentColor else currentColor.copy(alpha = 0.5f),
+                            CircleShape
+                        )
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
                     text = if (bulb.r != null) "RGB(${bulb.r}, ${bulb.g}, ${bulb.b})" else "Tap to select",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
             }
 
@@ -445,6 +465,7 @@ private fun ColorControlCard(
             ColorWheel(
                 selectedColor = currentColor,
                 onColorSelected = onColorSelected,
+                enabled = enabled,
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(1f)
@@ -454,11 +475,10 @@ private fun ColorControlCard(
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SceneControlCard(
-    selectedSceneId: Int,
-    onSceneSelected: (Int) -> Unit
+private fun NightLightToggleCard(
+    isNightLightActive: Boolean,
+    onNightLightToggle: (Boolean) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -473,52 +493,58 @@ private fun SceneControlCard(
             Icon(
                 imageVector = Icons.Filled.LightMode,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.tertiary,
+                tint = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
                     .size(24.dp)
                     .align(Alignment.CenterHorizontally)
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "Scenes",
+                text = "Night Light",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier.align(Alignment.CenterHorizontally)
             )
             Spacer(modifier = Modifier.height(16.dp))
-            FlowRow(
-                modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center
             ) {
-                WizScene.selectable.forEach { scene ->
-                    val isSelected = selectedSceneId == scene.id
-                    Button(
-                        onClick = { onSceneSelected(scene.id) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isSelected) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerHigh
-                            },
-                            contentColor = if (isSelected) {
-                                MaterialTheme.colorScheme.onPrimary
-                            } else {
-                                MaterialTheme.colorScheme.onSurface
-                            }
-                        ),
-                        modifier = Modifier
-                            .height(48.dp)
-                            .widthIn(min = 100.dp)
-                    ) {
-                        Text(
-                            text = scene.displayName,
-                            style = MaterialTheme.typography.bodySmall,
-                            maxLines = 1
-                        )
-                    }
-                }
+                Text(
+                    text = if (isNightLightActive) "ON" else "OFF",
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Switch(
+                    checked = isNightLightActive,
+                    onCheckedChange = { newValue ->
+                        haptic.clickFeedback()
+                        onNightLightToggle(newValue)
+                    },
+                    colors = SwitchDefaults.colors(
+                        checkedThumbColor = MaterialTheme.colorScheme.primary,
+                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                        uncheckedThumbColor = MaterialTheme.colorScheme.outlineVariant,
+                        uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    )
+                )
+            }
+            if (isNightLightActive) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Other controls are disabled while Night Light is active",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }
 }
+
+

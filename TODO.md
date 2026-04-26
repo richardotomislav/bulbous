@@ -27,9 +27,12 @@
 - [ ] Add unit tests for commonMain module
 - [ ] Add integration tests for Android services
 - [ ] Add scene preview thumbnails
-- [ ] Implement multi-bulb selection mode in UI
-- [ ] Add bulb grouping/rooms feature
-- [ ] Implement log export functionality
+- [x] **Implement log export functionality**
+  - Added `getAllLogsForExport()` to AppLogger expect/actual (commonMain, androidMain, jvmMain)
+  - Added Android-specific `exportLogs(context: Context)` in androidMain AppLogger
+  - Uses FileProvider to share logs via Intent (with clipboard fallback)
+  - Added FileProvider configuration to AndroidManifest.xml
+  - Added file_paths.xml resource for FileProvider paths
 - [x] **Fix WizTileService** - Now toggles ALL bulbs, not just first (WizTileService.kt)
 - [x] **Fix WizControlsService** - Now uses live Flow for dynamic bulb list updates (WizControlsService.kt)
 - [x] **Improve subnet scanning performance** - Added single-shot queries with 500ms timeout (BulbRepository.kt, WizProtocol.kt)
@@ -44,6 +47,21 @@
 ---
 
 ## 📝 Recent Changes
+### Added
+- [x] **2025-01-XX**: Simplified scenes to Night Light only (user request)
+  - Modified WizScene enum in WizMessages.kt to only include NIGHT_LIGHT(10)
+  - Added NIGHT_LIGHT_ID constant and isNightLight() helper function
+  - SceneControlCard in BulbControlScreen now shows only Night Light toggle
+- [x] **2025-01-XX**: Made Night Light a proper toggle with control locking (user request)
+  - Replaced SceneControlCard with NightLightToggleCard in BulbControlScreen
+  - Added enabled parameter to BrightnessControlCard, TemperatureControlCard, ColorControlCard, ColorWheel
+  - Controls are disabled (grayed out) when Night Light is active
+  - Toggle sets sceneId=10 (on) or sceneId=0 (off)
+  - Added helpful message "Other controls are disabled while Night Light is active"
+- [x] **2025-01-XX**: Fixed temperature sliders always visible (user request)
+  - Modified BulbListScreen GlobalControlsCard to always show temperature slider when bulbs exist
+  - Removed hasTempBulbs check that was hiding the temperature slider
+
 
 ### Fixed
 - [x] **2025-01-XX**: Fixed AppLogger.kt compilation errors

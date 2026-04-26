@@ -14,10 +14,16 @@ kotlin {
     androidTarget {
         compilerOptions {
             jvmTarget.set(JvmTarget.JVM_11)
+            freeCompilerArgs.addAll(listOf("-Xexpect-actual-classes"))
         }
     }
     
-    jvm()
+    jvm {
+        compilerOptions {
+            jvmTarget.set(JvmTarget.JVM_11)
+            freeCompilerArgs.addAll(listOf("-Xexpect-actual-classes"))
+        }
+    }
     
     sourceSets {
         androidMain.dependencies {
