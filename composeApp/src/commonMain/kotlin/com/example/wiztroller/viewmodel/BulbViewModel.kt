@@ -44,6 +44,9 @@ class BulbViewModel(storage: BulbStorage? = null) : ViewModel() {
 
     val bulbs: StateFlow<List<WizBulb>> get() = _repository.bulbs
 
+    private val _isInitializing = MutableStateFlow(true)
+    val isInitializing: StateFlow<Boolean> = _isInitializing.asStateFlow()
+
     private val _isDiscovering = MutableStateFlow(false)
     val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
 
@@ -80,6 +83,8 @@ class BulbViewModel(storage: BulbStorage? = null) : ViewModel() {
                 log.i("BulbViewModel", "Loaded persisted bulbs on startup")
             } catch (e: Exception) {
                 log.e("BulbViewModel", "Failed to load persisted bulbs", e)
+            } finally {
+                _isInitializing.value = false
             }
         }
 
@@ -398,6 +403,14 @@ class BulbViewModel(storage: BulbStorage? = null) : ViewModel() {
     private fun updateSelectedBulb(mac: String) {
         if (_selectedBulb.value?.mac == mac) {
             _selectedBulb.value = bulbs.value.find { it.mac == mac }
+        }
+    }
+
+    suspend fun getLogsForExport(): String {
+        return try {
+            AppLogger(false).getAllLogsForExport()
+        } catch (e: Exception) {
+            "Failed to get logs: ${e.message}"
         }
     }
 }

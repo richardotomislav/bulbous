@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import com.example.wiztroller.model.WizBulb
 import com.example.wiztroller.model.WizConstants
 import com.example.wiztroller.model.WizScene
+import com.example.wiztroller.twoStepToggle
 import com.example.wiztroller.ui.components.ColorWheel
 import com.example.wiztroller.viewmodel.BulbViewModel
 
@@ -90,10 +91,24 @@ fun BulbControlScreen(
 
     // Check if Night Light is active
     val isNightLightActive = WizScene.isNightLight(bulb.sceneId)
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
 
     // Local state for sliders (immediate UI feedback before network roundtrip)
     var localBrightness by remember(bulb.mac) { mutableIntStateOf(bulb.dimming) }
+    var previousBrightness by remember(bulb.mac) { mutableIntStateOf(bulb.dimming) }
+    
+    if (previousBrightness != bulb.dimming) {
+        localBrightness = bulb.dimming
+        previousBrightness = bulb.dimming
+    }
+
     var localTemp by remember(bulb.mac) { mutableIntStateOf(bulb.temp ?: 4000) }
+    var previousTemp by remember(bulb.mac) { mutableIntStateOf(bulb.temp ?: 4000) }
+
+    if (bulb.temp != null && previousTemp != bulb.temp) {
+        localTemp = bulb.temp!!
+        previousTemp = bulb.temp!!
+    }
 
     val powerScale by animateFloatAsState(
         targetValue = if (bulb.state) 1.1f else 1f,
@@ -179,7 +194,10 @@ fun BulbControlScreen(
                 contentAlignment = Alignment.Center
             ) {
                 IconButton(
-                    onClick = { haptic.mediumFeedback(); viewModel.toggle(bulb.mac) },
+                    onClick = { 
+                        haptic.twoStepToggle(scope)
+                        viewModel.toggle(bulb.mac) 
+                    },
                     modifier = Modifier.size(100.dp)
                 ) {
                     Icon(
@@ -240,7 +258,7 @@ fun BulbControlScreen(
             NightLightToggleCard(
                 isNightLightActive = isNightLightActive,
                 onNightLightToggle = { isEnabled ->
-                    haptic.clickFeedback()
+                    haptic.twoStepToggle(scope)
                     val targetSceneId = if (isEnabled) WizScene.NIGHT_LIGHT_ID else 0
                     viewModel.setScene(bulb.mac, targetSceneId)
                 }
@@ -290,9 +308,15 @@ private fun BrightnessControlCard(
             Spacer(modifier = Modifier.height(8.dp))
              Slider(
                  value = brightness.toFloat(),
-                 onValueChange = { value -> onBrightnessChange(value.toInt()) },
+                 onValueChange = { value -> 
+                     val newValue = value.toInt()
+                     if (brightness != newValue) {
+                         haptic.lightFeedback()
+                     }
+                     onBrightnessChange(newValue) 
+                 },
                  valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
-                 steps = 90, // 90 steps for smooth 1% increments
+                 steps = 89, // 89 steps for smooth 1% increments (90 segments)
                  enabled = enabled,
                  colors = SliderDefaults.colors(
                      thumbColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
@@ -388,9 +412,15 @@ private fun TemperatureControlCard(
             Spacer(modifier = Modifier.height(4.dp))
              Slider(
                  value = temperature.toFloat(),
-                 onValueChange = { value -> onTemperatureChange(value.toInt()) },
+                 onValueChange = { value -> 
+                     val newValue = value.toInt()
+                     if (temperature != newValue) {
+                         haptic.lightFeedback()
+                     }
+                     onTemperatureChange(newValue) 
+                 },
                  valueRange = minTemp.toFloat()..maxTemp.toFloat(),
-                 steps = (maxTemp - minTemp) / 100, // Smooth 100K steps
+                 steps = maxOf(0, ((maxTemp - minTemp) / 100) - 1), // Smooth 100K steps
                  enabled = enabled,
                  colors = SliderDefaults.colors(
                      thumbColor = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,

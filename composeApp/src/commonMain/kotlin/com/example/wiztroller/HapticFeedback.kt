@@ -1,5 +1,9 @@
 package com.example.wiztroller
 
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
 /**
  * Cross-platform haptic feedback (vibration) interface.
  * 
@@ -34,7 +38,15 @@ expect object HapticFeedback {
     fun clickFeedback()
 }
 
-/**
- * Singleton instance for easy access throughout the app.
- */
 val haptic: HapticFeedback get() = HapticFeedback
+
+/**
+ * Provides a two-stepped tactile feedback (e.g. for toggles).
+ */
+fun HapticFeedback.twoStepToggle(scope: CoroutineScope) {
+    scope.launch {
+        mediumFeedback()
+        delay(60)
+        lightFeedback()
+    }
+}

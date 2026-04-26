@@ -49,6 +49,12 @@
 ## 📝 Recent Changes
 
 ### Added
+- [x] **2026-04-26**: Added quick pull of bulb statuses on startup
+  - Modified `BulbRepository.kt`'s `loadPersistedBulbs()` to launch an asynchronous refresh for all stored bulbs after loading them from storage. This ensures the app shows up-to-date statuses without blocking startup.
+- [x] **2026-04-26**: Fixed discovery bugs, UI slider bugs, and added log export button.
+  - Modified `BulbRepository.kt` to merge discovered bulbs into the existing map to prevent forgetting known bulbs.
+  - Updated `WizBulb.kt` to always report `supportsTemp = true` to fix temperature sliders intermittently failing to show.
+  - Added "Copy Logs" dropdown menu item in `BulbListScreen.kt` app bar to export logs via Compose's `ClipboardManager`.
 - [x] **2025-01-XX**: Simplified scenes to Night Light only (user request)
   - Modified WizScene enum in WizMessages.kt to only include NIGHT_LIGHT(10)
   - Added NIGHT_LIGHT_ID constant and isNightLight() helper function

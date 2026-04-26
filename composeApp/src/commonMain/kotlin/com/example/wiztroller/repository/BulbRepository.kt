@@ -19,10 +19,13 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.int
 
 /**
  * Single source of truth for bulb state.
@@ -91,6 +94,18 @@ class BulbRepository(
                     }
                     merged
                 }
+                
+                // Do a quick pull to get current statuses without blocking initialization
+                CoroutineScope(Dispatchers.IO).launch {
+                    storedBulbs.forEach { stored ->
+                        try {
+                            log.d("BulbRepository", "Doing quick pull for stored bulb ${stored.mac} on startup")
+                            refreshBulb(stored.mac)
+                        } catch (e: Exception) {
+                            log.w("BulbRepository", "Failed to refresh stored bulb ${stored.mac} on startup: ${e.message}")
+                        }
+                    }
+                }
             }
         } catch (e: Exception) {
             log.e("BulbRepository", "Failed to load persisted bulbs: ${e.message}", e)
@@ -109,6 +124,27 @@ class BulbRepository(
         } catch (e: Exception) {
             log.e("BulbRepository", "Failed to save bulbs: ${e.message}", e)
         }
+    }
+
+    private suspend fun fetchCapabilities(bulb: WizBulb): WizBulb {
+        if (bulb.cctRange != null) return bulb
+        
+        try {
+            val response = protocol.getModelConfig(bulb.ip)
+            val result = response?.result ?: return bulb
+            
+            val cctRangeArray = result["cctRange"]?.jsonArray
+            if (cctRangeArray != null && cctRangeArray.size >= 4) {
+                val cctRange = cctRangeArray.mapNotNull { it.jsonPrimitive.int }
+                if (cctRange.size >= 4) {
+                    log.i("BulbRepository", "Fetched capabilities for ${bulb.mac}: $cctRange")
+                    return bulb.copy(cctRange = cctRange)
+                }
+            }
+        } catch (e: Exception) {
+            log.w("BulbRepository", "Failed to fetch capabilities for ${bulb.mac}: ${e.message}")
+        }
+        return bulb
     }
 
     /**
@@ -192,16 +228,41 @@ class BulbRepository(
         // Merge all results
         val allFound = discovered + scannedBulbs + foundMissing
         
+        // Fetch capabilities for all newly discovered bulbs that don't have them
+        // We do this concurrently or one by one. One by one is safer.
+        val fullyResolvedBulbs = allFound.map { newBulb ->
+            val known = knownBulbs.find { it.mac == newBulb.mac }
+            val existingCct = known?.cctRange
+            val bulbWithAlias = if (known != null && known.alias.isNotBlank() && newBulb.alias.isBlank()) {
+                newBulb.copy(alias = known.alias)
+            } else {
+                newBulb
+            }
+            if (existingCct != null) {
+                bulbWithAlias.copy(cctRange = existingCct)
+            } else {
+                fetchCapabilities(bulbWithAlias)
+            }
+        }
+
         _bulbs.update { existing ->
-            val existingByMac = existing.associateBy { it.mac }
-            allFound.map { newBulb ->
+            val existingByMac = existing.associateBy { it.mac }.toMutableMap()
+            fullyResolvedBulbs.forEach { newBulb ->
                 val old = existingByMac[newBulb.mac]
-                if (old != null) {
-                    newBulb.copy(alias = old.alias.ifBlank { newBulb.alias })
+                existingByMac[newBulb.mac] = if (old != null) {
+                    newBulb.copy(
+                        alias = old.alias.ifBlank { newBulb.alias },
+                        cctRange = old.cctRange ?: newBulb.cctRange,
+                        temp = newBulb.temp ?: old.temp,
+                        r = newBulb.r ?: old.r,
+                        g = newBulb.g ?: old.g,
+                        b = newBulb.b ?: old.b
+                    )
                 } else {
                     newBulb
                 }
             }
+            existingByMac.values.toList()
         }
         
         // Save the updated list if storage is available
@@ -252,8 +313,20 @@ class BulbRepository(
             return@withContext
         }
         
+        val fullyResolved = fetchCapabilities(updated.copy(cctRange = bulb.cctRange))
         _bulbs.update { list ->
-            list.map { if (it.mac == mac) updated.copy(alias = it.alias) else it }
+            list.map { 
+                if (it.mac == mac) {
+                    fullyResolved.copy(
+                        alias = it.alias,
+                        cctRange = fullyResolved.cctRange ?: it.cctRange,
+                        temp = fullyResolved.temp ?: it.temp,
+                        r = fullyResolved.r ?: it.r,
+                        g = fullyResolved.g ?: it.g,
+                        b = fullyResolved.b ?: it.b
+                    )
+                } else it 
+            }
         }
         
         triggerAutoSave()
@@ -359,19 +432,44 @@ class BulbRepository(
             log.w("BulbRepository", "setScene: Bulb with MAC $mac not found")
             return@withContext
         }
-        if (protocol.setScene(bulb.ip, sceneId)) {
-            _bulbs.update { list ->
-                list.map {
-                    if (it.mac == mac) it.copy(
-                        sceneId = sceneId,
-                        r = null, g = null, b = null, temp = null
-                    ) else it
-                }
+        
+        if (sceneId == 0) {
+            // Restore previous mode: either RGB or Temp
+            val hasRgb = bulb.r != null && bulb.g != null && bulb.b != null
+            
+            val success = if (hasRgb) {
+                protocol.setColor(bulb.ip, bulb.r!!, bulb.g!!, bulb.b!!, bulb.dimming)
+            } else {
+                val tempToSet = bulb.temp ?: 4000
+                protocol.setTemperature(bulb.ip, tempToSet, bulb.dimming)
             }
-            triggerAutoSave()
-            log.d("BulbRepository", "Set scene for $mac to $sceneId")
+            
+            if (success) {
+                _bulbs.update { list ->
+                    list.map {
+                        if (it.mac == mac) it.copy(sceneId = 0) else it
+                    }
+                }
+                triggerAutoSave()
+                log.d("BulbRepository", "Turned off scene for $mac")
+            } else {
+                log.w("BulbRepository", "Failed to turn off scene for $mac")
+            }
         } else {
-            log.w("BulbRepository", "Failed to set scene for $mac")
+            if (protocol.setScene(bulb.ip, sceneId)) {
+                _bulbs.update { list ->
+                    list.map {
+                        if (it.mac == mac) it.copy(
+                            sceneId = sceneId
+                            // Do not nullify r, g, b, temp so we can restore them later
+                        ) else it
+                    }
+                }
+                triggerAutoSave()
+                log.d("BulbRepository", "Set scene for $mac to $sceneId")
+            } else {
+                log.w("BulbRepository", "Failed to set scene for $mac")
+            }
         }
     }
 

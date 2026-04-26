@@ -49,7 +49,8 @@ actual class BulbStorage actual constructor() {
                     r = stored.r,
                     g = stored.g,
                     b = stored.b,
-                    rssi = 0
+                    rssi = 0,
+                    cctRange = stored.cctRange
                 )
             }
         } catch (e: Exception) {
@@ -70,7 +71,8 @@ actual class BulbStorage actual constructor() {
                 temp = bulb.temp,
                 r = bulb.r,
                 g = bulb.g,
-                b = bulb.b
+                b = bulb.b,
+                cctRange = bulb.cctRange
             )
         }
         val jsonString = json.encodeToString(storedBulbs)

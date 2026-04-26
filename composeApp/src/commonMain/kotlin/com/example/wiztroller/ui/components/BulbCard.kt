@@ -49,6 +49,9 @@ import com.example.wiztroller.model.SignalStrength
 import com.example.wiztroller.model.WizBulb
 import com.example.wiztroller.haptic
 
+import androidx.compose.runtime.rememberCoroutineScope
+import com.example.wiztroller.twoStepToggle
+
 /**
  * A card representing a single WiZ bulb in the list.
  * Features animated glow when the bulb is on, signal strength indicator,
@@ -63,13 +66,16 @@ fun BulbCard(
     onRename: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val scope = rememberCoroutineScope()
     // Local state for smooth slider dragging
     var localDimming by remember(bulb.mac) { mutableStateOf(bulb.dimming) }
+    var previousDimming by remember(bulb.mac) { mutableStateOf(bulb.dimming) }
     
-    // Update local state when bulb state changes (from network or other sources)
-    // This ensures slider syncs when bulb is toggled or refreshed
-    if (localDimming != bulb.dimming) {
+    // Update local state only when bulb state changes from the outside
+    // This ensures slider syncs but doesn't snap back while dragging
+    if (previousDimming != bulb.dimming) {
         localDimming = bulb.dimming
+        previousDimming = bulb.dimming
     }
     
     var showMenu by remember { mutableStateOf(false) }
@@ -113,15 +119,13 @@ fun BulbCard(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth()
-        ) {
+        Box {
              // Subtle gradient glow overlay when ON
              if (bulb.state) {
                  Box(
                      modifier = Modifier
                          .fillMaxWidth()
-                         .height(32.dp) // Reduced from 100.dp to 32.dp
+                         .height(100.dp) // Allow it to be larger since it's an overlay now
                          .background(
                              brush = Brush.verticalGradient(
                                  colors = listOf(
@@ -134,10 +138,13 @@ fun BulbCard(
                  )
              }
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
+            Column(
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -241,8 +248,10 @@ fun BulbCard(
 
                 // Power toggle button
                 IconButton(
-                    onClick = { haptic.mediumFeedback()
-                        onToggle() },
+                    onClick = { 
+                        haptic.twoStepToggle(scope)
+                        onToggle() 
+                    },
                     modifier = Modifier
                         .size(44.dp)
                         .background(
@@ -264,20 +273,24 @@ fun BulbCard(
                 }
             }
 
-             // Brightness Slider - always visible, disabled when bulb is off
              Slider(
                  value = localDimming.toFloat(),
                  onValueChange = { value ->
-                     localDimming = value.toInt()
-                     onBrightnessChange(value.toInt())
+                     val newValue = value.toInt()
+                     if (localDimming != newValue) {
+                         haptic.lightFeedback()
+                     }
+                     localDimming = newValue
+                     onBrightnessChange(newValue)
                  },
                  valueRange = 10f..100f,
-                 steps = 90, // 90 steps for smooth 1% increments
+                 steps = 89, // 89 steps for smooth 1% increments (90 segments)
                  enabled = bulb.state,
                  modifier = Modifier
                      .fillMaxWidth()
                      .padding(horizontal = 24.dp, vertical = 8.dp)
              )
+            }
         }
     }
 }

@@ -6,15 +6,36 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
 import com.example.wiztroller.viewmodel.BulbViewModel
 
 class MainActivity : ComponentActivity() {
 
+    companion object {
+        var instance: MainActivity? = null
+    }
+
     private val viewModel: BulbViewModel by viewModels()
+    private var logsToExport = ""
+
+    private val createDocumentLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
+        uri?.let {
+            contentResolver.openOutputStream(it)?.use { out ->
+                out.write(logsToExport.toByteArray())
+            }
+            android.widget.Toast.makeText(this, "Logs exported successfully", android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun exportLogs(logs: String) {
+        logsToExport = logs
+        createDocumentLauncher.launch("wiz_controller_logs.txt")
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        instance = this
 
         // Share the Application's repository with the ViewModel
         viewModel.useRepository(WizApplication.instance.repository)
@@ -37,6 +58,13 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             App(viewModel)
+        }
+    }
+    
+    override fun onDestroy() {
+        super.onDestroy()
+        if (instance == this) {
+            instance = null
         }
     }
 }

@@ -30,3 +30,7 @@ actual fun getLocalIpAddress(): String? {
     }
     return null
 }
+
+actual fun exportLogs(logs: String) {
+    MainActivity.instance?.exportLogs(logs)
+}

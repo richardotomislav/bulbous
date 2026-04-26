@@ -27,5 +27,5 @@ object WizConstants {
     const val MAX_DIMMING = 100
     const val MIN_TEMP = 2200
     const val MAX_TEMP = 6500
-    const val SLIDER_THROTTLE_MS = 100L
+    const val SLIDER_THROTTLE_MS = 40L
 }

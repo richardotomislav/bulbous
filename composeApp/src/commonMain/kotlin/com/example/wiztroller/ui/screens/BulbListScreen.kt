@@ -70,8 +70,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -86,6 +90,8 @@ import com.example.wiztroller.model.WizScene
 import com.example.wiztroller.ui.components.BulbCard
 import com.example.wiztroller.ui.components.ColorWheel
 import com.example.wiztroller.ui.theme.WizTrollerTheme
+import com.example.wiztroller.twoStepToggle
+import com.example.wiztroller.exportLogs
 import com.example.wiztroller.viewmodel.BulbViewModel
 
 /**
@@ -101,8 +107,11 @@ fun BulbListScreen(
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
     val isDiscovering by viewModel.isDiscovering.collectAsState()
+    val isInitializing by viewModel.isInitializing.collectAsState()
     val error by viewModel.error.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val clipboardManager = LocalClipboardManager.current
+    val coroutineScope = rememberCoroutineScope()
 
     // Show error as snackbar
     LaunchedEffect(error) {
@@ -112,9 +121,9 @@ fun BulbListScreen(
         }
     }
 
-    // Auto-discover on first launch
-    LaunchedEffect(Unit) {
-        if (bulbs.isEmpty()) {
+    // Auto-discover on first launch, only after initialization
+    LaunchedEffect(isInitializing) {
+        if (!isInitializing && bulbs.isEmpty()) {
             viewModel.discover()
         }
     }
@@ -150,6 +159,26 @@ fun BulbListScreen(
                     )
                 },
                 actions = {
+                    var expanded by remember { mutableStateOf(false) }
+                    IconButton(onClick = { expanded = true }) {
+                        Icon(Icons.Filled.MoreVert, contentDescription = "Menu")
+                    }
+                    DropdownMenu(
+                        expanded = expanded,
+                        onDismissRequest = { expanded = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text("Export Logs") },
+                            onClick = {
+                                expanded = false
+                                coroutineScope.launch {
+                                    val logs = viewModel.getLogsForExport()
+                                    exportLogs(logs)
+                                    // Removed clipboard logic as we now export
+                                }
+                            }
+                        )
+                    }
                     IconButton(
                         onClick = { haptic.clickFeedback()
                         viewModel.discover() },
@@ -178,8 +207,10 @@ fun BulbListScreen(
         },
         floatingActionButton = {
             ExtendedFloatingActionButton(
-                onClick = { haptic.clickFeedback()
-                        viewModel.discover() },
+                onClick = { 
+                    haptic.clickFeedback()
+                    viewModel.discover() 
+                },
                 icon = {
                     Icon(
                         imageVector = Icons.Filled.Search,
@@ -240,8 +271,14 @@ fun BulbListScreen(
                                     globalTemp = value
                                     viewModel.setGlobalTemperature(value)
                                 },
-                                onGlobalToggleAll = { viewModel.toggleAll() },
-                                onGlobalColorClick = { showGlobalColorPicker = true }
+                                onGlobalToggleAll = { 
+                                    haptic.twoStepToggle(coroutineScope)
+                                    viewModel.toggleAll() 
+                                },
+                                onGlobalColorClick = { 
+                                    haptic.clickFeedback()
+                                    showGlobalColorPicker = true 
+                                }
                             )
                         }
 
@@ -319,7 +356,10 @@ fun BulbListScreen(
                         )
                         Spacer(modifier = Modifier.height(24.dp))
                         Button(
-                            onClick = { showGlobalColorPicker = false },
+                            onClick = { 
+                                haptic.clickFeedback()
+                                showGlobalColorPicker = false 
+                            },
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
                                 contentColor = MaterialTheme.colorScheme.onPrimary
@@ -497,9 +537,13 @@ private fun GlobalControlsCard(
                 Spacer(modifier = Modifier.height(8.dp))
                  Slider(
                      value = globalBrightness.toFloat(),
-                     onValueChange =  { value -> onGlobalBrightnessChange(value.toInt()) } ,
+                     onValueChange =  { value -> 
+                         val newValue = value.toInt()
+                         if (globalBrightness != newValue) haptic.lightFeedback()
+                         onGlobalBrightnessChange(newValue) 
+                     } ,
                      valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
-                     steps = 90, // 90 steps for smooth 1% increments
+                     steps = 89, // 89 steps for smooth 1% increments (90 segments)
                      colors = SliderDefaults.colors(
                          thumbColor = MaterialTheme.colorScheme.primary,
                          activeTrackColor = MaterialTheme.colorScheme.primary,
@@ -568,9 +612,13 @@ private fun GlobalControlsCard(
                     Spacer(modifier = Modifier.height(4.dp))
                      Slider(
                          value = globalTemp.toFloat(),
-                         onValueChange =  { value -> onGlobalTempChange(value.toInt()) } ,
+                         onValueChange =  { value -> 
+                             val newValue = value.toInt()
+                             if (globalTemp != newValue) haptic.lightFeedback()
+                             onGlobalTempChange(newValue) 
+                         } ,
                          valueRange = 2700f..6500f,
-                         steps = (6500 - 2700) / 100, // Smooth 100K steps
+                         steps = ((6500 - 2700) / 100) - 1, // Smooth 100K steps
                          colors = SliderDefaults.colors(
                              thumbColor = MaterialTheme.colorScheme.secondary,
                              activeTrackColor = Color.Transparent,

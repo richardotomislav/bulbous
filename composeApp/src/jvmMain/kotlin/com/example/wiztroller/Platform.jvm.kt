@@ -29,3 +29,18 @@ actual fun getLocalIpAddress(): String? {
     }
     return null
 }
+
+actual fun exportLogs(logs: String) {
+    java.awt.EventQueue.invokeLater {
+        val dialog = java.awt.FileDialog(null as java.awt.Frame?, "Export Logs", java.awt.FileDialog.SAVE)
+        dialog.file = "wiz_controller_logs.txt"
+        dialog.isVisible = true
+        
+        val dir = dialog.directory
+        val file = dialog.file
+        if (dir != null && file != null) {
+            val path = java.io.File(dir, file)
+            path.writeText(logs)
+        }
+    }
+}

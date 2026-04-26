@@ -41,5 +41,6 @@ data class StoredBulbData(
     val temp: Int? = null,
     val r: Int? = null,
     val g: Int? = null,
-    val b: Int? = null
+    val b: Int? = null,
+    val cctRange: List<Int>? = null
 )
