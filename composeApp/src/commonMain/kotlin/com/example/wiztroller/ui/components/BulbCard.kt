@@ -63,6 +63,15 @@ fun BulbCard(
     onRename: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    // Local state for smooth slider dragging
+    var localDimming by remember(bulb.mac) { mutableStateOf(bulb.dimming) }
+    
+    // Update local state when bulb state changes (from network or other sources)
+    // This ensures slider syncs when bulb is toggled or refreshed
+    if (localDimming != bulb.dimming) {
+        localDimming = bulb.dimming
+    }
+    
     var showMenu by remember { mutableStateOf(false) }
     
     val glowAlpha by animateFloatAsState(
@@ -257,8 +266,11 @@ fun BulbCard(
 
             // Brightness Slider - always visible, disabled when bulb is off
             Slider(
-                value = bulb.dimming.toFloat(),
-                onValueChange = { onBrightnessChange(it.toInt()) },
+                value = localDimming.toFloat(),
+                onValueChange = { value ->
+                    localDimming = value.toInt()
+                    onBrightnessChange(value.toInt())
+                },
                 valueRange = 10f..100f,
                 enabled = bulb.state,
                 modifier = Modifier

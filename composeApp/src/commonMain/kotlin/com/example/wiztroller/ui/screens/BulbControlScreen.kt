@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -59,6 +60,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.wiztroller.model.WizBulb
 import com.example.wiztroller.model.WizConstants
@@ -117,8 +119,7 @@ fun BulbControlScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = { haptic.clickFeedback()
-                onBack() }) {
+                    IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
@@ -142,7 +143,7 @@ fun BulbControlScreen(
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
-            // ── Power Button ────────────────────────────────────────
+            // Power Button
             Box(
                 modifier = Modifier
                     .size(100.dp)
@@ -173,8 +174,7 @@ fun BulbControlScreen(
                 contentAlignment = Alignment.Center
             ) {
                 IconButton(
-                    onClick = { haptic.mediumFeedback()
-                        viewModel.toggle(bulb.mac) },
+                    onClick = { haptic.mediumFeedback(); viewModel.toggle(bulb.mac) },
                     modifier = Modifier.size(100.dp)
                 ) {
                     Icon(
@@ -190,9 +190,9 @@ fun BulbControlScreen(
 
             Spacer(modifier = Modifier.height(32.dp))
 
-            // ── Control Cards (replaces tabs) ─────────────────────────────
+            // Control Cards
 
-            // Always show brightness card
+            // Brightness card
             BrightnessControlCard(
                 brightness = localBrightness,
                 onBrightnessChange = { value ->
@@ -203,7 +203,7 @@ fun BulbControlScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            // Show temperature card if bulb supports it
+            // Temperature card
             if (bulb.supportsTemp) {
                 TemperatureControlCard(
                     temperature = localTemp,
@@ -217,7 +217,7 @@ fun BulbControlScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Show RGB color card if bulb supports it
+            // RGB card
             if (bulb.supportsRgb) {
                 ColorControlCard(
                     bulb = bulb,
@@ -228,10 +228,11 @@ fun BulbControlScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            // Always show scenes card
+            // Scenes card
             SceneControlCard(
                 selectedSceneId = bulb.sceneId,
                 onSceneSelected = { sceneId ->
+                    haptic.clickFeedback()
                     viewModel.setScene(bulb.mac, sceneId)
                 }
             )
@@ -360,11 +361,11 @@ private fun TemperatureControlCard(
                     .background(
                         brush = Brush.horizontalGradient(
                             colors = listOf(
-                                Color(0xFFFF8A65), // warm
+                                Color(0xFFFF8A65),
                                 Color(0xFFFFCC80),
                                 Color(0xFFFFF9C4),
                                 Color(0xFFE1F5FE),
-                                Color(0xFF81D4FA)  // cool
+                                Color(0xFF81D4FA)
                             )
                         )
                     )
@@ -372,7 +373,7 @@ private fun TemperatureControlCard(
             Spacer(modifier = Modifier.height(4.dp))
             Slider(
                 value = temperature.toFloat(),
-                onValueChange = { value -> onTemperatureChange(value.toInt()) } ,
+                onValueChange = { value -> onTemperatureChange(value.toInt()) },
                 valueRange = minTemp.toFloat()..maxTemp.toFloat(),
                 steps = (maxTemp - minTemp) / 100 - 1,
                 colors = SliderDefaults.colors(
@@ -414,8 +415,7 @@ private fun ColorControlCard(
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(modifier = Modifier.height(12.dp)
-            )
+            Spacer(modifier = Modifier.height(12.dp))
 
             // Current color preview
             val currentColor = if (bulb.r != null && bulb.g != null && bulb.b != null) {
@@ -488,29 +488,33 @@ private fun SceneControlCard(
             Spacer(modifier = Modifier.height(16.dp))
             FlowRow(
                 modifier = Modifier.align(Alignment.CenterHorizontally),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 WizScene.selectable.forEach { scene ->
+                    val isSelected = selectedSceneId == scene.id
                     Button(
                         onClick = { onSceneSelected(scene.id) },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = if (selectedSceneId == scene.id) {
+                            containerColor = if (isSelected) {
                                 MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.surfaceVariant
+                                MaterialTheme.colorScheme.surfaceContainerHigh
                             },
-                            contentColor = if (selectedSceneId == scene.id) {
+                            contentColor = if (isSelected) {
                                 MaterialTheme.colorScheme.onPrimary
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                MaterialTheme.colorScheme.onSurface
                             }
                         ),
-                        modifier = Modifier.height(40.dp)
+                        modifier = Modifier
+                            .height(48.dp)
+                            .widthIn(min = 100.dp)
                     ) {
                         Text(
                             text = scene.displayName,
-                            style = MaterialTheme.typography.labelSmall
+                            style = MaterialTheme.typography.bodySmall,
+                            maxLines = 1
                         )
                     }
                 }
