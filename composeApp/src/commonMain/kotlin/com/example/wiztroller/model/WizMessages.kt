@@ -79,19 +79,3 @@ enum class WizScene(val id: Int, val displayName: String) {
     }
 }
 
-/** WiZ protocol constants. */
-object WizConstants {
-    const val COMMAND_PORT = 38899
-    const val HEARTBEAT_PORT = 38900
-    const val BROADCAST_ADDRESS = "255.255.255.255"
-    const val DISCOVERY_TIMEOUT_MS = 5000L  // Increased from 3000 to 5000 for better reliability
-    const val COMMAND_TIMEOUT_MS = 2000L
-    const val SCAN_TIMEOUT_MS = 500L  // Short timeout for subnet scanning (single attempt)
-    const val MAX_RETRIES = 3
-    const val RETRY_DELAY_MS = 500L
-    const val MIN_DIMMING = 10
-    const val MAX_DIMMING = 100
-    const val MIN_TEMP = 2200
-    const val MAX_TEMP = 6500
-    const val SLIDER_THROTTLE_MS = 100L
-}
