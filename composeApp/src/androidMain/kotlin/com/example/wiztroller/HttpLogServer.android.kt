@@ -41,12 +41,67 @@ actual class HttpLogServer actual constructor() {
                             // Send HTTP response
                             val logs = AppLogger(false).getAllLogsForExport()
                             
+                            val html = """
+                                <!DOCTYPE html>
+                                <html>
+                                <head>
+                                    <title>WiZ Controller Logs</title>
+                                    <meta charset="UTF-8">
+                                    <style>
+                                        body { 
+                                            background-color: #121212; 
+                                            color: #e0e0e0; 
+                                            font-family: 'Consolas', 'Monaco', 'Courier New', monospace; 
+                                            padding: 20px; 
+                                            margin: 0;
+                                            line-height: 1.5;
+                                        }
+                                        pre { 
+                                            white-space: pre-wrap; 
+                                            word-wrap: break-word; 
+                                        }
+                                        .header {
+                                            position: sticky;
+                                            top: 0;
+                                            background-color: #1f1f1f;
+                                            padding: 10px 20px;
+                                            margin: -20px -20px 20px -20px;
+                                            border-bottom: 1.5px solid #333;
+                                            display: flex;
+                                            justify-content: space-between;
+                                            align-items: center;
+                                            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+                                        }
+                                        .status { color: #4CAF50; font-size: 0.8em; }
+                                    </style>
+                                    <script>
+                                        // Refresh every 1 second
+                                        setTimeout(() => {
+                                            location.reload();
+                                        }, 1000);
+                                        
+                                        // Auto-scroll to bottom
+                                        window.onload = () => {
+                                            window.scrollTo(0, document.body.scrollHeight);
+                                        };
+                                    </script>
+                                </head>
+                                <body>
+                                    <div class="header">
+                                        <span>WiZ Controller Logs</span>
+                                        <span class="status">● LIVE</span>
+                                    </div>
+                                    <pre>$logs</pre>
+                                </body>
+                                </html>
+                            """.trimIndent()
+                            
                             writer.println("HTTP/1.1 200 OK")
-                            writer.println("Content-Type: text/plain; charset=utf-8")
-                            writer.println("Content-Length: ${logs.toByteArray().size}")
+                            writer.println("Content-Type: text/html; charset=utf-8")
+                            writer.println("Content-Length: ${html.toByteArray().size}")
                             writer.println("Connection: close")
                             writer.println()
-                            writer.print(logs)
+                            writer.print(html)
                             writer.flush()
 
                             clientSocket.close()
