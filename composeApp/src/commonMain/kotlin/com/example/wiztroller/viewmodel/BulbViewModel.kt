@@ -226,13 +226,14 @@ class BulbViewModel(storage: BulbStorage? = null) : ViewModel() {
     /**
      * Toggle ALL bulbs on/off.
      * If targetState is true, turns all bulbs ON. If false, turns all OFF.
-     * If null, toggles based on current state (at least one ON = turn all OFF).
+     * If null, smart toggle: if ALL on → ALL off, otherwise ALL on.
      */
     fun toggleAll(targetState: Boolean? = null) {
         val currentBulbs = bulbs.value
         if (currentBulbs.isEmpty()) return
 
-        val actualTargetState = targetState ?: currentBulbs.any { it.state }
+        val allOn = currentBulbs.all { it.state }
+        val actualTargetState = targetState ?: !allOn
 
         viewModelScope.launch {
             try {

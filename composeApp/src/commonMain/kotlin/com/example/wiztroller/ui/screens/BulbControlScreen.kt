@@ -117,7 +117,8 @@ fun BulbControlScreen(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = { haptic.clickFeedback()
+                onBack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = "Back"
@@ -172,7 +173,8 @@ fun BulbControlScreen(
                 contentAlignment = Alignment.Center
             ) {
                 IconButton(
-                    onClick = { viewModel.toggle(bulb.mac) },
+                    onClick = { haptic.mediumFeedback()
+                        viewModel.toggle(bulb.mac) },
                     modifier = Modifier.size(100.dp)
                 ) {
                     Icon(
