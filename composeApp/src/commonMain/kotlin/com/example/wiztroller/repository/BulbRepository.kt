@@ -3,6 +3,7 @@ package com.example.wiztroller.repository
 import com.example.wiztroller.AppLogger
 import com.example.wiztroller.BulbStorage
 import com.example.wiztroller.StoredBulbData
+import com.example.wiztroller.getLocalIpAddress
 import com.example.wiztroller.model.WizBulb
 import com.example.wiztroller.protocol.WizProtocol
 import kotlinx.coroutines.Dispatchers
@@ -85,9 +86,19 @@ class BulbRepository(
         log.i("BulbRepository", "UDP broadcast found ${discovered.size} bulbs")
         // If no bulbs found via broadcast, try subnet scanning as last resort
         val scannedBulbs = if (discovered.isEmpty()) {
-            val subnetPrefix = "192.168.1."  // Most common subnet, will be improved later
+            // Try to determine subnet from local IP or known bulbs
+            val knownList = if (!forceRefresh && storage != null) {
+                try { storage.loadBulbs() } catch (e: Exception) { emptyList() }
+            } else { emptyList() }
+            val subnetPrefix = knownList.firstOrNull()?.ip?.let { ip ->
+                val lastDot = ip.lastIndexOf('.')
+                if (lastDot > 0) ip.substring(0, lastDot + 1) else "192.168.1."
+            } ?: getLocalIpAddress()?.let { localIp ->
+                val lastDot = localIp.lastIndexOf('.')
+                if (lastDot > 0) localIp.substring(0, lastDot + 1) else "192.168.1."
+            } ?: "192.168.1."
             val scanned = scanSubnet(subnetPrefix)
-            log.i("BulbRepository", "Subnet scan found ${scanned.size} bulbs")
+            log.i("BulbRepository", "Subnet scan found ${scanned.size} bulbs on $subnetPrefix*")
             scanned
         } else {
             emptyList()
