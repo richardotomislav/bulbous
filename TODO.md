@@ -14,10 +14,10 @@
   - [x] **Response matching by MAC** - Now falls back to MAC-based matching for multi-homed networks (WizProtocol.kt:48-81)
   - [x] **UdpSocket analysis** - Verified unbound sockets work correctly (no port binding needed)
 - [x] **Fix compilation warnings** - Added `-Xexpect-actual-classes` compiler flag (composeApp/build.gradle.kts)
-- [ ] **Implement missing Android features**
-  - [ ] API 33+ tile prompting (`StatusBarManager.requestAddTileService`)
-  - [ ] Widget auto-refresh mechanism
-  - [ ] Device Controls periodic state sync
+- [x] **Implement missing Android features**
+  - [x] **API 33+ tile prompting** - Added TileUtils.kt with promptAddTile() using StatusBarManager.requestAddTileService()
+  - [x] **Widget auto-refresh mechanism** - Added WidgetUpdater.kt listening to repository.bulbs changes
+  - [x] **Device Controls periodic state sync** - Already implemented: WizControlsService uses live Flow in both createPublisherForAllAvailable() and createPublisherFor()
 - [x] **Implement missing cross-platform features**
   - [x] **Bulb IP change detection (rediscovery by MAC)** - Added `discoverByMac()` method to WizProtocol (WizProtocol.kt)
   - [x] **Global rate limiting for UDP commands** - Created RateLimiter.kt with token bucket algorithm, integrated into WizProtocol
@@ -47,6 +47,7 @@
 ---
 
 ## 📝 Recent Changes
+
 ### Added
 - [x] **2025-01-XX**: Simplified scenes to Night Light only (user request)
   - Modified WizScene enum in WizMessages.kt to only include NIGHT_LIGHT(10)
@@ -81,6 +82,17 @@
   - Added discoverByMac(mac: String): WizBulb? method to WizProtocol
   - Broadcasts discovery request and waits for specific MAC response
   - Useful for rediscovering bulbs when IP changes via DHCP
+- [x] **2025-01-XX**: Implemented API 33+ tile prompting
+  - Created TileUtils.kt with promptAddTile() function
+  - Uses StatusBarManager.requestAddTileService() on API 33+ (Android 13+)
+  - Falls back to Quick Settings settings on older APIs
+  - Added helper methods: openQuickSettings(), isTileAvailable(), isDirectPromptAvailable()
+- [x] **2025-01-XX**: Implemented widget auto-refresh mechanism
+  - Created WidgetUpdater.kt with automatic widget refresh on state changes
+  - Listens to BulbRepository.bulbs flow and triggers refresh on changes
+  - Uses AppWidgetManager.notifyAppWidgetViewDataChanged() for classic widgets
+  - Uses GlanceAppWidgetManager.update() for Glance widgets
+  - Initialized in WizApplication.onCreate() for automatic start
 
 ### Fixed
 - [x] **2025-01-XX**: Fixed AppLogger.kt compilation errors
@@ -134,11 +146,6 @@ None - All critical network bugs from bug checking phase have been fixed.
 1. **expect/actual Beta warnings** - Kotlin 2.3.20 shows warnings for expect/actual classes (12 files). 
    This is a Kotlin compiler limitation, not a code issue. **FIXED**: Added `-Xexpect-actual-classes` compiler flag.
 
-### Remaining Features
-- Device Controls state sync (currently updates on bulb list changes but not individual state changes)
-- API 33+ tile prompting for Quick Settings
-- Widget auto-refresh mechanism
-
 ---
 
 ## 🔧 Technical Notes
@@ -161,6 +168,9 @@ None - All critical network bugs from bug checking phase have been fixed.
 - `composeApp/src/commonMain/kotlin/com/example/wiztroller/protocol/WizProtocol.kt` - Added rateLimiter property and import
 - `composeApp/src/commonMain/kotlin/com/example/wiztroller/model/WizMessages.kt` - Added WizErrorCode enum, extensions
 - `composeApp/src/commonMain/kotlin/com/example/wiztroller/protocol/WizProtocol.kt` - Added discoverByMac() method
+- `composeApp/src/androidMain/kotlin/com/example/wiztroller/tile/TileUtils.kt` - NEW: API 33+ tile prompting
+- `composeApp/src/androidMain/kotlin/com/example/wiztroller/widget/WidgetUpdater.kt` - NEW: Widget auto-refresh
+- `composeApp/src/androidMain/kotlin/com/example/wiztroller/WizApplication.kt` - Initialize WidgetUpdater
 
 ### Files Modified in Previous Sessions
 - `composeApp/src/commonMain/kotlin/com/example/wiztroller/AppLogger.kt` - Fixed compilation errors
@@ -179,11 +189,14 @@ None - All critical network bugs from bug checking phase have been fixed.
 - `TODO.md` - Updated with all changes
 - `AGENTS.md` - Added TODO.md reference (by user)
 
-### Commits in Current Session
-- `75c0bea` - Implement user requests: Night Light toggle, control locking, temp sliders, log export + fixes
-- `cc88970` - Add RateLimiter for global UDP command rate limiting
-- `2f3cea8` - Integrate RateLimiter into WizProtocol
+### Commits
+- `d64e8ee` - Update TODO.md with completed tasks
+- `6f87419` - Implement widget auto-refresh mechanism
+- `12d300b` - Implement API 33+ tile prompting
 - `16dfa1e` - Implement error code handling for WiZ protocol
+- `2f3cea8` - Integrate RateLimiter into WizProtocol
+- `cc88970` - Add RateLimiter for global UDP command rate limiting
+- `75c0bea` - Implement user requests: Night Light toggle, control locking, temp sliders, log export + fixes
 
 ---
 
