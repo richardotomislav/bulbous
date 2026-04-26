@@ -1,0 +1,69 @@
+package com.example.wiztroller
+
+import java.io.File
+import java.io.FileWriter
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+actual class AppLogger actual constructor(logToFile: Boolean) {
+    private val logToFile: Boolean = logToFile
+    private val dateFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
+    
+    private val logFile: File? by lazy {
+        if (!logToFile) null
+        else try {
+            val logsDir = File(System.getProperty("user.home"), "WiZController")
+            if (!logsDir.exists()) logsDir.mkdirs()
+            File(logsDir, "wiz_controller.log")
+        } catch (e: Exception) {
+            null
+        }
+    }
+    
+    private fun logToFile(tag: String, level: String, message: String) {
+        if (this.logToFile) {
+            logFile?.let { file ->
+                try {
+                    val formattedMessage = "[$level/${LocalDateTime.now().format(dateFormatter)}] $tag: $message"
+                    FileWriter(file, true).use { writer ->
+                        writer.append(formattedMessage).append('\n')
+                    }
+                } catch (e: IOException) {
+                    // Ignore
+                }
+            }
+        }
+    }
+    
+    actual fun v(tag: String, message: String) {
+        println("[V/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
+        logToFile(tag, "V", message)
+    }
+
+    actual fun d(tag: String, message: String) {
+        println("[D/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
+        logToFile(tag, "D", message)
+    }
+
+    actual fun i(tag: String, message: String) {
+        println("[I/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
+        logToFile(tag, "I", message)
+    }
+
+    actual fun w(tag: String, message: String) {
+        System.err.println("[W/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
+        logToFile(tag, "W", message)
+    }
+
+    actual fun e(tag: String, message: String) {
+        System.err.println("[E/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
+        logToFile(tag, "E", message)
+    }
+
+    actual fun e(tag: String, message: String, throwable: Throwable) {
+        System.err.println("[E/${LocalDateTime.now().format(dateFormatter)}] $tag: $message")
+        logToFile(tag, "E", "$message\n${throwable.stackTraceToString()}")
+        throwable.printStackTrace(System.err)
+    }
+}
