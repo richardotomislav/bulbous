@@ -127,3 +127,8 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
         throwable.printStackTrace(System.err)
     }
 }
+
+actual fun getCurrentLogTimestamp(): String {
+    val dateFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
+    return LocalDateTime.now().format(dateFormatter)
+}

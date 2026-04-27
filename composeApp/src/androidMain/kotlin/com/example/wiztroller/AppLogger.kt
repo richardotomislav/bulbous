@@ -185,3 +185,8 @@ actual class AppLogger actual constructor(logToFile: Boolean) {
         logToMemory("E", tag, "$message\n${throwable.stackTraceToString()}")
     }
 }
+
+actual fun getCurrentLogTimestamp(): String {
+    val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
+    return dateFormat.format(Date())
+}

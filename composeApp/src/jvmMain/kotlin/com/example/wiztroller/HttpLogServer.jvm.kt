@@ -88,27 +88,61 @@ actual class HttpLogServer actual constructor() {
                                             justify-content: space-between;
                                             align-items: center;
                                             box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+                                            z-index: 100;
                                         }
-                                        .status { color: #4CAF50; font-size: 0.8em; }
+                                        .status { color: #4CAF50; font-size: 0.8em; margin-right: 10px; }
+                                        .controls { display: flex; align-items: center; }
+                                        button {
+                                            background-color: #333;
+                                            color: #fff;
+                                            border: none;
+                                            padding: 6px 12px;
+                                            border-radius: 4px;
+                                            cursor: pointer;
+                                            font-family: inherit;
+                                            font-size: 0.8em;
+                                            transition: background-color 0.2s;
+                                        }
+                                        button:hover { background-color: #444; }
+                                        button:active { background-color: #555; }
+                                        #copyBtn.success { background-color: #4CAF50; }
                                     </style>
                                     <script>
                                         // Refresh every 1 second
-                                        setTimeout(() => {
+                                        let refreshTimer = setTimeout(() => {
                                             location.reload();
                                         }, 1000);
                                         
                                         // Auto-scroll to bottom
                                         window.onload = () => {
-                                            window.scrollTo(0, document.body.scrollHeight);
+                                            if (!window.location.hash) {
+                                                window.scrollTo(0, document.body.scrollHeight);
+                                            }
                                         };
+
+                                        function copyLogs() {
+                                            const logs = document.querySelector('pre').innerText;
+                                            navigator.clipboard.writeText(logs).then(() => {
+                                                const btn = document.getElementById('copyBtn');
+                                                btn.innerText = 'COPIED!';
+                                                btn.classList.add('success');
+                                                setTimeout(() => {
+                                                    btn.innerText = 'COPY LOGS';
+                                                    btn.classList.remove('success');
+                                                }, 2000);
+                                            });
+                                        }
                                     </script>
                                 </head>
                                 <body>
                                     <div class="header">
                                         <span>WiZ Controller Logs</span>
-                                        <span class="status">● LIVE</span>
+                                        <div class="controls">
+                                            <span class="status">● LIVE</span>
+                                            <button id="copyBtn" onclick="copyLogs()">COPY LOGS</button>
+                                        </div>
                                     </div>
-                                    <pre>$logs</pre>
+                                    <pre id="logContent">$logs</pre>
                                 </body>
                                 </html>
                             """.trimIndent()

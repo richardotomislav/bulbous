@@ -58,6 +58,12 @@ expect class AppLogger(logToFile: Boolean = false) {
 }
 
 /**
+ * Platform-specific timestamp provider for logs.
+ * Should return formatted time like "HH:mm:ss.SSS"
+ */
+expect fun getCurrentLogTimestamp(): String
+
+/**
  * Shared in-memory log storage across all AppLogger instances.
  * Thread-safe using Mutex for concurrent access.
  */
@@ -88,7 +94,8 @@ object MemoryLogStorage {
                     if (logs.size >= MAX_LOGS) {
                         logs.removeAt(0)
                     }
-                    logs.add("[$level] $tag: $message")
+                    val timestamp = getCurrentLogTimestamp()
+                    logs.add("[$timestamp] [$level] $tag: $message")
                 }
             }
         }
