@@ -194,8 +194,8 @@ This is the primary control method. Params:
 
 | ID | Scene | ID | Scene | ID | Scene |
 |----|-------|----|-------|----|-------|
-| 1 | Ocean | 13 | True Colors | 25 | Forest |
-| 2 | Romance | 14 | TV Time | 26 | Deep Dive |
+| 1 | Ocean | 13 | Cool White | 25 | Forest |
+| 2 | Romance | 14 | Night Light | 26 | Deep Dive |
 | 3 | Sunset | 15 | Plant Growth | 27 | Spring |
 | 4 | Party | 16 | Spring | 28 | Summer |
 | 5 | Fireplace | 17 | Summer | 29 | Fall |

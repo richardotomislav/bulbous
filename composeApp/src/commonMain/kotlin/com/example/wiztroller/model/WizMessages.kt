@@ -62,7 +62,7 @@ val WizResponse.isError: Boolean
  * Simplified to only Night Light (sceneId=10) as requested.
  */
 enum class WizScene(val id: Int, val displayName: String) {
-    NIGHT_LIGHT(10, "Night Light");
+    NIGHT_LIGHT(14, "Night Light");
 
     companion object {
         private val byId = entries.associateBy { it.id }
@@ -72,7 +72,7 @@ enum class WizScene(val id: Int, val displayName: String) {
         val selectable: List<WizScene> = entries.toList()
         
         /** The Night Light scene ID */
-        const val NIGHT_LIGHT_ID = 10
+        const val NIGHT_LIGHT_ID = 14
         
         /** Check if a scene ID is Night Light */
         fun isNightLight(sceneId: Int): Boolean = sceneId == NIGHT_LIGHT_ID
