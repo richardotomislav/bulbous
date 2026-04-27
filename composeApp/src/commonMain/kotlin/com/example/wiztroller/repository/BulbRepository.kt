@@ -272,7 +272,23 @@ class BulbRepository(
             saveBulbs()
         }
         
-        log.i("BulbRepository", "Discovery complete: ${_bulbs.value.size} total bulbs")
+        log.i("BulbRepository", "Discovery complete: ${_bulbs.value.size} total bulbs. Launching status pulls.")
+        
+        // Launch status pulls for all found bulbs to ensure absolute fresh state
+        CoroutineScope(Dispatchers.IO).launch {
+            val currentBulbs = _bulbs.value
+            currentBulbs.forEach { bulb ->
+                launch {
+                    try {
+                        log.d("BulbRepository", "Doing post-discovery pull for ${bulb.mac}")
+                        refreshBulb(bulb.mac)
+                    } catch (e: Exception) {
+                        log.w("BulbRepository", "Post-discovery refresh failed for ${bulb.mac}: ${e.message}")
+                    }
+                }
+            }
+        }
+        
         _bulbs.value
     }
 
