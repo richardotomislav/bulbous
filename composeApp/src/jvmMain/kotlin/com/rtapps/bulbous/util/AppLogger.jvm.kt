@@ -1,0 +1,150 @@
+package com.rtapps.bulbous.util
+
+import java.io.File
+import java.io.FileWriter
+import java.io.IOException
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.withContext
+
+actual class AppLogger actual constructor(
+    private val instanceTag: String,
+    private val logToFile: Boolean
+) {
+    actual companion object {
+        actual val logFlow: SharedFlow<String> = MemoryLogStorage.logFlow
+    }
+
+    private var memoryLoggingEnabled: Boolean = false
+    private val dateFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
+    
+    private val logFile: File? by lazy {
+        if (!logToFile) null
+        else try {
+            val logsDir = File(System.getProperty("user.home"), "WiZController")
+            if (!logsDir.exists()) logsDir.mkdirs()
+            File(logsDir, "wiz_controller.log")
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            null
+        }
+    }
+    
+    private fun logToFile(level: String, tag: String, message: String) {
+        if (this.logToFile) {
+            logFile?.let { file ->
+                try {
+                    val formatted = "[$level/${LocalDateTime.now().format(dateFormatter)}] $tag: $message"
+                    FileWriter(file, true).use { writer ->
+                        writer.append(formatted).append('\n')
+                    }
+                } catch (e: IOException) {
+                    // Ignore
+                }
+            }
+        }
+    }
+    
+    private fun logToMemory(level: String, tag: String, message: String) {
+        if (memoryLoggingEnabled || MemoryLogStorage.isEnabled()) {
+            MemoryLogStorage.add(tag, level, message)
+        }
+    }
+    
+    actual fun enableMemoryLogging() {
+        memoryLoggingEnabled = true
+        MemoryLogStorage.enable()
+    }
+    
+    actual suspend fun disableMemoryLogging() {
+        memoryLoggingEnabled = false
+        MemoryLogStorage.disable()
+    }
+    
+    actual fun isMemoryLoggingEnabled(): Boolean = memoryLoggingEnabled && MemoryLogStorage.isEnabled()
+    
+    actual suspend fun getLogs(): String = withContext(Dispatchers.Default) {
+        MemoryLogStorage.getAll()
+    }
+    
+    actual suspend fun clearLogs() = withContext(Dispatchers.Default) {
+        MemoryLogStorage.clear()
+    }
+
+    actual suspend fun getAllLogsForExport(): String = withContext(Dispatchers.IO) {
+        val fileLogs = if (logToFile && logFile?.exists() == true) {
+            try {
+                logFile?.readText() ?: ""
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                "Error reading log file: ${e.message}\n\n"
+            }
+        } else {
+            ""
+        }
+        val memoryLogs = getLogs()
+        if (fileLogs.isNotBlank() && memoryLogs.isNotBlank()) {
+            "=== File Logs ===\n$fileLogs\n\n=== Memory Logs ===\n$memoryLogs"
+        } else if (fileLogs.isNotBlank()) {
+            fileLogs
+        } else {
+            memoryLogs
+        }
+    }
+
+    private fun logMessage(level: String, tag: String, message: String, context: Map<String, Any?>?, throwable: Throwable? = null) {
+        val fullTag = "[$instanceTag] $tag"
+        val contextString = context?.let { ctx ->
+            if (ctx.isEmpty()) "" else " | Context: ${ctx.entries.joinToString(", ") { "${it.key}=${it.value}" }}"
+        } ?: ""
+        val formattedMessage = "$message$contextString"
+        
+        val output = "[$level/${LocalDateTime.now().format(dateFormatter)}] $fullTag: $formattedMessage"
+        if (level == "W" || level == "E") System.err.println(output)
+        else println(output)
+        
+        val persistMessage = if (throwable != null) {
+            throwable.printStackTrace(System.err)
+            "$formattedMessage\n${throwable.stackTraceToString()}"
+        } else formattedMessage
+        
+        logToFile(level, fullTag, persistMessage)
+        logToMemory(level, fullTag, persistMessage)
+    }
+
+    actual fun v(tag: String, message: String, context: Map<String, Any?>?) {
+        logMessage("V", tag, message, context)
+    }
+
+    actual fun d(tag: String, message: String, context: Map<String, Any?>?) {
+        logMessage("D", tag, message, context)
+    }
+
+    actual fun i(tag: String, message: String, context: Map<String, Any?>?) {
+        logMessage("I", tag, message, context)
+    }
+
+    actual fun w(tag: String, message: String, context: Map<String, Any?>?) {
+        logMessage("W", tag, message, context)
+    }
+
+    actual fun e(tag: String, message: String, context: Map<String, Any?>?, throwable: Throwable?) {
+        logMessage("E", tag, message, context, throwable)
+    }
+
+    actual fun perf(tag: String, operation: String, durationMs: Long, context: Map<String, Any?>?) {
+        val perfContext = (context ?: emptyMap()).toMutableMap()
+        perfContext["durationMs"] = durationMs
+        logMessage("I", tag, "PERF: $operation took $durationMs ms", perfContext)
+    }
+}
+
+actual fun getCurrentLogTimestamp(): String {
+    val dateFormatter = DateTimeFormatter.ofPattern("HH:mm:ss.SSS")
+    return LocalDateTime.now().format(dateFormatter)
+}
+
+
+

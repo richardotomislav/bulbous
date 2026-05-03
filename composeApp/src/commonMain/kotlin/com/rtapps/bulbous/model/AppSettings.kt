@@ -1,0 +1,18 @@
+package com.rtapps.bulbous.model
+
+import kotlinx.serialization.Serializable
+
+/**
+ * Data class for persisting app-wide settings.
+ */
+@Serializable
+data class AppSettings(
+    val darkTheme: Boolean = false,
+    val followSystem: Boolean = true,
+    val enableMeshNetworking: Boolean = false,
+    val isOnboarded: Boolean = false,
+    val isOnboardingCompleted: Boolean = false
+)
+
+
+

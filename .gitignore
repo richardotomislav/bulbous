@@ -17,3 +17,12 @@ captures
 !*.xcworkspace/contents.xcworkspacedata
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
+.opencode/
+kotlin-lsp/
+KOTLIN_LSP_STATUS.md
+.agents/
+index.html
+styles.css
+script.js
+*.skill
+*.msi

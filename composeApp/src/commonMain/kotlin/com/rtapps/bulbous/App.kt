@@ -1,0 +1,166 @@
+package com.rtapps.bulbous
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalAnimationApi
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import com.rtapps.bulbous.ui.screens.BulbControlScreen
+import com.rtapps.bulbous.ui.screens.BulbListScreen
+import com.rtapps.bulbous.ui.screens.OnboardingScreen
+import com.rtapps.bulbous.ui.screens.ScanningScreen
+import com.rtapps.bulbous.ui.screens.SettingsScreen
+import com.rtapps.bulbous.ui.screens.SetupScreen
+import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.viewmodel.BulbViewModel
+import com.rtapps.bulbous.viewmodel.ThemeViewModel
+
+/**
+ * Root composable for the WiZ Controller app.
+ * Manages simple navigation between bulb list, bulb control, and settings screens.
+ */
+@Composable
+fun App(
+    viewModel: BulbViewModel,
+    themeViewModel: ThemeViewModel = remember { ThemeViewModel(viewModel.repository) }
+) {
+    val darkThemeSetting by themeViewModel.darkTheme.collectAsState()
+    val followSystem by themeViewModel.followSystem.collectAsState()
+    val settings by viewModel.repository.settings.collectAsState()
+    
+    val isDarkTheme = if (followSystem) {
+        isSystemInDarkTheme()
+    } else {
+        darkThemeSetting
+    }
+
+    BulbousTheme(darkTheme = isDarkTheme) {
+    val selectedBulb by viewModel.selectedBulb.collectAsState()
+        val isInitializing by viewModel.isInitializing.collectAsState()
+        var showSettings by remember { mutableStateOf(false) }
+        var showSetup by remember { mutableStateOf(false) }
+        
+        // Internal onboarding flow state
+        var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
+
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+        ) {
+            if (isInitializing) {
+                // Show a simple loading indicator or splash during initial load
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    CircularProgressIndicator()
+                }
+            } else {
+                AnimatedContent(
+                    targetState = when {
+                        !settings.isOnboardingCompleted && onboardingStep == "onboarding" -> "onboarding"
+                        !settings.isOnboardingCompleted && onboardingStep == "scanning" -> "scanning"
+                        showSettings -> "settings"
+                        showSetup -> "setup"
+                        selectedBulb != null -> "control"
+                        else -> "list"
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                    transitionSpec = {
+                        if (targetState == "scanning" && initialState == "onboarding") {
+                            // Onboarding transition
+                            (slideInHorizontally { it } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { -it } + fadeOut())
+                        } else if (targetState == "list" && (initialState == "scanning" || initialState == "onboarding")) {
+                            // Exit onboarding
+                            (fadeIn() + slideInHorizontally { it }) togetherWith
+                                    (fadeOut() + slideOutHorizontally { -it })
+                        } else if (targetState != "list" && initialState == "list") {
+                            // Going forward from list
+                            (slideInHorizontally { it } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { -it / 3 } + fadeOut())
+                        } else if (targetState == "list") {
+                            // Going back to list
+                            (slideInHorizontally { -it / 3 } + fadeIn()) togetherWith
+                                    (slideOutHorizontally { it } + fadeOut())
+                        } else {
+                            // Switching between non-list screens (e.g. control -> settings if possible)
+                            fadeIn() togetherWith fadeOut()
+                        }
+                    },
+                    label = "navigation",
+                    contentAlignment = Alignment.Center,
+                    contentKey = { it }
+                ) { target ->
+                    when (target) {
+                        "onboarding" -> {
+                            OnboardingScreen(
+                                onStartDiscovery = { onboardingStep = "scanning" },
+                                onSkip = { 
+                                    viewModel.completeOnboarding()
+                                    onboardingStep = "none"
+                                }
+                            )
+                        }
+                        "scanning" -> {
+                            ScanningScreen(
+                                viewModel = viewModel,
+                                onComplete = {
+                                    viewModel.completeOnboarding()
+                                    onboardingStep = "none"
+                                }
+                            )
+                        }
+                        "settings" -> {
+                            SettingsScreen(
+                                themeViewModel = themeViewModel,
+                                onBack = { showSettings = false }
+                            )
+                        }
+                        "setup" -> {
+                            SetupScreen(
+                                viewModel = viewModel,
+                                onBack = { showSetup = false }
+                            )
+                        }
+                        "control" -> {
+                            val mac = selectedBulb?.mac
+                            if (mac != null) {
+                                BulbControlScreen(
+                                    viewModel = viewModel,
+                                    bulbMac = mac,
+                                    onBack = { viewModel.selectBulb(null) }
+                                )
+                            }
+                        }
+                        else -> {
+                            BulbListScreen(
+                                viewModel = viewModel,
+                                onBulbClick = { viewModel.selectBulb(it) },
+                                onSettingsClick = { showSettings = true },
+                                onSetupClick = { showSetup = true }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+

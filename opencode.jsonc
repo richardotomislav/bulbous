@@ -1,16 +1,28 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "model": "mistral/mistral-medium-latest",
+  "provider": {
+    "mistral": {
+      "models": {
+        "mistral-medium-latest": {
+          "name": "Mistral Medium Latest High Reasoning",
+          "options": {
+            "reasoningEffort": "high"
+          }
+        }
+      }
+    }
+  },
+  "lsp": {
+    "kotlin": {
+      "command": ["kotlin-language-server"],
+      "extensions": [".kt", ".kts"]
+    }
+  },
   "permission": {
     "lsp": "allow",
     "webfetch": "allow",
     "websearch": "allow",
     "todowrite": "allow"
-  },
-  "provider": {
-    "openrouter": {
-      "models": {
-
-      }
-    }
   }
 }

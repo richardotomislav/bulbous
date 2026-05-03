@@ -1,0 +1,520 @@
+package com.rtapps.bulbous.viewmodel
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.rtapps.bulbous.util.AppLogger
+import com.rtapps.bulbous.repository.core.BulbStorage
+import com.rtapps.bulbous.util.getLocalIpAddress
+import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizConstants
+import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.protocol.BulbousProtocol
+import com.rtapps.bulbous.protocol.core.WizDiscovery
+import com.rtapps.bulbous.repository.BulbRepository
+import com.rtapps.bulbous.repository.core.BulbStoragePersistenceAdapter
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.*
+
+/**
+ * ViewModel for managing bulb state and UI interactions.
+ * Throttles slider changes to prevent UDP flooding.
+ */
+@OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
+class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
+
+    private val log = AppLogger("BulbViewModel", false)
+
+    // Current active repository. 
+    // Using a MutableStateFlow to allow swapping (needed for Android lifecycle)
+    private val _repositoryFlow = MutableStateFlow<BulbRepository>(
+        initialRepository ?: BulbRepository(BulbousProtocol())
+    )
+    
+    val repository: BulbRepository get() = _repositoryFlow.value
+
+    // Reactive bulbs list that follows the active repository
+    val bulbs: StateFlow<List<WizBulb>> = _repositoryFlow
+        .flatMapLatest { it.bulbs }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    private val _isInitializing = MutableStateFlow(true)
+    val isInitializing: StateFlow<Boolean> = _isInitializing.asStateFlow()
+
+    private val _isDiscovering = MutableStateFlow(false)
+    val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
+
+    // Discovery logs and progress
+    private val _discoveryLogs = MutableStateFlow<List<String>>(emptyList())
+    val discoveryLogs: StateFlow<List<String>> = _discoveryLogs.asStateFlow()
+
+    private val _currentScanningIp = MutableStateFlow<String?>(null)
+    val currentScanningIp: StateFlow<String?> = _currentScanningIp.asStateFlow()
+
+    // Discovery for setup (separate from main list)
+    private val _discoveredSetupBulbs = MutableStateFlow<List<WizBulb>>(emptyList())
+    val discoveredSetupBulbs: StateFlow<List<WizBulb>> = _discoveredSetupBulbs.asStateFlow()
+
+    private val _selectedBulbMac = MutableStateFlow<String?>(null)
+    val selectedBulbMac: StateFlow<String?> = _selectedBulbMac.asStateFlow()
+
+    // Reactive selected bulb that follows BOTH Mac changes AND repository/list changes
+    val selectedBulb: StateFlow<WizBulb?> = combine(bulbs, _selectedBulbMac) { list, mac ->
+        list.find { it.mac == mac }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    // Rename dialog state
+    private val _renamingBulbMac = MutableStateFlow<String?>(null)
+    val renamingBulbMac: StateFlow<String?> = _renamingBulbMac.asStateFlow()
+    
+    // Error handling
+    private val _lastError = MutableStateFlow<WizError?>(null)
+    val lastError: StateFlow<WizError?> = _lastError.asStateFlow()
+
+    // Throttled brightness updates
+    private data class BrightnessUpdate(val mac: String, val dimming: Int)
+    private val brightnessFlow = MutableSharedFlow<BrightnessUpdate>(extraBufferCapacity = 64)
+
+    // Throttled temperature updates
+    private data class TemperatureUpdate(val mac: String, val temp: Int)
+    private val temperatureFlow = MutableSharedFlow<TemperatureUpdate>(extraBufferCapacity = 64)
+
+    // Global control throttle flows
+    private data class GlobalBrightnessUpdate(val dimming: Int)
+    private val globalBrightnessFlow = MutableSharedFlow<GlobalBrightnessUpdate>(extraBufferCapacity = 64)
+
+    private data class GlobalTempUpdate(val temp: Int)
+    private val globalTempFlow = MutableSharedFlow<GlobalTempUpdate>(extraBufferCapacity = 64)
+
+    init {
+        // Load persisted bulbs on startup if using own repository
+        if (initialRepository == null) {
+            viewModelScope.launch {
+                try {
+                    repository.loadPersistedBulbs()
+                    log.i("BulbViewModel", "Loaded persisted bulbs on startup")
+                } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                    log.e("BulbViewModel", "Failed to load persisted bulbs", null, e)
+                } finally {
+                    _isInitializing.value = false
+                }
+            }
+        } else {
+            _isInitializing.value = false
+        }
+
+        // Debounce brightness slider changes to ~100ms
+        viewModelScope.launch {
+            brightnessFlow
+                .debounce(WizConstants.SLIDER_THROTTLE_MS)
+                .collect { update ->
+                    try {
+                        val result = repository.setBrightness(update.mac, update.dimming)
+                        if (result.isFailure) {
+                            _lastError.value = result.exceptionOrNull() as? WizError
+                        }
+                    } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError("Brightness update failed: ${e.message}", e)
+                    }
+                }
+        }
+
+        // Debounce temperature slider changes
+        viewModelScope.launch {
+            temperatureFlow
+                .debounce(WizConstants.SLIDER_THROTTLE_MS)
+                .collect { update ->
+                    try {
+                        val result = repository.setTemperature(update.mac, update.temp)
+                        if (result.isFailure) {
+                            _lastError.value = result.exceptionOrNull() as? WizError
+                        }
+                    } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError("Temperature update failed: ${e.message}", e)
+                    }
+                }
+        }
+
+        // Debounce global brightness changes
+        viewModelScope.launch {
+            globalBrightnessFlow
+                .debounce(WizConstants.GLOBAL_THROTTLE_MS)
+                .collect { update ->
+                    try {
+                        val result = repository.setGlobalBrightness(update.dimming)
+                        if (result.isFailure) {
+                            _lastError.value = result.exceptionOrNull() as? WizError
+                        }
+                    } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError("Global brightness update failed: ${e.message}", e)
+                    }
+                }
+        }
+
+        // Debounce global temperature changes
+        viewModelScope.launch {
+            globalTempFlow
+                .debounce(WizConstants.GLOBAL_THROTTLE_MS)
+                .collect { update ->
+                    try {
+                        val result = repository.setGlobalTemperature(update.temp)
+                        if (result.isFailure) {
+                            _lastError.value = result.exceptionOrNull() as? WizError
+                        }
+                    } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError("Global temperature update failed: ${e.message}", e)
+                    }
+                }
+        }
+
+        // Periodic state refresh for all bulbs (every 30 seconds)
+        viewModelScope.launch {
+            while (coroutineContext[Job]?.isActive == true) {
+                delay(30000) // 30 seconds
+                try {
+                    val currentBulbs = bulbs.value
+                    if (currentBulbs.isNotEmpty()) {
+                        currentBulbs.forEach { bulb ->
+                            launch {
+                                try {
+                                    repository.refreshBulb(bulb.mac)
+                                } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                                    log.w("BulbViewModel", "Periodic refresh failed for ${bulb.mac}")
+                                }
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                    log.e("BulbViewModel", "Error in periodic refresh cycle", null, e)
+                }
+            }
+        }
+    }
+
+    /**
+     * Replace the self-managed repository with an externally-provided one.
+     */
+    fun useRepository(externalRepository: BulbRepository) {
+        _repositoryFlow.value = externalRepository
+    }
+
+    // ── Discovery Actions ─────────────────────────────────────────────
+
+    fun discover(forceRefresh: Boolean = false) {
+        if (_isDiscovering.value) return
+        viewModelScope.launch {
+            _isDiscovering.value = true
+            _lastError.value = null
+            try {
+                 val result = repository.discoverBulbs(forceRefresh = forceRefresh)
+                 if (result.isFailure) {
+                     _lastError.value = result.exceptionOrNull() as? WizError
+                 }
+            } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.DiscoveryError("Discovery failed: ${e.message}", e)
+            } finally {
+                _isDiscovering.value = false
+            }
+        }
+    }
+
+    /**
+     * Fresh discovery for setup screen. 
+     * Populates discoveredSetupBulbs without automatically adding to main list.
+     */
+    fun setupDiscovery() {
+        if (_isDiscovering.value) return
+        viewModelScope.launch {
+            _isDiscovering.value = true
+            _lastError.value = null
+            _discoveredSetupBulbs.value = emptyList()
+            try {
+                log.i("BulbViewModel", "Starting setup discovery")
+                val result = repository.protocolCore.discover()
+                if (result.isSuccess) {
+                    val found = result.getOrThrow()
+                    // Filter out bulbs already in the main list
+                    val currentMacs = bulbs.value.map { it.mac }.toSet()
+                    _discoveredSetupBulbs.value = found.filter { it.mac !in currentMacs }
+                } else {
+                    _lastError.value = (result.exceptionOrNull() as? WizError) ?: WizError.UnknownError(result.exceptionOrNull()?.message ?: "Unknown error")
+                }
+            } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.DiscoveryError("Setup discovery failed: ${e.message}", e)
+            } finally {
+                _isDiscovering.value = false
+            }
+        }
+    }
+
+    /**
+     * Manually add a discovered bulb to the main list.
+     */
+    fun addBulbToMain(bulb: WizBulb) {
+        viewModelScope.launch {
+            try {
+                val result = repository.addBulb(bulb)
+                if (result.isSuccess) {
+                    repository.saveBulbs()
+                    // Remove from discovered list
+                    _discoveredSetupBulbs.update { it.filter { b -> b.mac != bulb.mac } }
+                } else {
+                    _lastError.value = result.exceptionOrNull() as? WizError
+                }
+            } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.BulbError("Failed to add bulb: ${e.message}", e)
+            }
+        }
+    }
+
+    /**
+     * Manually remove a bulb from the main list.
+     */
+    fun removeBulbFromMain(mac: String) {
+        viewModelScope.launch {
+            try {
+                val result = repository.removeBulb(mac)
+                if (result.isSuccess) {
+                    repository.saveBulbs()
+                    if (_selectedBulbMac.value == mac) {
+                        _selectedBulbMac.value = null
+                    }
+                } else {
+                    _lastError.value = result.exceptionOrNull() as? WizError
+                }
+            } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.BulbError("Failed to remove bulb: ${e.message}", e)
+            }
+        }
+    }
+
+    /**
+     * Add a bulb by its IP address manually.
+     */
+    fun addBulbByIp(ip: String) {
+        if (ip.isBlank() || _isDiscovering.value) return
+        viewModelScope.launch {
+            _isDiscovering.value = true
+            _lastError.value = null
+            try {
+                val result = repository.refreshBulbByIp(ip)
+                if (result.isSuccess) {
+                    addBulbToMain(result.getOrThrow())
+                } else {
+                    _lastError.value = result.exceptionOrNull() as? WizError
+                }
+            } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.BulbError("Failed to add bulb by IP: ${e.message}", e)
+            } finally {
+                _isDiscovering.value = false
+            }
+        }
+    }
+
+    /**
+     * Start a deep scan of the local subnet with progress reporting.
+     */
+    fun startDeepScan() {
+        if (_isDiscovering.value) return
+        viewModelScope.launch {
+            _isDiscovering.value = true
+            _lastError.value = null
+            _discoveryLogs.value = listOf("Starting deep scan...")
+            _discoveredSetupBulbs.value = emptyList()
+            
+            try {
+                val localIp = getLocalIpAddress() ?: WizConstants.DEFAULT_LOCAL_IP
+                val subnet = localIp.substringBeforeLast(".")
+                _discoveryLogs.update { it + "Subnet detected: $subnet.x" }
+                
+                val discovery = repository.protocolCore as? WizDiscovery
+                if (discovery != null) {
+                    val found = discovery.scanSubnet(subnet) { ip, bulb ->
+                        _currentScanningIp.value = ip
+                        if (bulb != null) {
+                            _discoveryLogs.update { it + "Found bulb: ${bulb.mac} at $ip" }
+                            _discoveredSetupBulbs.update { current ->
+                                if (current.none { it.mac == bulb.mac }) current + bulb else current
+                            }
+                        }
+                    }
+                    _discoveryLogs.update { it + "Scan completed. Found ${found.size} bulbs." }
+                } else {
+                    _discoveryLogs.update { it + "Error: Discovery interface not available" }
+                }
+            } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                _discoveryLogs.update { it + "Error during scan: ${e.message}" }
+                _lastError.value = WizError.DiscoveryError("Deep scan failed: ${e.message}", e)
+            } finally {
+                _isDiscovering.value = false
+                _currentScanningIp.value = null
+            }
+        }
+    }
+
+    /**
+     * Mark onboarding as completed in settings.
+     */
+    fun completeOnboarding() {
+        viewModelScope.launch {
+            try {
+                // Add all discovered setup bulbs to the main repository
+                _discoveredSetupBulbs.value.forEach { bulb ->
+                    repository.addBulb(bulb)
+                }
+                repository.saveBulbs()
+
+                val currentSettings = repository.settings.value
+                val newSettings = currentSettings.copy(isOnboardingCompleted = true)
+                repository.saveSettings(newSettings)
+                
+                // Clear the setup discovery list
+                _discoveredSetupBulbs.value = emptyList()
+            } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to complete onboarding", null, e)
+            }
+        }
+    }
+
+    // ── Global Actions ───────────────────────────────────────────────
+
+    fun toggleAll(targetState: Boolean? = null) {
+        repository.resetRateLimiter()
+        viewModelScope.launch {
+            _isDiscovering.value = true
+            try {
+                repository.toggleAll(targetState)
+            } finally {
+                _isDiscovering.value = false
+            }
+        }
+    }
+
+    fun setGlobalBrightness(dimming: Int) {
+        repository.resetRateLimiter()
+        globalBrightnessFlow.tryEmit(GlobalBrightnessUpdate(dimming))
+    }
+
+    fun setGlobalTemperature(temp: Int) {
+        repository.resetRateLimiter()
+        globalTempFlow.tryEmit(GlobalTempUpdate(temp))
+    }
+    
+    fun setGlobalScene(sceneId: Int) {
+        repository.resetRateLimiter()
+        viewModelScope.launch {
+            repository.setGlobalScene(sceneId)
+        }
+    }
+
+    fun setGlobalColor(r: Int, g: Int, b: Int) {
+        repository.resetRateLimiter()
+        viewModelScope.launch {
+            repository.setGlobalColor(r, g, b)
+        }
+    }
+
+    // ── Per-Bulb Actions ─────────────────────────────────────────────
+
+    fun selectBulb(bulb: WizBulb?) {
+        _selectedBulbMac.value = bulb?.mac
+    }
+
+    fun toggle(mac: String) {
+        viewModelScope.launch {
+            val result = repository.toggleBulb(mac)
+            if (result.isFailure) {
+                _lastError.value = result.exceptionOrNull() as? WizError
+            }
+        }
+    }
+
+    fun setBrightness(mac: String, dimming: Int) {
+        brightnessFlow.tryEmit(BrightnessUpdate(mac, dimming))
+    }
+
+    fun setTemperature(mac: String, temp: Int) {
+        temperatureFlow.tryEmit(TemperatureUpdate(mac, temp))
+    }
+
+    fun setColor(mac: String, r: Int, g: Int, b: Int) {
+        viewModelScope.launch {
+            repository.setColor(mac, r, g, b)
+        }
+    }
+
+    fun setScene(mac: String, sceneId: Int) {
+        viewModelScope.launch {
+            repository.setScene(mac, sceneId)
+        }
+    }
+
+    fun setAlias(mac: String, alias: String) {
+        viewModelScope.launch {
+            val result = repository.setAlias(mac, alias)
+            if (result.isSuccess) {
+                repository.saveBulbs()
+            } else {
+                _lastError.value = result.exceptionOrNull() as? WizError
+            }
+        }
+    }
+
+    fun clearError() {
+        _lastError.value = null
+    }
+
+    fun requestRename(mac: String) {
+        _renamingBulbMac.value = mac
+    }
+
+    fun setNewName(newName: String) {
+        val mac = _renamingBulbMac.value
+        if (mac != null) {
+            viewModelScope.launch {
+                val result = repository.setAlias(mac, newName)
+                if (result.isSuccess) {
+                    _renamingBulbMac.value = null
+                    repository.saveBulbs()
+                } else {
+                    _lastError.value = result.exceptionOrNull() as? WizError
+                }
+            }
+        }
+    }
+
+    fun cancelRename() {
+        _renamingBulbMac.value = null
+    }
+
+    fun refreshBulb(mac: String) {
+        viewModelScope.launch {
+            repository.refreshBulb(mac)
+        }
+    }
+
+    suspend fun getLogsForExport(): Result<String> {
+        return try {
+            Result.success(AppLogger("LogExport", false).getAllLogsForExport())
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Result.failure(WizError.UnknownError("Failed to get logs", e))
+        }
+    }
+}
+
+
+

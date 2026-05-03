@@ -8,6 +8,8 @@
 
 > **⚠️ IMPORTANT 2**: YOU ARE DEVELOPING ON A WINDOWS ENVIROMENT WITH POWERSHELL. So, USE powershell commands. 
 
+> **⚠️ IMPORTANT 3**: NEVER use emojis anywhere in the codebase. This includes UI text, comments, documentation, or any other files.
+
 ---
 
 ## 1. Project Overview

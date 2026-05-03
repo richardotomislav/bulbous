@@ -7,33 +7,73 @@
     <string name="refresh">Actualizar</string>
     <string name="settings">Configuración</string>
     <string name="about">Acerca de</string>
-    
+    <string name="menu">Menú</string>
+    <string name="export_logs">Exportar registros</string>
+    <string name="back">Atrás</string>
+    <string name="loading">Cargando…</string>
+
     <!-- Bulb states -->
     <string name="bulb_on">Encendido</string>
     <string name="bulb_off">Apagado</string>
     <string name="bulb_state_off">Apagado</string>
     <string name="bulb_state_on">Encendido</string>
-    
+    <string name="turn_on">Encender</string>
+    <string name="turn_off">Apagar</string>
+    <string name="all_on">Todo encendido</string>
+    <string name="all_off">Todo apagado</string>
+    <string name="turn_all_on">Encender todo</string>
+    <string name="turn_all_off">Apagar todo</string>
+
     <!-- Controls -->
     <string name="toggle_all">Alternar Todo</string>
     <string name="brightness">Brillo</string>
     <string name="color_temperature">Temperatura de Color</string>
     <string name="color">Color</string>
+    <string name="rgb_color">Color RGB</string>
     <string name="scene">Escena</string>
-    
+    <string name="global_controls">Controles Globales</string>
+    <string name="global_brightness">Brillo Global</string>
+    <string name="global_color">Color Global</string>
+    <string name="set_global_color">Establecer color global</string>
+    <string name="bulbs_active">%1$d/%2$d bombillas activas</string>
+    <string name="warm">Cálido</string>
+    <string name="cool">Frío</string>
+    <string name="tap_to_select">Toca para seleccionar</string>
+
     <!-- Scenes -->
     <string name="scene_night_light">Luz Nocturna</string>
-    
+
     <!-- Actions -->
     <string name="rename">Renombrar</string>
     <string name="save">Guardar</string>
     <string name="cancel">Cancelar</string>
-    
+    <string name="close">Cerrar</string>
+    <string name="reset">Restablecer</string>
+
+    <!-- Dialogs -->
+    <string name="rename_bulb">Renombrar bombilla</string>
+    <string name="new_name">Nuevo nombre</string>
+
     <!-- Messages -->
-    <string name="no_bulbs_found">No se encontraron bombillas. Asegúrate de estar en la misma red y de que "Permitir comunicación local" esté activado en la app WiZ.</string>
+    <string name="no_bulbs_found">No se encontraron bombillas</string>
+    <string name="no_bulbs_found_description">Asegúrate de estar en la misma red y de que "Permitir comunicación local" esté activado en la app WiZ.</string>
+    <string name="discovering_bulbs">Descubriendo bombillas…</string>
+    <string name="scanning_network">Escaneando tu red local</string>
     <string name="discovery_failed">Error en el descubrimiento: %s</string>
     <string name="rescan_failed">Error en el nuevos análisis: %s</string>
     <string name="toggle_failed">Error al alternar: %s</string>
+
+    <!-- Settings -->
+    <string name="appearance">Apariencia</string>
+    <string name="dark_theme">Tema oscuro</string>
+    <string name="dark_mode_enabled">Modo oscuro activado</string>
+    <string name="light_mode_enabled">Modo claro activado</string>
+    <string name="follow_system_theme">Seguir el tema del sistema</string>
+    <string name="follow_system_theme_description">Usar la preferencia de modo oscuro/claro del sistema</string>
+    <string name="app_version">Versión de la aplicación</string>
+    <string name="reset_settings">Restablecer ajustes</string>
+    <string name="reset_settings_description">Restaurar todos los ajustes por defecto</string>
+    <string name="reset_settings_confirm">¿Estás seguro de que quieres restablecer todos los ajustes por defecto?</string>
     
     <!-- Signal strength -->
     <string name="signal_excellent">Excelente</string>
@@ -44,4 +84,26 @@
     <!-- Night Light -->
     <string name="night_light">Luz Nocturna</string>
     <string name="night_light_description">Los otros controles están deshabilitados mientras la Luz Nocturna está activa</string>
+    
+    <!-- Networking -->
+    <string name="networking">Redes</string>
+    <string name="mesh_networking">Red de Malla (Mesh)</string>
+    <string name="mesh_networking_description">Activa la agrupación automática de bombillas y comandos grupales. No recomendado para redes domésticas estándar.</string>
+
+    <!-- Setup Screen -->
+    <string name="setup">Configurar</string>
+    <string name="setup_bulbs">Configurar bombillas</string>
+    <string name="bulb_management">Gestión de bombillas</string>
+    <string name="my_bulbs">Mis bombillas</string>
+    <string name="discovered_bulbs">Bombillas descubiertas</string>
+    <string name="found_bulbs">Bombillas encontradas</string>
+    <string name="scan_for_bulbs">Buscar bombillas</string>
+    <string name="manual_add">Añadir manualmente</string>
+    <string name="add_by_ip">Añadir por IP</string>
+    <string name="ip_address">Dirección IP</string>
+    <string name="add_bulb">Añadir bombilla</string>
+    <string name="bulb_already_added">Bombilla ya añadida</string>
+    <string name="no_bulbs_discovered">No se han descubierto bombillas</string>
+    <string name="delete">Eliminar</string>
+    <string name="add">Añadir</string>
 </resources>

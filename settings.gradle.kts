@@ -1,4 +1,4 @@
-rootProject.name = "WizTroller"
+rootProject.name = "Bulbous"
 enableFeaturePreview("TYPESAFE_PROJECT_ACCESSORS")
 
 pluginManagement {

@@ -8,7 +8,7 @@
     <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
-        android:name=".WizApplication"
+        android:name=".BulbousApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -37,7 +37,7 @@
 
         <!-- Quick Settings Tile (API 24+) -->
         <service
-            android:name=".tile.WizTileService"
+            android:name=".tile.BulbousTileService"
             android:label="WiZ Light"
             android:icon="@mipmap/ic_launcher"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
@@ -49,7 +49,7 @@
 
         <!-- Device Controls (API 30+) -->
         <service
-            android:name=".controls.WizControlsService"
+            android:name=".controls.BulbousControlsService"
             android:label="WiZ Lights"
             android:permission="android.permission.BIND_CONTROLS"
             android:exported="true"
@@ -60,14 +60,14 @@
         </service>
         <!-- Home Screen Widget (Glance, API 26+) -->
         <receiver
-            android:name=".widget.WizWidgetReceiver"
+            android:name=".widget.BulbousWidgetReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/wiz_widget_info" />
+                android:resource="@xml/bulbous_widget_info" />
         </receiver>
 
     </application>

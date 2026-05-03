@@ -1,0 +1,101 @@
+package com.rtapps.bulbous.widget
+
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import androidx.glance.appwidget.GlanceAppWidgetManager
+import com.rtapps.bulbous.util.AppLogger
+import com.rtapps.bulbous.BulbousApplication
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
+
+/**
+ * Widget auto-refresh mechanism.
+ * Listens for bulb state changes and triggers widget updates automatically.
+ * 
+ * This ensures that all widget instances are updated when:
+ * - Bulb state changes (on/off, brightness, etc.)
+ * - Bulbs are discovered or removed
+ * - Bulb IP addresses change
+ */
+class WidgetUpdater(context: Context) {
+    // Store only the application context to avoid memory leaks
+    private val appContext: Context = context.applicationContext
+    private var scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    private var isListening = false
+
+    /**
+     * Start listening for bulb state changes and auto-refresh widgets.
+     * Call this once when the application starts.
+     */
+    fun startListening() {
+        if (isListening) return
+        isListening = true
+        
+        val repository = BulbousApplication.instance.repository
+        
+        scope.launch {
+            repository.bulbs
+                .debounce(500L) // Debounce updates to prevent flooding
+                .collect { bulbs: List<com.rtapps.bulbous.model.WizBulb> ->
+                    AppLogger("WidgetUpdater", true).d("WidgetUpdater", "Bulb state changed (debounced), refreshing widgets (${bulbs.size} bulbs)")
+                    try {
+                        refreshAllWidgets()
+                        AppLogger("WidgetUpdater", true).i("WidgetUpdater", "Widget refresh completed successfully")
+                    } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        AppLogger("WidgetUpdater", true).e("WidgetUpdater", "Failed to refresh widgets", null, e)
+                    }
+                }
+        }
+    }
+
+    /**
+     * Stop listening for changes.
+     * Call this when the application is no longer in the foreground.
+     */
+    fun stopListening() {
+        isListening = false
+        scope.cancel()
+        // Recreate scope for next use
+        scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+    }
+
+    /**
+     * Manually trigger a refresh of all widget instances.
+     */
+    suspend fun refreshAllWidgets() {
+        // Trigger Glance widget update
+        val glanceAppWidgetManager = GlanceAppWidgetManager(appContext)
+        val glanceIds = glanceAppWidgetManager.getGlanceIds<BulbousWidget>(BulbousWidget::class.java)
+        
+        glanceIds.forEach { glanceId ->
+            BulbousWidget().update(appContext, glanceId)
+        }
+    }
+
+    companion object {
+        @Volatile
+        private var instance: WidgetUpdater? = null
+        
+        /**
+         * Get or create the global WidgetUpdater instance.
+         * Call startListening() to begin auto-refreshing.
+         */
+        fun getInstance(context: Context): WidgetUpdater {
+            return instance ?: synchronized(this) {
+                instance ?: WidgetUpdater(context).also { instance = it }
+            }
+        }
+    }
+}
+
+
+
