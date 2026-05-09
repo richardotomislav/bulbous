@@ -13,6 +13,9 @@
   - [x] **Coroutine Leaks:** Implemented `close()` propagation across `BulbRepository`, `BulbPersistence`, and `BulbousProtocol` to ensure all scopes are canceled on shutdown.
   - [x] **Discovery Optimization:** Refactored discovery to use a 10s time-based loop instead of a fixed 500-iteration wait.
   - [x] **MeshNetworkManager.kt Risk:** Verified safety with serial dispatcher (meshDispatcher).
+- [x] **HiDPI Support (Implemented)**
+  - [x] Added `OPENGL` rendering mode and enabled `uiScale` for Desktop.
+  - [x] Enhanced tray icon resolution and rendering quality.
 - [x] **Implement Multi-Screen Discovery Onboarding**
   - [x] **Phase 1: Backend & Progress Reporting**
     - [x] Update `AppSettings` to include `isOnboardingCompleted`.
@@ -25,6 +28,10 @@
     - [x] Update `App.kt` navigation state machine to handle `onboarding` -> `scanning` -> `main` flow.
     - [x] Implement first-boot detection logic using `AppSettings`.
     - [x] Add transition animations between onboarding phases.
+- [x] **Revise Android Widget Implementation**
+  - [x] Enhance `BulbRepository` with `isScanning` state.
+  - [x] Refine `WidgetUpdater` for better reactivity.
+  - [x] Complete UI overhaul with icons and adaptive layout.
 - [x] **Fix CRITICAL network bugs**
 - [x] **Fix compilation warnings**
 - [x] **Implement missing Android features**

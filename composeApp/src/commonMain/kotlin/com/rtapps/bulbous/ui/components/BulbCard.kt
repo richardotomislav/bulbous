@@ -132,97 +132,90 @@ fun BulbCard(
             .fillMaxWidth()
             .alpha(cardAlpha)
             .shadow(
-                elevation = if (bulb.state) 12.dp else 2.dp,
-                shape = RoundedCornerShape(20.dp),
-                ambientColor = animatedBulbColor.copy(alpha = glowAlpha),
-                spotColor = animatedBulbColor.copy(alpha = glowAlpha)
+                elevation = if (bulb.state) 12.dp else 0.dp,
+                shape = RoundedCornerShape(24.dp),
+                ambientColor = animatedBulbColor.copy(alpha = glowAlpha * 2),
+                spotColor = animatedBulbColor.copy(alpha = glowAlpha * 2)
             )
             .clickable(onClick = {
                 haptic.clickFeedback()
                 onClick()
             }),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh 
+                            else MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Box {
-             // Subtle gradient glow overlay when ON
-             if (bulb.state) {
-                 Box(
-                     modifier = Modifier
-                         .fillMaxWidth()
-                         .height(100.dp) // Allow it to be larger since it's an overlay now
-                         .background(
-                             brush = Brush.verticalGradient(
-                                 colors = listOf(
-                                     animatedBulbColor.copy(alpha = glowAlpha),
-                                     Color.Transparent
-                                 )
-                             ),
-                             shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
-                         )
-                 )
-             }
-
-            Column(
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                // Bulb icon with color preview
+            // Subtle glow overlay when ON
+            if (bulb.state) {
                 Box(
                     modifier = Modifier
-                        .size(48.dp)
+                        .fillMaxWidth()
+                        .height(110.dp)
                         .background(
-                            color = animatedBulbColor.copy(alpha = if (bulb.state) 0.2f else 0.08f),
-                            shape = CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Filled.Lightbulb,
-                        contentDescription = null,
-                        tint = if (bulb.state) animatedBulbColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                        modifier = Modifier.size(28.dp)
-                    )
-                }
+                            brush = Brush.verticalGradient(
+                                colors = listOf(
+                                    animatedBulbColor.copy(alpha = 0.12f),
+                                    Color.Transparent
+                                )
+                            )
+                        )
+                )
+            }
 
-                Spacer(modifier = Modifier.width(12.dp))
-
-                // Name + mode info + menu
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp)
+            ) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    // Bulb icon with color preview and soft ring
+                    Box(
+                        modifier = Modifier
+                            .size(52.dp)
+                            .background(
+                                color = if (bulb.state) animatedBulbColor.copy(alpha = 0.15f) 
+                                        else MaterialTheme.colorScheme.surfaceContainerHighest,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Lightbulb,
+                            contentDescription = null,
+                            tint = if (bulb.state) animatedBulbColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.width(16.dp))
+
+                    // Name + Mode
                     Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 text = bulb.displayName,
                                 style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
+                                fontWeight = FontWeight.ExtraBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1
                             )
                             
-                            // Menu button for rename
                             IconButton(
                                 onClick = { showMenu = true },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.MoreVert,
                                     contentDescription = stringResource(Res.string.menu),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                             
-                            // Dropdown menu
                             DropdownMenu(
                                 expanded = showMenu,
                                 onDismissRequest = { showMenu = false }
@@ -232,102 +225,106 @@ fun BulbCard(
                                     onClick = {
                                         showMenu = false
                                         onRename(bulb.mac)
-                                    haptic.lightFeedback()
-                                    }
+                                        haptic.lightFeedback()
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) }
                                 )
                             }
                         }
                         
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            if (bulb.state) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(animatedBulbColor)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                            }
                             Text(
                                 text = bulb.modeDescription,
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Text(
-                                text = " · ${bulb.dimming}%",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                                color = if (bulb.state) MaterialTheme.colorScheme.primary 
+                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                fontWeight = if (bulb.state) FontWeight.Medium else FontWeight.Normal
                             )
                         }
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = getSignalIcon(bulb.signalStrength),
-                                contentDescription = null,
-                                tint = getSignalColor(bulb.signalStrength),
-                                modifier = Modifier.size(14.dp)
+                    }
+
+                    // Power Toggle
+                    val toggleInteractionSource = remember { MutableInteractionSource() }
+                    IconButton(
+                        onClick = { onToggle() },
+                        interactionSource = toggleInteractionSource,
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .background(
+                                color = if (bulb.state) MaterialTheme.colorScheme.primary
+                                        else MaterialTheme.colorScheme.surfaceContainerHighest
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = bulb.ip,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
-                            )
-                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PowerSettingsNew,
+                            contentDescription = null,
+                            tint = if (bulb.state) MaterialTheme.colorScheme.onPrimary 
+                                   else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                            modifier = Modifier.size(24.dp)
+                        )
                     }
                 }
 
-                // Power toggle button
-                val toggleInteractionSource = remember { MutableInteractionSource() }
-                LaunchedEffect(toggleInteractionSource) {
-                    toggleInteractionSource.interactions.collect { interaction ->
-                        when (interaction) {
-                            is PressInteraction.Press -> haptic.mediumFeedback()
-                            is PressInteraction.Release -> haptic.lightFeedback()
-                            is PressInteraction.Cancel -> haptic.lightFeedback()
-                        }
-                    }
-                }
-                
-                IconButton(
-                    onClick = { onToggle() },
-                    interactionSource = toggleInteractionSource,
-                    modifier = Modifier
-                        .size(44.dp)
-                        .background(
-                            color = if (bulb.state)
-                                MaterialTheme.colorScheme.primary.copy(alpha = 0.15f)
-                            else
-                                MaterialTheme.colorScheme.surfaceVariant,
-                            shape = CircleShape
-                        )
+                Spacer(modifier = Modifier.height(12.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = Icons.Filled.PowerSettingsNew,
-                        contentDescription = if (bulb.state) stringResource(Res.string.turn_off) else stringResource(Res.string.turn_on),
-                        tint = if (bulb.state)
-                            MaterialTheme.colorScheme.primary
-                        else
-                            MaterialTheme.colorScheme.onSurfaceVariant
+                        imageVector = getSignalIcon(bulb.signalStrength),
+                        contentDescription = null,
+                        tint = getSignalColor(bulb.signalStrength),
+                        modifier = Modifier.size(14.dp)
                     )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = bulb.ip,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                    )
+                    Spacer(modifier = Modifier.weight(1f))
+                    if (bulb.state) {
+                        Text(
+                            text = "${localDimming}%",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Black,
+                            color = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
-            }
 
-             Slider(
-                 value = localDimming.toFloat(),
-                 onValueChange = { value ->
-                     val newValue = value.toInt()
-                     if (localDimming != newValue) {
-                         haptic.lightFeedback()
-                     }
-                     localDimming = newValue
-                     lastInteractionMillis = com.rtapps.bulbous.util.currentTimeMillis()
-                     onBrightnessChange(newValue)
-                 },
-                 valueRange = 10f..100f,
-                 steps = 89, // 89 steps for smooth 1% increments (90 segments)
-                 enabled = bulb.state,
-                 interactionSource = sliderInteractionSource,
-                 modifier = Modifier
-                     .fillMaxWidth()
-                     .padding(horizontal = 24.dp, vertical = 8.dp)
-             )
+                Slider(
+                    value = localDimming.toFloat(),
+                    onValueChange = { value ->
+                        val newValue = value.toInt()
+                        if (localDimming != newValue) {
+                            haptic.lightFeedback()
+                        }
+                        localDimming = newValue
+                        lastInteractionMillis = com.rtapps.bulbous.util.currentTimeMillis()
+                        onBrightnessChange(newValue)
+                    },
+                    valueRange = 10f..100f,
+                    enabled = bulb.state,
+                    interactionSource = sliderInteractionSource,
+                    colors = SliderDefaults.colors(
+                        thumbColor = MaterialTheme.colorScheme.primary,
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

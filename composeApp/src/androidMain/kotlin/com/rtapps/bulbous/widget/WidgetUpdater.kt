@@ -13,6 +13,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 
 /**
@@ -41,15 +42,15 @@ class WidgetUpdater(context: Context) {
         val repository = BulbousApplication.instance.repository
         
         scope.launch {
-            repository.bulbs
+            // Listen to both bulb changes and scanning state changes
+            merge(repository.bulbs, repository.isScanning)
                 .debounce(500L) // Debounce updates to prevent flooding
-                .collect { bulbs: List<com.rtapps.bulbous.model.WizBulb> ->
-                    AppLogger("WidgetUpdater", true).d("WidgetUpdater", "Bulb state changed (debounced), refreshing widgets (${bulbs.size} bulbs)")
+                .collect { 
+                    AppLogger("WidgetUpdater", true).d("WidgetUpdater", "Widget state changed (debounced), refreshing widgets")
                     try {
                         refreshAllWidgets()
                         AppLogger("WidgetUpdater", true).i("WidgetUpdater", "Widget refresh completed successfully")
                     } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
                         if (e is kotlinx.coroutines.CancellationException) throw e
                         AppLogger("WidgetUpdater", true).e("WidgetUpdater", "Failed to refresh widgets", null, e)
                     }

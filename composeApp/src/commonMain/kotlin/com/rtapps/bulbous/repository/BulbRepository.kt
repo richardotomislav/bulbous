@@ -39,6 +39,7 @@ class BulbRepository(
     private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
     private val _bulbUpdates = MutableSharedFlow<WizBulb>(extraBufferCapacity = 100)
     private val _settings = MutableStateFlow(com.rtapps.bulbous.model.AppSettings())
+    private val _isScanning = MutableStateFlow(false)
     private val meshNetworkManager = MeshNetworkManager(protocolCore as? BulbousProtocol ?: BulbousProtocol())
     
     // For backward compatibility
@@ -46,6 +47,7 @@ class BulbRepository(
     
     override val bulbs: StateFlow<List<WizBulb>> = _bulbs
     val settings: StateFlow<com.rtapps.bulbous.model.AppSettings> = _settings
+    val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
     
     // Shared methods for both interfaces
     
@@ -143,12 +145,14 @@ class BulbRepository(
     
     override suspend fun refreshBulb(mac: String): Result<Unit> {
         return try {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+            val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
             
-            val result = protocolCore.refreshBulb(bulb.ip, bulb.mac)
+            val result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac)
             if (result.isSuccess) {
                 val refreshedBulb = result.getOrThrow()
-                mutex.withLock { updateBulbInternal(mac) { refreshedBulb } }
+                // Preserve the alias and other local-only properties if any
+                val finalBulb = refreshedBulb.copy(alias = oldBulb.alias)
+                mutex.withLock { updateBulbInternal(mac) { finalBulb } }
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -312,6 +316,7 @@ class BulbRepository(
     // Custom Repository methods
     
     suspend fun discoverBulbs(forceRefresh: Boolean = false): Result<List<WizBulb>> {
+        _isScanning.value = true
         val result = try {
             protocolCore.resetRateLimiter()
             val discoveredResult = discovery.discover()
@@ -341,6 +346,8 @@ class BulbRepository(
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "discoverBulbs", e))
+        } finally {
+            _isScanning.value = false
         }
         
         if (result.isSuccess) {
@@ -359,8 +366,8 @@ class BulbRepository(
     }
     suspend fun saveBulbs(): Result<Unit> = saveAllBulbs(_bulbs.value)
     
-    suspend fun setAlias(mac: String, alias: String): Result<Unit> = update { bulbs -> 
-        bulbs.map { if (it.mac == mac) it.copy(alias = alias) else it } 
+    suspend fun setAlias(mac: String, alias: String): Result<Unit> = updateBulb(mac) { 
+        it.copy(alias = alias) 
     }
     
     fun resetRateLimiter() = protocolCore.resetRateLimiter()
@@ -523,6 +530,15 @@ class BulbRepository(
      */
     override fun close() {
         logger.i("BulbRepository", "Closing repository and canceling scope")
+        repositoryScope.cancel()
+        persistence?.close()
+        protocolCore.close()
+    }
+}
+
+
+
+ and canceling scope")
         repositoryScope.cancel()
         persistence?.close()
         protocolCore.close()

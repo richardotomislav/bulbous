@@ -66,17 +66,9 @@ fun BulbControlScreen(
     var localBrightness by remember(currentBulb.mac) { mutableIntStateOf(currentBulb.dimming) }
     var lastBrightnessInteractionMillis by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(currentBulb.dimming, isBrightnessDragged) {
+    LaunchedEffect(currentBulb.dimming) {
         if (!isBrightnessDragged) {
-            if (lastBrightnessInteractionMillis > 0) {
-                val timeSinceInteraction = com.rtapps.bulbous.util.currentTimeMillis() - lastBrightnessInteractionMillis
-                if (timeSinceInteraction < 2000L) {
-                    delay(2000L - timeSinceInteraction)
-                }
-            }
-            if (!isBrightnessDragged) {
-                localBrightness = currentBulb.dimming
-            }
+            localBrightness = currentBulb.dimming
         }
     }
 
@@ -84,48 +76,49 @@ fun BulbControlScreen(
     val isTempDragged by tempInteractionSource.collectIsDraggedAsState()
 
     var localTemp by remember(currentBulb.mac) { mutableIntStateOf(currentBulb.temp ?: 4000) }
-    var lastTempInteractionMillis by remember { mutableLongStateOf(0L) }
 
-    LaunchedEffect(currentBulb.temp, isTempDragged) {
+    LaunchedEffect(currentBulb.temp) {
         if (!isTempDragged && currentBulb.temp != null) {
-            if (lastTempInteractionMillis > 0) {
-                val timeSinceInteraction = com.rtapps.bulbous.util.currentTimeMillis() - lastTempInteractionMillis
-                if (timeSinceInteraction < 2000L) {
-                    delay(2000L - timeSinceInteraction)
-                }
-            }
-            if (!isTempDragged && currentBulb.temp != null) {
-                localTemp = currentBulb.temp!!
-            }
+            localTemp = currentBulb.temp!!
         }
     }
 
     val powerScale by animateFloatAsState(
-        targetValue = if (currentBulb.state) 1.1f else 1f,
-        animationSpec = tween(200),
+        targetValue = if (currentBulb.state) 1.15f else 1f,
+        animationSpec = tween(400),
         label = "powerScale"
     )
 
     val powerColor by animateColorAsState(
         targetValue = if (currentBulb.state) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-        animationSpec = tween(300),
+        animationSpec = tween(400),
         label = "powerColor"
     )
 
     Scaffold(
         topBar = {
-            TopAppBar(
+            CenterAlignedTopAppBar(
                 title = {
-                    Column {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
                             text = currentBulb.displayName,
-                            style = MaterialTheme.typography.titleLarge
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            text = currentBulb.modeDescription,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(8.dp)
+                                    .clip(CircleShape)
+                                    .background(if (currentBulb.state) AmberColor else MaterialTheme.colorScheme.outline)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = currentBulb.modeDescription,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
                 },
                 navigationIcon = {
@@ -136,8 +129,13 @@ fun BulbControlScreen(
                         )
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.surface
+                actions = {
+                    IconButton(onClick = { /* Could add more actions like settings */ }) {
+                        Icon(Icons.Default.MoreVert, contentDescription = null)
+                    }
+                },
+                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
+                    containerColor = Color.Transparent
                 )
             )
         },
@@ -153,31 +151,32 @@ fun BulbControlScreen(
         ) {
             Spacer(modifier = Modifier.height(24.dp))
 
+            // Main Power Button with Glow Effect
             Box(
                 modifier = Modifier
-                    .size(100.dp)
+                    .size(120.dp)
+                    .scale(powerScale)
                     .shadow(
-                        elevation = if (currentBulb.state) 20.dp else 4.dp,
+                        elevation = if (currentBulb.state) 30.dp else 0.dp,
                         shape = CircleShape,
-                        ambientColor = MaterialTheme.colorScheme.primary.copy(alpha = if (currentBulb.state) 0.3f else 0f),
-                        spotColor = MaterialTheme.colorScheme.primary.copy(alpha = if (currentBulb.state) 0.3f else 0f)
+                        clip = false,
+                        ambientColor = MaterialTheme.colorScheme.primary,
+                        spotColor = MaterialTheme.colorScheme.primary
                     )
                     .background(
-                        brush = if (currentBulb.state) {
-                            Brush.radialGradient(
-                                colors = listOf(
-                                    MaterialTheme.colorScheme.primary,
-                                    MaterialTheme.colorScheme.primaryContainer
+                        brush = Brush.radialGradient(
+                            colors = if (currentBulb.state) {
+                                listOf(
+                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.9f),
+                                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
                                 )
-                            )
-                        } else {
-                            Brush.radialGradient(
-                                colors = listOf(
+                            } else {
+                                listOf(
                                     MaterialTheme.colorScheme.surfaceContainerHigh,
                                     MaterialTheme.colorScheme.surfaceContainer
                                 )
-                            )
-                        },
+                            }
+                        ),
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -198,21 +197,22 @@ fun BulbControlScreen(
                         viewModel.toggle(currentBulb.mac) 
                     },
                     interactionSource = powerInteractionSource,
-                    modifier = Modifier.size(100.dp)
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PowerSettingsNew,
                         contentDescription = if (currentBulb.state) stringResource(Res.string.turn_off) else stringResource(Res.string.turn_on),
                         tint = if (currentBulb.state) MaterialTheme.colorScheme.onPrimary else powerColor,
-                        modifier = Modifier
-                            .size(48.dp)
-                            .scale(powerScale)
+                        modifier = Modifier.size(56.dp)
                     )
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(40.dp))
 
+            // Brightness Section
+            SectionHeader(stringResource(Res.string.brightness), Icons.Default.Brightness6)
+            Spacer(modifier = Modifier.height(12.dp))
             BrightnessControlCard(
                 brightness = localBrightness,
                 onBrightnessChange = { value ->
@@ -220,61 +220,136 @@ fun BulbControlScreen(
                     lastBrightnessInteractionMillis = com.rtapps.bulbous.util.currentTimeMillis()
                     viewModel.setBrightness(currentBulb.mac, value)
                 },
-                enabled = !isNightLightActive,
+                enabled = currentBulb.state && !isNightLightActive,
                 interactionSource = brightnessInteractionSource
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
-            if (currentBulb.supportsTemp) {
-                TemperatureControlCard(
-                    temperature = localTemp,
-                    onTemperatureChange = { value ->
-                        localTemp = value
-                        lastTempInteractionMillis = com.rtapps.bulbous.util.currentTimeMillis()
-                        viewModel.setTemperature(currentBulb.mac, value)
-                    },
-                    minTemp = currentBulb.minTemp,
-                    maxTemp = currentBulb.maxTemp,
-                    enabled = !isNightLightActive,
-                    interactionSource = tempInteractionSource
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-            }
+            // Light Quality Section (Temperature or RGB)
+            if (currentBulb.supportsTemp || currentBulb.supportsRgb) {
+                SectionHeader(stringResource(Res.string.color), Icons.Default.Palette)
+                Spacer(modifier = Modifier.height(12.dp))
+                
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    if (currentBulb.supportsTemp) {
+                        TemperatureControlCard(
+                            temperature = localTemp,
+                            onTemperatureChange = { value ->
+                                localTemp = value
+                                lastTempInteractionMillis = com.rtapps.bulbous.util.currentTimeMillis()
+                                viewModel.setTemperature(currentBulb.mac, value)
+                            },
+                            minTemp = currentBulb.minTemp,
+                            maxTemp = currentBulb.maxTemp,
+                            enabled = currentBulb.state && !isNightLightActive,
+                            interactionSource = tempInteractionSource
+                        )
+                    }
 
-            if (currentBulb.supportsRgb) {
-                ColorControlCard(
-                    bulb = currentBulb,
-                    onColorSelected = { r, g, b ->
-                        viewModel.setColor(currentBulb.mac, r, g, b)
-                    },
-                    enabled = !isNightLightActive
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-            }
-
-            val nightLightInteractionSource = remember { MutableInteractionSource() }
-            LaunchedEffect(nightLightInteractionSource) {
-                nightLightInteractionSource.interactions.collect { interaction ->
-                    when (interaction) {
-                        is PressInteraction.Press -> haptic.mediumFeedback()
-                        is PressInteraction.Release -> haptic.lightFeedback()
-                        is PressInteraction.Cancel -> haptic.lightFeedback()
+                    if (currentBulb.supportsRgb) {
+                        ColorControlCard(
+                            bulb = currentBulb,
+                            onColorSelected = { r, g, b ->
+                                viewModel.setColor(currentBulb.mac, r, g, b)
+                            },
+                            enabled = currentBulb.state && !isNightLightActive
+                        )
                     }
                 }
             }
-            
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Scenes Section
+            SectionHeader(stringResource(Res.string.scene), Icons.Default.AutoAwesome)
+            Spacer(modifier = Modifier.height(12.dp))
+            SceneSelectionList(
+                currentSceneId = currentBulb.sceneId,
+                onSceneSelected = { sceneId ->
+                    viewModel.setScene(currentBulb.mac, sceneId)
+                },
+                enabled = currentBulb.state
+            )
+
+            Spacer(modifier = Modifier.height(24.dp))
+
+            // Special Modes Section
+            SectionHeader("Modes", Icons.Default.SettingsSuggest)
+            Spacer(modifier = Modifier.height(12.dp))
             NightLightToggleCard(
                 isNightLightActive = isNightLightActive,
-                interactionSource = nightLightInteractionSource,
                 onNightLightToggle = { isEnabled ->
                     val targetSceneId = if (isEnabled) WizScene.NIGHT_LIGHT_ID else 0
                     viewModel.setScene(currentBulb.mac, targetSceneId)
-                }
+                },
+                enabled = currentBulb.state
             )
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(40.dp))
         }
+    }
+}
+
+@Composable
+private fun SectionHeader(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+    }
+}
+
+@Composable
+private fun SceneSelectionList(
+    currentSceneId: Int,
+    onSceneSelected: (Int) -> Unit,
+    enabled: Boolean
+) {
+    val scenes = remember { WizScene.values().filter { it.id > 0 && it.id != WizScene.NIGHT_LIGHT_ID } }
+    
+    androidx.compose.foundation.layout.ContextualFlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        itemCount = scenes.size,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        maxItemsInEachRow = 3
+    ) { index ->
+        val scene = scenes[index]
+        val isSelected = currentSceneId == scene.id
+        
+        FilterChip(
+            selected = isSelected,
+            onClick = { if (enabled) onSceneSelected(scene.id) },
+            label = { 
+                Text(
+                    text = scene.name.replace("_", " ").lowercase().capitalize(),
+                    style = MaterialTheme.typography.bodySmall
+                ) 
+            },
+            enabled = enabled,
+            leadingIcon = if (isSelected) {
+                { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
+            } else null,
+            shape = RoundedCornerShape(12.dp),
+            colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+        )
     }
 }
 
@@ -287,35 +362,38 @@ private fun BrightnessControlCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.Filled.Tune,
-                contentDescription = null,
-                tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(Res.string.brightness),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "${brightness}%",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Black
+                )
+                
+                Icon(
+                    imageVector = if (brightness < 30) Icons.Default.BrightnessLow 
+                                 else if (brightness < 70) Icons.Default.BrightnessMedium 
+                                 else Icons.Default.BrightnessHigh,
+                    contentDescription = null,
+                    tint = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            
             Spacer(modifier = Modifier.height(12.dp))
-            Text(
-                text = "${brightness}%",
-                style = MaterialTheme.typography.displayLarge,
-                color = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            
              Slider(
                  value = brightness.toFloat(),
                  onValueChange = { value -> 
@@ -326,15 +404,12 @@ private fun BrightnessControlCard(
                      onBrightnessChange(newValue) 
                  },
                  valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
-                 steps = 89,
                  enabled = enabled,
                  interactionSource = interactionSource,
                  colors = SliderDefaults.colors(
-                     thumbColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                     activeTrackColor = if (enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                     inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                     disabledThumbColor = MaterialTheme.colorScheme.outlineVariant,
-                     disabledActiveTrackColor = MaterialTheme.colorScheme.outlineVariant
+                     thumbColor = MaterialTheme.colorScheme.primary,
+                     activeTrackColor = MaterialTheme.colorScheme.primary,
+                     inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
                  ),
                  modifier = Modifier.fillMaxWidth()
              )
@@ -353,53 +428,35 @@ private fun TemperatureControlCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.Filled.Thermostat,
-                contentDescription = null,
-                tint = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(Res.string.color_temperature),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "${temperature}K",
-                style = MaterialTheme.typography.displayMedium,
-                color = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = stringResource(Res.string.warm),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (enabled) Color(0xFFFF8A65) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                    text = "${temperature}K",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontWeight = FontWeight.Black
                 )
-                Text(
-                    text = stringResource(Res.string.cool),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = if (enabled) Color(0xFF81D4FA) else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.38f)
+                
+                Icon(
+                    imageVector = Icons.Default.DeviceThermostat,
+                    contentDescription = null,
+                    tint = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.height(12.dp))
+            
+            Spacer(modifier = Modifier.height(16.dp))
 
              val gradientColors = remember {
                  listOf(
@@ -410,33 +467,53 @@ private fun TemperatureControlCard(
                      Color(0xFF81D4FA)
                  )
              }
-             Box(
-                 modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp)).background(
-                         brush = Brush.horizontalGradient(colors = gradientColors)
-                     )
-             )
-            Spacer(modifier = Modifier.height(4.dp))
-             Slider(
-                 value = temperature.toFloat(),
-                 onValueChange = { value -> 
-                     val newValue = value.toInt()
-                     if (temperature != newValue) {
-                         haptic.lightFeedback()
-                     }
-                     onTemperatureChange(newValue) 
-                 },
-                 valueRange = minTemp.toFloat()..maxTemp.toFloat(),
-                 steps = maxOf(0, ((maxTemp - minTemp) / 100) - 1),
-                 enabled = enabled,
-                 interactionSource = interactionSource,
-                 colors = SliderDefaults.colors(
-                     thumbColor = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant,
-                     activeTrackColor = Color.Transparent,
-                     inactiveTrackColor = Color.Transparent,
-                     disabledThumbColor = MaterialTheme.colorScheme.outlineVariant
-                 ),
-                 modifier = Modifier.fillMaxWidth()
-             )
+             
+             Box(modifier = Modifier.fillMaxWidth()) {
+                 Box(
+                     modifier = Modifier
+                         .fillMaxWidth()
+                         .height(12.dp)
+                         .align(Alignment.Center)
+                         .clip(RoundedCornerShape(6.dp))
+                         .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                 )
+                 
+                 Slider(
+                     value = temperature.toFloat(),
+                     onValueChange = { value -> 
+                         val newValue = value.toInt()
+                         if (temperature != newValue) {
+                             haptic.lightFeedback()
+                         }
+                         onTemperatureChange(newValue) 
+                     },
+                     valueRange = minTemp.toFloat()..maxTemp.toFloat(),
+                     enabled = enabled,
+                     interactionSource = interactionSource,
+                     colors = SliderDefaults.colors(
+                         thumbColor = MaterialTheme.colorScheme.secondary,
+                         activeTrackColor = Color.Transparent,
+                         inactiveTrackColor = Color.Transparent
+                     ),
+                     modifier = Modifier.fillMaxWidth()
+                 )
+             }
+             
+             Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = stringResource(Res.string.warm),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = stringResource(Res.string.cool),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -449,59 +526,57 @@ private fun ColorControlCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
     ) {
         Column(
-            modifier = Modifier.padding(24.dp),
+            modifier = Modifier.padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(
-                imageVector = Icons.Filled.Palette,
-                contentDescription = null,
-                tint = if (enabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(Res.string.rgb_color),
-                style = MaterialTheme.typography.titleMedium,
-                color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Spacer(modifier = Modifier.height(12.dp))
-
             val currentColor = if (bulb.r != null && bulb.g != null && bulb.b != null) {
                 Color((bulb.r!! / 255f).coerceIn(0f, 1f), (bulb.g!! / 255f).coerceIn(0f, 1f), (bulb.b!! / 255f).coerceIn(0f, 1f))
             } else {
                 MaterialTheme.colorScheme.primary
             }
+
             Row(
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
+                horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Box(
-                    modifier = Modifier.size(32.dp).background(
-                            if (enabled) currentColor else currentColor.copy(alpha = 0.5f),
-                            CircleShape
-                        )
-                )
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(
-                    text = if (bulb.r != null) "RGB(${bulb.r}, ${bulb.g}, ${bulb.b})" else stringResource(Res.string.tap_to_select),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(if (enabled) currentColor else currentColor.copy(alpha = 0.3f))
+                            .shadow(if (enabled) 8.dp else 0.dp, CircleShape, spotColor = currentColor)
+                    )
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(
+                        text = if (bulb.r != null) "RGB(${bulb.r}, ${bulb.g}, ${bulb.b})" else "Pick a color",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                
+                Icon(
+                    imageVector = Icons.Default.ColorLens,
+                    contentDescription = null,
+                    tint = if (enabled) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
 
             ColorWheel(
                 selectedColor = currentColor,
                 onColorSelected = onColorSelected,
                 enabled = enabled,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 20.dp)
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 16.dp)
             )
         }
     }
@@ -511,70 +586,66 @@ private fun ColorControlCard(
 private fun NightLightToggleCard(
     isNightLightActive: Boolean,
     onNightLightToggle: (Boolean) -> Unit,
-    interactionSource: MutableInteractionSource
+    enabled: Boolean,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
+            containerColor = if (isNightLightActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) 
+                            else MaterialTheme.colorScheme.surfaceContainer
+        ),
+        border = if (isNightLightActive) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null
     ) {
-        Column(
-            modifier = Modifier.padding(24.dp)
+        Row(
+            modifier = Modifier.padding(20.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Icon(
-                imageVector = Icons.Filled.LightMode,
-                contentDescription = null,
-                tint = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(24.dp).align(Alignment.CenterHorizontally)
-            )
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = stringResource(Res.string.night_light),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center
-            ) {
-                Text(
-                    text = if (isNightLightActive) stringResource(Res.string.bulb_state_on) else stringResource(Res.string.bulb_state_off),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = if (isNightLightActive) Icons.Default.Nightlight else Icons.Default.NightlightOutlined,
+                    contentDescription = null,
+                    tint = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp)
                 )
                 Spacer(modifier = Modifier.width(16.dp))
-                Switch(
-                    checked = isNightLightActive,
-                    onCheckedChange = { newValue ->
-                        onNightLightToggle(newValue)
-                    },
-                    interactionSource = interactionSource,
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-                        uncheckedThumbColor = MaterialTheme.colorScheme.outlineVariant,
-                        uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                Column {
+                    Text(
+                        text = stringResource(Res.string.night_light),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
-                )
+                    Text(
+                        text = "Minimal energy mode",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
-            if (isNightLightActive) {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = stringResource(Res.string.night_light_description),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth()
+            
+            Switch(
+                checked = isNightLightActive,
+                onCheckedChange = { newValue ->
+                    haptic.clickFeedback()
+                    onNightLightToggle(newValue)
+                },
+                interactionSource = interactionSource,
+                enabled = enabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.primary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 )
-            }
+            )
         }
     }
 }
+
+private val AmberColor = Color(0xFFFFC107)
 
 
 

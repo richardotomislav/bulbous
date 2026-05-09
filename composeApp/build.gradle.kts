@@ -1,5 +1,6 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.gradle.api.tasks.bundling.Zip
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -93,4 +94,13 @@ compose.desktop {
             packageVersion = "1.0.0"
         }
     }
+}
+
+tasks.register<Zip>("packagePortable") {
+    group = "compose desktop"
+    description = "Creates a portable ZIP distribution of the desktop application."
+    dependsOn("createDistributable")
+    from(layout.buildDirectory.dir("compose/binaries/main/app"))
+    archiveFileName.set("Bulbous-portable.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
 }

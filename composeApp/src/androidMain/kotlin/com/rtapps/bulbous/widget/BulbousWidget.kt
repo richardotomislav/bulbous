@@ -37,36 +37,65 @@ import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.widget.RefreshAction
 
+import androidx.compose.ui.unit.Dp
+import androidx.glance.LocalSize
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.lazy.GridCells
+import androidx.glance.appwidget.lazy.LazyColumn
+import androidx.glance.appwidget.lazy.LazyVerticalGrid
+import androidx.glance.appwidget.lazy.items
+
+import androidx.glance.action.actionStartActivity
+import com.rtapps.bulbous.MainActivity
+import androidx.glance.layout.Alignment.Companion.CenterVertically
+import androidx.glance.layout.Alignment.Companion.CenterHorizontally
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.layout.ContentScale
+
 // ── Colors (dark-only for widget, matching app theme) ──────────────────
-private val BgColor = ColorProvider(Color(0xFF1E1E2E))
+private val BgColor = ColorProvider(Color(0xFF0F0F1A)) // Deeper dark
 private val CardBgActive = ColorProvider(Color(0xFF2A2A3E))
-private val CardBgInactive = ColorProvider(Color(0xFF1A1A2A))
+private val CardBgInactive = ColorProvider(Color(0xFF161622)) // Darker inactive
 private val TextPrimary = ColorProvider(Color.White)
-private val TextSecondary = ColorProvider(Color(0xFFA0A0A0))
+private val TextSecondary = ColorProvider(Color(0xFF888899))
 private val AmberColor = ColorProvider(Color(0xFFFFC107))
 
 /**
  * Glance-based home screen widget for WiZ bulb control.
- * Shows a list of discovered bulbs with tap-to-toggle.
+ * Adaptive layout: Switches between List and Grid based on size.
  */
 class BulbousWidget : GlanceAppWidget() {
 
+    override val sizeMode: SizeMode = SizeMode.Exact
+
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val bulbs = try {
-            val app = BulbousApplication.instance
-            val repository = app.repository
-            repository.bulbs.value
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            emptyList()
-        }
+        val app = BulbousApplication.instance
+        val repository = app.repository
 
         provideContent {
+            val bulbs = repository.bulbs.value
+            val isScanning = repository.isScanning.value
+            val size = LocalSize.current
+
             GlanceTheme {
-                if (bulbs.isEmpty()) {
-                    ErrorWidgetContent(context)
-                } else {
-                    BulbousWidgetContent(context, bulbs)
+                Box(
+                    modifier = GlanceModifier
+                        .fillMaxSize()
+                        .background(BgColor)
+                        .cornerRadius(20.dp)
+                ) {
+                    when {
+                        isScanning -> {
+                            ScanningWidgetContent(context)
+                        }
+                        bulbs.isEmpty() -> {
+                            ErrorWidgetContent(context)
+                        }
+                        else -> {
+                            BulbousWidgetContent(context, bulbs, size.width, size.height)
+                        }
+                    }
                 }
             }
         }
@@ -74,43 +103,111 @@ class BulbousWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun BulbousWidgetContent(context: Context, bulbs: List<WizBulb>) {
+private fun ScanningWidgetContent(context: Context) {
     Column(
-        modifier = GlanceModifier
-            .fillMaxSize()
-            .background(BgColor)
-            .cornerRadius(16.dp)
-            .padding(12.dp)
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalAlignment = CenterHorizontally
     ) {
-        // Header
+        Image(
+            provider = ImageProvider(R.drawable.ic_bulb),
+            contentDescription = null,
+            modifier = GlanceModifier.size(32.dp),
+            colorFilter = androidx.glance.ColorFilter.tint(AmberColor)
+        )
+        Spacer(modifier = GlanceModifier.height(8.dp))
+        Text(
+            text = context.getString(R.string.scanning),
+            style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+        )
+    }
+}
+
+@Composable
+private fun BulbousWidgetContent(
+    context: Context,
+    bulbs: List<WizBulb>,
+    width: Dp,
+    height: Dp
+) {
+    val isNarrow = width < 120.dp
+    val isShort = height < 120.dp
+
+    Column(modifier = GlanceModifier.fillMaxSize().padding(if (isNarrow) 4.dp else 8.dp)) {
+        // Compact Header - Clickable to open app
         Row(
-            modifier = GlanceModifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            modifier = GlanceModifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .clickable(actionStartActivity<MainActivity>()),
+            verticalAlignment = CenterVertically
         ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_bulb),
+                contentDescription = null,
+                modifier = GlanceModifier.size(if (isNarrow) 14.dp else 18.dp),
+                colorFilter = androidx.glance.ColorFilter.tint(AmberColor)
+            )
+            Spacer(modifier = GlanceModifier.width(4.dp))
             Text(
                 text = context.getString(R.string.app_name),
                 style = TextStyle(
-                    color = AmberColor,
-                    fontSize = 16.sp,
+                    color = TextPrimary,
+                    fontSize = if (isNarrow) 12.sp else 14.sp,
                     fontWeight = FontWeight.Bold
                 )
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
-            Text(
-                text = context.getString(R.string.bulbs_found_count, bulbs.size),
-                style = TextStyle(
-                    color = TextSecondary,
-                    fontSize = 12.sp
+            if (!isNarrow) {
+                Text(
+                    text = "${bulbs.count { it.state }}/${bulbs.size} ON",
+                    style = TextStyle(
+                        color = TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium
+                    )
                 )
-            )
+            }
         }
 
-        Spacer(modifier = GlanceModifier.height(8.dp))
+        Spacer(modifier = GlanceModifier.height(4.dp))
 
-         // Bulb list
-        bulbs.take(5).forEach { bulb -> // Limit to 5 bulbs for widget performance
-            BulbRow(context, bulb)
-            Spacer(modifier = GlanceModifier.height(4.dp))
+        // Adaptive Content
+        val isWide = width > 220.dp
+        val isTall = height > 160.dp
+
+        Box(modifier = GlanceModifier.fillMaxSize()) {
+            if (isWide && !isTall) {
+                BulbGridContent(context, bulbs, cells = 3)
+            } else if (isWide && isTall) {
+                BulbGridContent(context, bulbs, cells = 2)
+            } else if (isNarrow && isShort) {
+                BulbListContent(context, bulbs, isCompact = true)
+            } else {
+                BulbListContent(context, bulbs, isCompact = false)
+            }
+        }
+    }
+}
+
+@Composable
+private fun BulbListContent(context: Context, bulbs: List<WizBulb>, isCompact: Boolean) {
+    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
+        items(bulbs) { bulb ->
+            BulbRow(context, bulb, isCompact)
+            Spacer(modifier = GlanceModifier.height(4.dp)) // Tight gaps
+        }
+    }
+}
+
+@Composable
+private fun BulbGridContent(context: Context, bulbs: List<WizBulb>, cells: Int) {
+    LazyVerticalGrid(
+        gridCells = GridCells.Fixed(cells),
+        modifier = GlanceModifier.fillMaxSize()
+    ) {
+        items(bulbs) { bulb ->
+            BulbTile(context, bulb)
         }
     }
 }
@@ -120,36 +217,23 @@ private fun ErrorWidgetContent(context: Context) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .background(BgColor)
-            .cornerRadius(16.dp)
-            .padding(12.dp)
-            .clickable(
-                actionRunCallback<RefreshAction>()
-            ),
+            .clickable(actionRunCallback<RefreshAction>()),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalAlignment = Alignment.CenterHorizontally
+        horizontalAlignment = CenterHorizontally
     ) {
         Text(
             text = context.getString(R.string.no_bulbs_found),
-            style = TextStyle(
-                color = AmberColor,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold
-            )
+            style = TextStyle(color = AmberColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         )
-        Spacer(modifier = GlanceModifier.height(8.dp))
         Text(
-            text = context.getString(R.string.tap_to_select), // Use tap to select as "Tap to discover"
-            style = TextStyle(
-                color = TextSecondary,
-                fontSize = 12.sp
-            )
+            text = context.getString(R.string.tap_to_select),
+            style = TextStyle(color = TextSecondary, fontSize = 11.sp)
         )
     }
 }
 
 @Composable
-private fun BulbRow(context: Context, bulb: WizBulb) {
+private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
     val rowBg = if (bulb.state) CardBgActive else CardBgInactive
 
     Row(
@@ -157,56 +241,108 @@ private fun BulbRow(context: Context, bulb: WizBulb) {
             .fillMaxWidth()
             .background(rowBg)
             .cornerRadius(12.dp)
-            .padding(horizontal = 12.dp, vertical = 8.dp)
+            .padding(horizontal = if (isCompact) 8.dp else 12.dp, vertical = if (isCompact) 6.dp else 10.dp)
             .clickable(
                 actionRunCallback<ToggleBulbAction>(
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
             ),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = CenterVertically
     ) {
-        // Status indicator
-        Text(
-            text = if (bulb.state) "●" else "○",
-            style = TextStyle(
-                color = if (bulb.state) AmberColor else TextSecondary,
-                fontSize = 14.sp
-            )
+        Image(
+            provider = ImageProvider(if (bulb.state) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
+            contentDescription = null,
+            modifier = GlanceModifier.size(if (isCompact) 18.dp else 24.dp),
+            colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
         )
 
-        Spacer(modifier = GlanceModifier.width(8.dp))
+        Spacer(modifier = GlanceModifier.width(if (isCompact) 8.dp else 12.dp))
 
-        // Bulb name
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
                 text = bulb.displayName,
                 style = TextStyle(
                     color = TextPrimary,
-                    fontSize = 14.sp,
+                    fontSize = if (isCompact) 13.sp else 14.sp,
                     fontWeight = FontWeight.Medium
                 ),
                 maxLines = 1
             )
-            Text(
-                text = if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.bulb_off),
-                style = TextStyle(
-                    color = TextSecondary,
-                    fontSize = 11.sp
+            if (!isCompact) {
+                Text(
+                    text = if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.bulb_off),
+                    style = TextStyle(color = TextSecondary, fontSize = 11.sp)
                 )
-            )
+            }
         }
 
-        // Toggle label
-        Text(
-            text = if (bulb.state) "ON" else "OFF",
-            style = TextStyle(
-                color = if (bulb.state) AmberColor else TextSecondary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Bold
-            )
-        )
+        if (!isCompact) {
+            Box(
+                modifier = GlanceModifier
+                    .background(if (bulb.state) AmberColor.copy(alpha = 0.2f) else CardBgInactive)
+                    .cornerRadius(8.dp)
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+            ) {
+                Text(
+                    text = if (bulb.state) "ON" else "OFF",
+                    style = TextStyle(
+                        color = if (bulb.state) AmberColor else TextSecondary,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                )
+            }
+        }
     }
 }
+
+@Composable
+private fun BulbTile(context: Context, bulb: WizBulb) {
+    val tileBg = if (bulb.state) CardBgActive else CardBgInactive
+
+    Box(
+        modifier = GlanceModifier
+            .padding(4.dp)
+            .background(tileBg)
+            .cornerRadius(16.dp)
+            .clickable(
+                actionRunCallback<ToggleBulbAction>(
+                    actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = GlanceModifier.padding(8.dp),
+            horizontalAlignment = CenterHorizontally,
+            verticalAlignment = CenterVertically
+        ) {
+            Image(
+                provider = ImageProvider(if (bulb.state) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
+                contentDescription = null,
+                modifier = GlanceModifier.size(24.dp),
+                colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
+            )
+            Spacer(modifier = GlanceModifier.height(6.dp))
+            Text(
+                text = bulb.displayName,
+                style = TextStyle(
+                    color = TextPrimary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium
+                ),
+                maxLines = 1,
+                horizontalAlignment = androidx.glance.text.TextAlign.Center
+            )
+            Text(
+                text = if (bulb.state) "${bulb.dimming}%" else "OFF",
+                style = TextStyle(color = TextSecondary, fontSize = 10.sp)
+            )
+        }
+    }
+}
+
+
 
 
 

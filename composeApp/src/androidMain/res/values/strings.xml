@@ -11,4 +11,5 @@
     <string name="bulbs_found_count">%d bulbs found</string>
     <string name="no_bulbs_found">No bulbs found</string>
     <string name="tap_to_select">Tap to select</string>
+    <string name="scanning">Scanning...</string>
 </resources>

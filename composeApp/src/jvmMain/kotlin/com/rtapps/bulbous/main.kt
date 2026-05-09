@@ -18,46 +18,52 @@ import com.rtapps.bulbous.protocol.BulbousProtocol
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.repository.core.BulbStoragePersistenceAdapter
 
-fun main() = application {
-    // Create storage and viewModel with persistence
-    val storage = remember { BulbStorage() }
+fun main() {
+    // Enable HiDPI support and hardware acceleration for smoother rendering on Windows
+    System.setProperty("skiko.rendering.mode", "OPENGL")
+    System.setProperty("sun.java2d.uiScale.enabled", "true")
     
-    // Note: File logging is disabled by default for AppLogger instances created internally.
-    // To enable: pass logToFile=true to AppLogger constructor.
-    // Logs go to ~/WiZController/wiz_controller.log on desktop
-    val repository = remember { BulbRepository(BulbousProtocol(), BulbStoragePersistenceAdapter(storage)) }
-    val viewModel = remember { BulbViewModel(repository) }
-    
-    // Start local HTTP log server and manage repository lifecycle
-    DisposableEffect(Unit) {
-        val server = HttpLogServer()
-        server.start(8080)
-        onDispose {
-            server.close()
-            repository.close()
+    application {
+        // Create storage and viewModel with persistence
+        val storage = remember { BulbStorage() }
+        
+        // Note: File logging is disabled by default for AppLogger instances created internally.
+        // To enable: pass logToFile=true to AppLogger constructor.
+        // Logs go to ~/WiZController/wiz_controller.log on desktop
+        val repository = remember { BulbRepository(BulbousProtocol(), BulbStoragePersistenceAdapter(storage)) }
+        val viewModel = remember { BulbViewModel(repository) }
+        
+        // Start local HTTP log server and manage repository lifecycle
+        DisposableEffect(Unit) {
+            val server = HttpLogServer()
+            server.start(8080)
+            onDispose {
+                server.close()
+                repository.close()
+            }
         }
-    }
-    
-    val trayState = rememberTrayState()
+        
+        val trayState = rememberTrayState()
 
-    // Window visibility â€” closing the window hides it to tray, doesn't exit
-    var showWindow by remember { mutableStateOf(true) }
+        // Window visibility â€” closing the window hides it to tray, doesn't exit
+        var showWindow by remember { mutableStateOf(true) }
 
-    // System Tray (always active, uses ApplicationScope receiver)
-    BulbousTray(
-        viewModel = viewModel,
-        trayState = trayState,
-        onShowWindow = { showWindow = true }
-    )
+        // System Tray (always active, uses ApplicationScope receiver)
+        BulbousTray(
+            viewModel = viewModel,
+            trayState = trayState,
+            onShowWindow = { showWindow = true }
+        )
 
-    // Main window (can be hidden)
-    if (showWindow) {
-        Window(
-            onCloseRequest = { showWindow = false }, // minimize to tray
-            title = "WiZ Controller",
-            state = WindowState(size = DpSize(420.dp, 720.dp))
-        ) {
-            App(viewModel)
+        // Main window (can be hidden)
+        if (showWindow) {
+            Window(
+                onCloseRequest = { showWindow = false }, // minimize to tray
+                title = "WiZ Controller",
+                state = WindowState(size = DpSize(420.dp, 720.dp))
+            ) {
+                App(viewModel)
+            }
         }
     }
 }
