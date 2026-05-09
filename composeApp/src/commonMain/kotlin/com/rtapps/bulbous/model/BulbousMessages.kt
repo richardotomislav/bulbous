@@ -60,23 +60,32 @@ val WizResponse.isError: Boolean
 
 /**
  * Known WiZ scene IDs with human-readable names.
- * Simplified to only Night Light (sceneId=14) as requested.
+ * Night Light (sceneId=14): Minimal energy night mode.
+ * Dim to Warm (sceneId=40): Automatically adjusts color temperature with brightness,
+ *   simulating incandescent dimming behavior (warmer at lower brightness).
  */
 enum class WizScene(val id: Int, val displayName: String) {
-    NIGHT_LIGHT(14, "Night Light");
+    NIGHT_LIGHT(14, "Night Light"),
+    DIM_TO_WARM(40, "Dim to Warm");
 
     companion object {
         private val byId = entries.associateBy { it.id }
 
         fun fromId(id: Int): WizScene? = byId[id]
-        /** Only Night Light scene is available as requested. */
+        /** Scenes available for user selection. */
         val selectable: List<WizScene> = entries.toList()
         
         /** The Night Light scene ID */
         const val NIGHT_LIGHT_ID = 14
         
+        /** The Dim to Warm scene ID */
+        const val DIM_TO_WARM_ID = 40
+        
         /** Check if a scene ID is Night Light */
         fun isNightLight(sceneId: Int): Boolean = sceneId == NIGHT_LIGHT_ID
+        
+        /** Check if a scene ID is Dim to Warm */
+        fun isDimToWarm(sceneId: Int): Boolean = sceneId == DIM_TO_WARM_ID
     }
 }
 

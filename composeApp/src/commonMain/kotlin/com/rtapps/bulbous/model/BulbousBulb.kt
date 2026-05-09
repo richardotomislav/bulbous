@@ -24,6 +24,8 @@ data class WizBulb(
     val cctRange: List<Int>? = null,
     val moduleName: String? = null,
     val homeId: String = "default",
+    var hasRgb: Boolean? = null,
+    var hasTemp: Boolean? = null,
     @Transient var isOnline: Boolean = false
 ) {
     /**
@@ -60,25 +62,27 @@ data class WizBulb(
      * Check if this bulb supports RGB color.
      */
     val supportsRgb: Boolean
-        get() = r != null && g != null && b != null
+        get() = hasRgb ?: moduleName?.contains("RGB", ignoreCase = true) ?: (r != null && g != null && b != null)
 
     /**
      * Check if this bulb supports color temperature.
      */
     val supportsTemp: Boolean
-        get() = cctRange != null && cctRange.size >= 4
+        get() = hasTemp ?: moduleName?.let { it.contains("RGB", true) || it.contains("TW", true) } ?: (cctRange != null && cctRange.size >= 2)
 
     /**
      * Get the minimum temperature supported by this bulb.
      */
     val minTemp: Int
-        get() = if (supportsTemp) cctRange!![0] else 2700
+        get() = if (supportsTemp && !cctRange.isNullOrEmpty()) cctRange[0] else 2700
 
     /**
      * Get the maximum temperature supported by this bulb.
      */
     val maxTemp: Int
-        get() = if (supportsTemp) cctRange!![2] else 6500
+        get() = if (supportsTemp && !cctRange.isNullOrEmpty()) {
+            if (cctRange.size > 2) cctRange[2] else cctRange.last()
+        } else 6500
 
     companion object {
         /**

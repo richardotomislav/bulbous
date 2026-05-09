@@ -41,6 +41,7 @@ class BulbRepository(
     private val _settings = MutableStateFlow(com.rtapps.bulbous.model.AppSettings())
     private val _isScanning = MutableStateFlow(false)
     private val meshNetworkManager = MeshNetworkManager(protocolCore as? BulbousProtocol ?: BulbousProtocol())
+    private val wifiManager = com.rtapps.bulbous.network.WifiManager()
     
     // For backward compatibility
     constructor(protocol: BulbousProtocol, storage: BulbPersistence? = null) : this(protocol, protocol, protocol, storage)
@@ -151,8 +152,16 @@ class BulbRepository(
             val result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac)
             if (result.isSuccess) {
                 val refreshedBulb = result.getOrThrow()
-                // Preserve the alias, homeId, and mark as online
-                val finalBulb = refreshedBulb.copy(alias = oldBulb.alias, homeId = oldBulb.homeId, isOnline = true)
+                // Preserve the alias, homeId, capabilities, and mark as online
+                val finalBulb = refreshedBulb.copy(
+                    alias = oldBulb.alias, 
+                    homeId = oldBulb.homeId, 
+                    isOnline = true,
+                    hasRgb = refreshedBulb.hasRgb ?: oldBulb.hasRgb,
+                    hasTemp = refreshedBulb.hasTemp ?: oldBulb.hasTemp,
+                    cctRange = refreshedBulb.cctRange ?: oldBulb.cctRange,
+                    moduleName = refreshedBulb.moduleName ?: oldBulb.moduleName
+                )
                 mutex.withLock { updateBulbInternal(mac) { finalBulb } }
             } else {
                 // Network failure: mark bulb as offline
@@ -193,6 +202,7 @@ class BulbRepository(
             val result = if (bulb.state) bulbControl.turnOff(bulb.ip) else bulbControl.turnOn(bulb.ip, bulb.dimming)
             if (result.isSuccess) {
                 mutex.withLock { updateBulbInternal(mac) { it.copy(state = !bulb.state) } }
+                scheduleResponsivePoll(mac)
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -207,6 +217,7 @@ class BulbRepository(
             val result = bulbControl.setBrightness(bulb.ip, dimming)
             if (result.isSuccess) {
                 mutex.withLock { updateBulbInternal(mac) { it.copy(dimming = dimming) } }
+                scheduleResponsivePoll(mac)
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -215,12 +226,14 @@ class BulbRepository(
         }
     }
     
-    override suspend fun setTemperature(mac: String, temp: Int, dimming: Int): Result<Unit> {
+    override suspend fun setTemperature(mac: String, temp: Int, dimming: Int?): Result<Unit> {
         return try {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val result = bulbControl.setTemperature(bulb.ip, temp, dimming)
+            val targetDimming = dimming ?: bulb.dimming
+            val result = bulbControl.setTemperature(bulb.ip, temp, targetDimming)
             if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(temp = temp, dimming = dimming) } }
+                mutex.withLock { updateBulbInternal(mac) { it.copy(temp = temp, dimming = targetDimming) } }
+                scheduleResponsivePoll(mac)
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -229,12 +242,14 @@ class BulbRepository(
         }
     }
     
-    override suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int): Result<Unit> {
+    override suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int?): Result<Unit> {
         return try {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val result = bulbControl.setColor(bulb.ip, r, g, b, dimming)
+            val targetDimming = dimming ?: bulb.dimming
+            val result = bulbControl.setColor(bulb.ip, r, g, b, targetDimming)
             if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(r = r, g = g, b = b, dimming = dimming) } }
+                mutex.withLock { updateBulbInternal(mac) { it.copy(r = r, g = g, b = b, dimming = targetDimming) } }
+                scheduleResponsivePoll(mac)
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -249,6 +264,7 @@ class BulbRepository(
             val result = bulbControl.setScene(bulb.ip, sceneId)
             if (result.isSuccess) {
                 mutex.withLock { updateBulbInternal(mac) { it.copy(sceneId = sceneId) } }
+                scheduleResponsivePoll(mac)
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -257,12 +273,14 @@ class BulbRepository(
         }
     }
     
-    override suspend fun turnOn(mac: String, dimming: Int): Result<Unit> {
+    override suspend fun turnOn(mac: String, dimming: Int?): Result<Unit> {
         return try {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val result = bulbControl.turnOn(bulb.ip, dimming)
+            val targetDimming = dimming ?: bulb.dimming
+            val result = bulbControl.turnOn(bulb.ip, targetDimming)
             if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(state = true, dimming = dimming) } }
+                mutex.withLock { updateBulbInternal(mac) { it.copy(state = true, dimming = targetDimming) } }
+                scheduleResponsivePoll(mac)
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -277,6 +295,7 @@ class BulbRepository(
             val result = bulbControl.turnOff(bulb.ip)
             if (result.isSuccess) {
                 mutex.withLock { updateBulbInternal(mac) { it.copy(state = false) } }
+                scheduleResponsivePoll(mac)
             }
             result.map { Unit }
         } catch (e: Exception) {
@@ -339,11 +358,18 @@ class BulbRepository(
                         if (_bulbs.value.none { it.mac == bulb.mac }) {
                             _bulbs.update { it + onlineBulb }
                         } else {
-                            // Bulb already known: update state and mark as online
+                            // Bulb already known: update state and mark as online, preserving capabilities
                             _bulbs.update { list ->
                                 list.map { existing ->
                                     if (existing.mac == bulb.mac) {
-                                        onlineBulb.copy(alias = existing.alias, homeId = existing.homeId)
+                                        onlineBulb.copy(
+                                            alias = existing.alias, 
+                                            homeId = existing.homeId,
+                                            hasRgb = onlineBulb.hasRgb ?: existing.hasRgb,
+                                            hasTemp = onlineBulb.hasTemp ?: existing.hasTemp,
+                                            cctRange = onlineBulb.cctRange ?: existing.cctRange,
+                                            moduleName = onlineBulb.moduleName ?: existing.moduleName
+                                        )
                                     } else existing
                                 }
                             }
@@ -396,6 +422,13 @@ class BulbRepository(
         }
     }
 
+    private fun scheduleResponsivePoll(mac: String) {
+        repositoryScope.launch {
+            kotlinx.coroutines.delay(300)
+            refreshBulb(mac)
+        }
+    }
+
     private suspend fun update(action: (List<WizBulb>) -> List<WizBulb>): Result<Unit> = mutex.withLock {
         try {
             updateInternal(action)
@@ -407,16 +440,21 @@ class BulbRepository(
     }
 
     suspend fun toggleAll(targetState: Boolean? = null): Result<Unit> {
+        val activeHomeId = _settings.value.activeHomeId
         val (currentBulbs, target) = mutex.withLock {
             try {
-                val bulbs = _bulbs.value
-                if (bulbs.isEmpty()) return@withLock Pair(emptyList<WizBulb>(), false)
+                val bulbsInHome = _bulbs.value.filter { it.homeId == activeHomeId }
+                if (bulbsInHome.isEmpty()) return@withLock Pair(emptyList<WizBulb>(), false)
                 
-                val t = targetState ?: !bulbs.all { it.state }
-                _bulbs.update { b -> b.map { it.copy(state = t) } }
-                Pair(bulbs, t)
+                val t = targetState ?: !bulbsInHome.all { it.state }
+                _bulbs.update { b -> 
+                    b.map { 
+                        if (it.homeId == activeHomeId) it.copy(state = t) else it 
+                    } 
+                }
+                Pair(bulbsInHome, t)
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 return Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "toggleAll", e))
             }
         }
@@ -439,9 +477,14 @@ class BulbRepository(
     }
     
     suspend fun setGlobalBrightness(dimming: Int): Result<Unit> {
+        val activeHomeId = _settings.value.activeHomeId
         val bulbs = mutex.withLock {
-            _bulbs.update { b -> b.map { if (it.state) it.copy(dimming = dimming) else it } }
-            _bulbs.value.filter { it.state }
+            _bulbs.update { b -> 
+                b.map { 
+                    if (it.homeId == activeHomeId && it.state) it.copy(dimming = dimming) else it 
+                } 
+            }
+            _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
         kotlinx.coroutines.supervisorScope {
             bulbs.forEach { bulb ->
@@ -452,9 +495,14 @@ class BulbRepository(
     }
     
     suspend fun setGlobalTemperature(temp: Int): Result<Unit> {
+        val activeHomeId = _settings.value.activeHomeId
         val bulbs = mutex.withLock {
-            _bulbs.update { b -> b.map { if (it.state) it.copy(temp = temp) else it } }
-            _bulbs.value.filter { it.state }
+            _bulbs.update { b -> 
+                b.map { 
+                    if (it.homeId == activeHomeId && it.state) it.copy(temp = temp) else it 
+                } 
+            }
+            _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
         kotlinx.coroutines.supervisorScope {
             bulbs.forEach { bulb ->
@@ -465,9 +513,14 @@ class BulbRepository(
     }
     
     suspend fun setGlobalScene(sceneId: Int): Result<Unit> {
+        val activeHomeId = _settings.value.activeHomeId
         val bulbs = mutex.withLock {
-            _bulbs.update { b -> b.map { if (it.state) it.copy(sceneId = sceneId) else it } }
-            _bulbs.value.filter { it.state }
+            _bulbs.update { b -> 
+                b.map { 
+                    if (it.homeId == activeHomeId && it.state) it.copy(sceneId = sceneId) else it 
+                } 
+            }
+            _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
         kotlinx.coroutines.supervisorScope {
             bulbs.forEach { bulb ->
@@ -478,9 +531,14 @@ class BulbRepository(
     }
     
     suspend fun setGlobalColor(r: Int, g: Int, b: Int): Result<Unit> {
+        val activeHomeId = _settings.value.activeHomeId
         val bulbs = mutex.withLock {
-            _bulbs.update { bl -> bl.map { if (it.state) it.copy(r = r, g = g, b = b) else it } }
-            _bulbs.value.filter { it.state }
+            _bulbs.update { bl -> 
+                bl.map { 
+                    if (it.homeId == activeHomeId && it.state) it.copy(r = r, g = g, b = b) else it 
+                } 
+            }
+            _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
         kotlinx.coroutines.supervisorScope {
             bulbs.forEach { bulb ->
@@ -540,6 +598,68 @@ class BulbRepository(
                     }
                 }
         }
+
+        // Start Wi-Fi Home Detection loop
+        repositoryScope.launch {
+            while (true) {
+                try {
+                    val settings = _settings.value
+                    if (settings.autoSwitchHome) {
+                        val currentBssid = wifiManager.getCurrentBSSID()
+                        if (currentBssid != null) {
+                            val matchedHome = settings.homes.find { it.bssid?.equals(currentBssid, ignoreCase = true) == true }
+                            if (matchedHome != null && matchedHome.id != settings.activeHomeId) {
+                                logger.i("HomeDetection", "Auto-switching home to ${matchedHome.name} based on BSSID: $currentBssid")
+                                updateSettings(settings.copy(activeHomeId = matchedHome.id))
+                            }
+                        }
+                    }
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    logger.w("HomeDetection", "Detection loop error", context = mapOf("error" to (e.message ?: "Unknown")))
+                }
+                kotlinx.coroutines.delay(20000) // Check every 20 seconds
+            }
+        }
+    }
+
+    // ── Home Management ─────────────────────────────────────────────
+
+    /**
+     * Update and persist app settings.
+     */
+    override suspend fun updateSettings(newSettings: com.rtapps.bulbous.model.AppSettings) {
+        saveSettings(newSettings)
+    }
+
+    /**
+     * Move all bulbs from one home to another.
+     * Used when deleting a home to reassign orphaned bulbs.
+     */
+    override suspend fun moveBulbsFromHome(fromHomeId: String, toHomeId: String): Result<Unit> = mutex.withLock {
+        try {
+            _bulbs.update { list ->
+                list.map { bulb ->
+                    if (bulb.homeId == fromHomeId) bulb.copy(homeId = toHomeId) else bulb
+                }
+            }
+            saveAllBulbs(_bulbs.value)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "moveBulbsFromHome", e))
+        }
+    }
+
+    /**
+     * Move a single bulb to a different home.
+     */
+    override suspend fun updateBulbHome(mac: String, homeId: String): Result<Unit> = mutex.withLock {
+        _bulbs.update { list ->
+            list.map { bulb ->
+                if (bulb.mac == mac) bulb.copy(homeId = homeId) else bulb
+            }
+        }
+        saveAllBulbs(_bulbs.value)
     }
 
     /**

@@ -27,8 +27,10 @@ import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.width
+import androidx.glance.layout.size
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
+import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
 import com.rtapps.bulbous.BulbousApplication
@@ -74,7 +76,9 @@ class BulbousWidget : GlanceAppWidget() {
         val repository = app.repository
 
         provideContent {
-            val bulbs = repository.bulbs.value
+            val settings = repository.settings.value
+            val activeHomeId = settings.activeHomeId
+            val bulbs = repository.bulbs.value.filter { it.homeId == activeHomeId }
             val isScanning = repository.isScanning.value
             val size = LocalSize.current
 
@@ -279,7 +283,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
         if (!isCompact) {
             Box(
                 modifier = GlanceModifier
-                    .background(if (bulb.state) AmberColor.copy(alpha = 0.2f) else CardBgInactive)
+                    .background(if (bulb.state) ColorProvider(Color(0x33FFC107)) else CardBgInactive)
                     .cornerRadius(8.dp)
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
@@ -329,10 +333,10 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
                 style = TextStyle(
                     color = TextPrimary,
                     fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium
+                    fontWeight = FontWeight.Medium,
+                    textAlign = TextAlign.Center
                 ),
-                maxLines = 1,
-                horizontalAlignment = androidx.glance.text.TextAlign.Center
+                maxLines = 1
             )
             Text(
                 text = if (bulb.state) "${bulb.dimming}%" else "OFF",

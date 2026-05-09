@@ -55,6 +55,7 @@ fun App(
         val isInitializing by viewModel.isInitializing.collectAsState()
         var showSettings by remember { mutableStateOf(false) }
         var showSetup by remember { mutableStateOf(false) }
+        var showManageBulbs by remember { mutableStateOf(false) }
         
         // Internal onboarding flow state
         var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
@@ -76,6 +77,7 @@ fun App(
                         !settings.isOnboardingCompleted && onboardingStep == "scanning" -> "scanning"
                         showSettings -> "settings"
                         showSetup -> "setup"
+                        showManageBulbs -> "manage"
                         selectedBulb != null -> "control"
                         else -> "list"
                     },
@@ -117,6 +119,7 @@ fun App(
                             )
                         }
                         "scanning" -> {
+                            com.rtapps.bulbous.util.AppBackHandler { onboardingStep = "onboarding" }
                             ScanningScreen(
                                 viewModel = viewModel,
                                 onComplete = {
@@ -126,20 +129,30 @@ fun App(
                             )
                         }
                         "settings" -> {
+                            com.rtapps.bulbous.util.AppBackHandler { showSettings = false }
                             SettingsScreen(
                                 themeViewModel = themeViewModel,
                                 onBack = { showSettings = false }
                             )
                         }
                         "setup" -> {
+                            com.rtapps.bulbous.util.AppBackHandler { showSetup = false }
                             SetupScreen(
                                 viewModel = viewModel,
                                 onBack = { showSetup = false }
                             )
                         }
+                        "manage" -> {
+                            com.rtapps.bulbous.util.AppBackHandler { showManageBulbs = false }
+                            com.rtapps.bulbous.ui.screens.ManageBulbsScreen(
+                                viewModel = viewModel,
+                                onBack = { showManageBulbs = false }
+                            )
+                        }
                         "control" -> {
                             val mac = selectedBulb?.mac
                             if (mac != null) {
+                                com.rtapps.bulbous.util.AppBackHandler { viewModel.selectBulb(null) }
                                 BulbControlScreen(
                                     viewModel = viewModel,
                                     bulbMac = mac,
@@ -152,7 +165,8 @@ fun App(
                                 viewModel = viewModel,
                                 onBulbClick = { viewModel.selectBulb(it) },
                                 onSettingsClick = { showSettings = true },
-                                onSetupClick = { showSetup = true }
+                                onSetupClick = { showSetup = true },
+                                onManageClick = { showManageBulbs = true }
                             )
                         }
                     }

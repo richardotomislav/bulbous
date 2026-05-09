@@ -46,7 +46,11 @@ class BulbousProtocol(
 
     private fun parseBulbState(ip: String, mac: String, result: JsonObject, systemConfig: JsonObject? = null): WizBulb {
         val cctRange = systemConfig?.get("cctRange")?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
+            ?: result["cctRange"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
         val moduleName = systemConfig?.get("moduleName")?.jsonPrimitive?.contentOrNull
+
+        val hasRgb = if (result.containsKey("r") || result.containsKey("g") || result.containsKey("b")) true else null
+        val hasTemp = if (result.containsKey("temp") || cctRange != null) true else null
 
         return WizBulb(
             ip = ip,
@@ -61,7 +65,9 @@ class BulbousProtocol(
             rssi = result["rssi"]?.jsonPrimitive?.int ?: 0,
             speed = result["speed"]?.jsonPrimitive?.int,
             cctRange = cctRange,
-            moduleName = moduleName
+            moduleName = moduleName,
+            hasRgb = hasRgb,
+            hasTemp = hasTemp
         )
     }
 

@@ -6,6 +6,8 @@ import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.repository.core.BulbStorage
 import com.rtapps.bulbous.util.getLocalIpAddress
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizHome
+import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.protocol.BulbousProtocol
@@ -36,6 +38,12 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
     val bulbs: StateFlow<List<WizBulb>> = _repositoryFlow
         .flatMapLatest { it.bulbs }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    // Filtered bulbs based on active home
+    val homeFilteredBulbs: StateFlow<List<WizBulb>> = combine(bulbs, repository.settings) { list, settings ->
+        val activeHomeId = settings.activeHomeId
+        list.filter { it.homeId == activeHomeId }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isInitializing = MutableStateFlow(true)
     val isInitializing: StateFlow<Boolean> = _isInitializing.asStateFlow()
@@ -495,6 +503,12 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         }
     }
 
+    fun updateSettings(newSettings: AppSettings) {
+        viewModelScope.launch {
+            repository.updateSettings(newSettings)
+        }
+    }
+
     fun clearError() {
         _lastError.value = null
     }
@@ -552,6 +566,107 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                 log.w("BulbViewModel", "Post-control refresh failed for $mac")
             } finally {
                 pendingRefreshJobs.remove(mac)
+            }
+        }
+    }
+
+    // ── Home Management ─────────────────────────────────────────────
+
+    fun setActiveHome(homeId: String) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                repository.updateSettings(current.copy(activeHomeId = homeId))
+                log.i("BulbViewModel", "Active home set to: $homeId")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to set active home", null, e)
+            }
+        }
+    }
+
+    fun createHome(name: String, bssid: String? = null) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                val newHome = WizHome(
+                    id = com.rtapps.bulbous.util.currentTimeMillis().toString(),
+                    name = name,
+                    bssid = bssid
+                )
+                val updated = current.copy(homes = current.homes + newHome)
+                repository.updateSettings(updated)
+                log.i("BulbViewModel", "Created home: ${newHome.name} (${newHome.id})")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to create home", null, e)
+            }
+        }
+    }
+
+    fun updateHomeBssid(homeId: String, bssid: String?) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                val updated = current.copy(
+                    homes = current.homes.map {
+                        if (it.id == homeId) it.copy(bssid = bssid) else it
+                    }
+                )
+                repository.updateSettings(updated)
+                log.i("BulbViewModel", "Updated BSSID for home $homeId")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to update home BSSID", null, e)
+            }
+        }
+    }
+
+    fun renameHome(homeId: String, newName: String) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                val updated = current.copy(
+                    homes = current.homes.map {
+                        if (it.id == homeId) it.copy(name = newName) else it
+                    }
+                )
+                repository.updateSettings(updated)
+                log.i("BulbViewModel", "Renamed home $homeId to: $newName")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to rename home", null, e)
+            }
+        }
+    }
+
+    fun deleteHome(homeId: String) {
+        if (homeId == "default") return
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                // Move orphaned bulbs to the default home
+                repository.moveBulbsFromHome(homeId, "default")
+                // Remove the home from settings
+                val updatedHomes = current.homes.filter { it.id != homeId }
+                val updatedActiveId = if (current.activeHomeId == homeId) "default" else current.activeHomeId
+                repository.updateSettings(current.copy(homes = updatedHomes, activeHomeId = updatedActiveId))
+                log.i("BulbViewModel", "Deleted home: $homeId")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to delete home", null, e)
+            }
+        }
+    }
+
+    fun moveBulbToHome(mac: String, homeId: String) {
+        viewModelScope.launch {
+            try {
+                repository.updateBulbHome(mac, homeId)
+                log.i("BulbViewModel", "Moved bulb $mac to home: $homeId")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to move bulb to home", null, e)
             }
         }
     }

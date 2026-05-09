@@ -94,7 +94,7 @@ interface BulbStateManager {
      * @param dimming Brightness level (10-100)
      * @return Result indicating success or failure
      */
-    suspend fun setTemperature(mac: String, temp: Int, dimming: Int = 100): Result<Unit>
+    suspend fun setTemperature(mac: String, temp: Int, dimming: Int? = null): Result<Unit>
     
     /**
      * Set the RGB color of a bulb.
@@ -106,7 +106,7 @@ interface BulbStateManager {
      * @param dimming Brightness level (10-100)
      * @return Result indicating success or failure
      */
-    suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int = 100): Result<Unit>
+    suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int? = null): Result<Unit>
     
     /**
      * Set a scene on a bulb.
@@ -124,7 +124,7 @@ interface BulbStateManager {
      * @param dimming Brightness level (10-100)
      * @return Result indicating success or failure
      */
-    suspend fun turnOn(mac: String, dimming: Int = 100): Result<Unit>
+    suspend fun turnOn(mac: String, dimming: Int? = null): Result<Unit>
     
     /**
      * Turn off a bulb.
@@ -133,6 +133,21 @@ interface BulbStateManager {
      * @return Result indicating success or failure
      */
     suspend fun turnOff(mac: String): Result<Unit>
+
+    /**
+     * Update app-wide settings.
+     */
+    suspend fun updateSettings(newSettings: com.rtapps.bulbous.model.AppSettings)
+
+    /**
+     * Move a bulb to a different home.
+     */
+    suspend fun updateBulbHome(mac: String, homeId: String): Result<Unit>
+
+    /**
+     * Move all bulbs from one home to another.
+     */
+    suspend fun moveBulbsFromHome(fromHomeId: String, toHomeId: String): Result<Unit>
 }
 
 

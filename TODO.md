@@ -36,7 +36,7 @@
 - [x] **Fix compilation warnings**
 - [x] **Implement missing Android features**
 - [x] **Implement missing cross-platform features**
-- [ ] **Add support for dimtowarm scene:** Add support for scene id=40 (dimtowarm), which automatically changes temperature with light intensity.
+- [x] **Add support for dimtowarm scene:** Add support for scene id=40 (dimtowarm), which automatically changes temperature with light intensity.
 
 ### Medium Priority
 - [ ] **Audit Findings (Verified)**
@@ -44,9 +44,6 @@
   - [ ] **Localization:** Hardcoded strings in `ScanningScreen`, `SetupScreen`, and `BulbCard` (e.g., "Scanning...", "No bulbs found") need migration to `strings.xml`.
   - [ ] **Logging Redundancy:** Simplify the complex layering between `AppLogger`, `EnhancedLogger`, and `LoggingManager`.
   - [ ] **Persistence Optimization:** `BulbStoragePersistenceAdapter` read-modify-write cycles are inefficient for single bulb updates.
-- [-] Add unit tests for commonMain module (Removed by user request)
-- [-] Add integration tests for Android services (Skipped by user request)
-- [ ] Add scene preview thumbnails
 - [x] **Implement log export functionality**
 - [x] **Fix WizTileService**
 - [x] **Fix WizControlsService**
@@ -62,7 +59,7 @@
 - [x] Add localization support
 - [x] Implement dark/light theme toggle
 - [ ] Add custom icon support
-- [ ] Add mesh network support for IoT deployments
+- [ ] Remove mesh network support
 
 ---
 

@@ -59,6 +59,8 @@ fun BulbControlScreen(
 
     val currentBulb = bulb!!
     val isNightLightActive = WizScene.isNightLight(currentBulb.sceneId)
+    val isDimToWarmActive = WizScene.isDimToWarm(currentBulb.sceneId)
+    val isSpecialSceneActive = isNightLightActive || isDimToWarmActive
 
     val brightnessInteractionSource = remember { MutableInteractionSource() }
     val isBrightnessDragged by brightnessInteractionSource.collectIsDraggedAsState()
@@ -280,7 +282,7 @@ fun BulbControlScreen(
                             },
                             minTemp = currentBulb.minTemp,
                             maxTemp = currentBulb.maxTemp,
-                            enabled = currentBulb.state && !isNightLightActive,
+                            enabled = currentBulb.state && !isSpecialSceneActive,
                             interactionSource = tempInteractionSource
                         )
                     }
@@ -291,7 +293,7 @@ fun BulbControlScreen(
                             onColorSelected = { r, g, b ->
                                 viewModel.setColor(currentBulb.mac, r, g, b)
                             },
-                            enabled = currentBulb.state && !isNightLightActive
+                            enabled = currentBulb.state && !isSpecialSceneActive
                         )
                     }
                 }
@@ -299,16 +301,7 @@ fun BulbControlScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Scenes Section
-            SectionHeader(stringResource(Res.string.scene), Icons.Default.AutoAwesome)
-            Spacer(modifier = Modifier.height(12.dp))
-            SceneSelectionList(
-                currentSceneId = currentBulb.sceneId,
-                onSceneSelected = { sceneId ->
-                    viewModel.setScene(currentBulb.mac, sceneId)
-                },
-                enabled = currentBulb.state
-            )
+            Spacer(modifier = Modifier.height(24.dp))
 
             Spacer(modifier = Modifier.height(24.dp))
 
@@ -318,8 +311,27 @@ fun BulbControlScreen(
             NightLightToggleCard(
                 isNightLightActive = isNightLightActive,
                 onNightLightToggle = { isEnabled ->
-                    val targetSceneId = if (isEnabled) WizScene.NIGHT_LIGHT_ID else 0
-                    viewModel.setScene(currentBulb.mac, targetSceneId)
+                    if (isEnabled) {
+                        viewModel.setScene(currentBulb.mac, WizScene.NIGHT_LIGHT_ID)
+                    } else {
+                        // Return to normal mode (CCT 4000K)
+                        viewModel.setTemperature(currentBulb.mac, 4000)
+                    }
+                },
+                enabled = currentBulb.state
+            )
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            DimToWarmToggleCard(
+                isDimToWarmActive = isDimToWarmActive,
+                onDimToWarmToggle = { isEnabled ->
+                    if (isEnabled) {
+                        viewModel.setScene(currentBulb.mac, WizScene.DIM_TO_WARM_ID)
+                    } else {
+                        // Return to normal mode (CCT 4000K)
+                        viewModel.setTemperature(currentBulb.mac, 4000)
+                    }
                 },
                 enabled = currentBulb.state
             )
@@ -676,6 +688,69 @@ private fun NightLightToggleCard(
                 colors = SwitchDefaults.colors(
                     checkedThumbColor = MaterialTheme.colorScheme.primary,
                     checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun DimToWarmToggleCard(
+    isDimToWarmActive: Boolean,
+    onDimToWarmToggle: (Boolean) -> Unit,
+    enabled: Boolean,
+    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (isDimToWarmActive) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f) 
+                            else MaterialTheme.colorScheme.surfaceContainer
+        ),
+        border = if (isDimToWarmActive) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)) else null
+    ) {
+        Row(
+            modifier = Modifier.padding(20.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    imageVector = Icons.Default.WbTwilight,
+                    contentDescription = null,
+                    tint = if (isDimToWarmActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(28.dp)
+                )
+                Spacer(modifier = Modifier.width(16.dp))
+                Column {
+                    Text(
+                        text = "Dim to Warm",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "Warmer light at lower brightness",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            
+            Switch(
+                checked = isDimToWarmActive,
+                onCheckedChange = { newValue ->
+                    haptic.clickFeedback()
+                    onDimToWarmToggle(newValue)
+                },
+                interactionSource = interactionSource,
+                enabled = enabled,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.tertiary,
+                    checkedTrackColor = MaterialTheme.colorScheme.tertiaryContainer,
                     uncheckedThumbColor = MaterialTheme.colorScheme.outline,
                     uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 )

@@ -50,9 +50,14 @@ fun BulbListScreen(
     viewModel: BulbViewModel,
     onBulbClick: (WizBulb) -> Unit,
     onSettingsClick: () -> Unit,
-    onSetupClick: () -> Unit
+    onSetupClick: () -> Unit,
+    onManageClick: () -> Unit
 ) {
-    val rawBulbs by viewModel.bulbs.collectAsState()
+    val rawBulbs by viewModel.homeFilteredBulbs.collectAsState()
+    val settings by viewModel.repository.settings.collectAsState()
+    val activeHomeId = settings.activeHomeId
+    val activeHomeName = settings.homes.find { it.id == activeHomeId }?.name ?: "My Home"
+    
     // Sort: online bulbs first, then offline
     val bulbs = remember(rawBulbs) {
         rawBulbs.sortedByDescending { it.isOnline }
@@ -77,9 +82,6 @@ fun BulbListScreen(
     val isTempDragged by tempInteractionSource.collectIsDraggedAsState()
 
     var globalBrightness by remember { mutableIntStateOf(100) }
-    var globalTemp by remember { mutableIntStateOf(4000) }
-    var showGlobalColorPicker by remember { mutableStateOf(false) }
-    var globalColor by remember { mutableStateOf(Color(0xFFFFC107)) }
 
     val autoGlobalBrightness by remember(bulbs) {
         derivedStateOf {
@@ -93,24 +95,9 @@ fun BulbListScreen(
         }
     }
 
-    val autoGlobalTemp by remember(bulbs) {
-        derivedStateOf {
-            val onBulbs = bulbs.filter { it.isOnline && it.state }
-            if (onBulbs.isNotEmpty()) {
-                onBulbs.mapNotNull { it.temp }.average().toInt().coerceIn(2700, 6500)
-            } else 4000
-        }
-    }
-
-    LaunchedEffect(autoGlobalBrightness, isBrightnessDragged) {
+    LaunchedEffect(autoGlobalBrightness) {
         if (!isBrightnessDragged) {
             globalBrightness = autoGlobalBrightness
-        }
-    }
-
-    LaunchedEffect(autoGlobalTemp, isTempDragged) {
-        if (!isTempDragged) {
-            globalTemp = autoGlobalTemp
         }
     }
 
@@ -118,12 +105,25 @@ fun BulbListScreen(
         topBar = {
             LargeTopAppBar(
                 title = {
-                    Column {
-                        Text(
-                            stringResource(Res.string.app_name),
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Black
-                        )
+                    Column(
+                        modifier = Modifier.clickable { 
+                            haptic.clickFeedback()
+                            onManageClick() 
+                        }
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                activeHomeName,
+                                style = MaterialTheme.typography.headlineMedium,
+                                fontWeight = FontWeight.Black
+                            )
+                            Icon(
+                                Icons.Default.KeyboardArrowDown,
+                                contentDescription = null,
+                                modifier = Modifier.padding(start = 4.dp).size(24.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Text(
                             text = if (bulbs.isNotEmpty()) "${bulbs.count { it.state }}/${bulbs.size} bulbs active" 
                                    else "Manage your WiZ lights",
@@ -153,12 +153,17 @@ fun BulbListScreen(
                     
                     var expanded by remember { mutableStateOf(false) }
                     IconButton(onClick = { expanded = true }) {
-                        Icon(Icons.Filled.Settings, contentDescription = null)
+                        Icon(Icons.Filled.MoreVert, contentDescription = null)
                     }
                     DropdownMenu(
                         expanded = expanded,
                         onDismissRequest = { expanded = false }
                     ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(Res.string.manage_bulbs)) },
+                            onClick = { expanded = false; onManageClick() },
+                            leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) }
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.setup_bulbs)) },
                             onClick = { expanded = false; onSetupClick() },
@@ -167,7 +172,7 @@ fun BulbListScreen(
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.settings)) },
                             onClick = { expanded = false; onSettingsClick() },
-                            leadingIcon = { Icon(Icons.Default.Tune, contentDescription = null) }
+                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
                         )
                         DropdownMenuItem(
                             text = { Text(stringResource(Res.string.export_logs)) },
@@ -231,18 +236,8 @@ fun BulbListScreen(
                                 globalBrightness = value
                                 viewModel.setGlobalBrightness(value)
                             },
-                            globalTemp = globalTemp,
-                            onGlobalTempChange = { value ->
-                                globalTemp = value
-                                viewModel.setGlobalTemperature(value)
-                            },
                             onGlobalToggleAll = { viewModel.toggleAll() },
-                            onGlobalColorClick = { 
-                                haptic.clickFeedback()
-                                showGlobalColorPicker = true 
-                            },
-                            brightnessInteractionSource = brightnessInteractionSource,
-                            tempInteractionSource = tempInteractionSource
+                            brightnessInteractionSource = brightnessInteractionSource
                         )
                     }
 
@@ -273,51 +268,6 @@ fun BulbListScreen(
                 }
             }
 
-            if (showGlobalColorPicker) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.7f))
-                        .clickable { showGlobalColorPicker = false },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Card(
-                        modifier = Modifier
-                            .fillMaxWidth(0.9f)
-                            .clickable(enabled = false) {},
-                        shape = RoundedCornerShape(32.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Text(
-                                text = stringResource(Res.string.global_color),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold
-                            )
-                            Spacer(modifier = Modifier.height(24.dp))
-                            ColorWheel(
-                                selectedColor = globalColor,
-                                onColorSelected = { r, g, b ->
-                                    globalColor = Color(r, g, b)
-                                    viewModel.setGlobalColor(r, g, b)
-                                },
-                                modifier = Modifier.size(240.dp)
-                            )
-                            Spacer(modifier = Modifier.height(32.dp))
-                            Button(
-                                onClick = { showGlobalColorPicker = false },
-                                modifier = Modifier.fillMaxWidth().height(56.dp),
-                                shape = RoundedCornerShape(16.dp)
-                            ) {
-                                Text(stringResource(Res.string.close))
-                            }
-                        }
-                    }
-                }
-            }
         }
     }
     
@@ -329,12 +279,8 @@ private fun GlobalControlsCard(
     bulbs: List<WizBulb>,
     globalBrightness: Int,
     onGlobalBrightnessChange: (Int) -> Unit,
-    globalTemp: Int,
-    onGlobalTempChange: (Int) -> Unit,
     onGlobalToggleAll: () -> Unit,
-    onGlobalColorClick: () -> Unit,
-    brightnessInteractionSource: MutableInteractionSource,
-    tempInteractionSource: MutableInteractionSource
+    brightnessInteractionSource: MutableInteractionSource
 ) {
     val anyOn = bulbs.any { it.state }
 
@@ -385,28 +331,6 @@ private fun GlobalControlsCard(
                 modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
-
-            // Temperature / Color row
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                // Color Picker Button
-                Button(
-                    onClick = onGlobalColorClick,
-                    modifier = Modifier.weight(1f).height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer
-                    )
-                ) {
-                    Icon(Icons.Default.Palette, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text("Global Color")
-                }
-            }
         }
     }
 }

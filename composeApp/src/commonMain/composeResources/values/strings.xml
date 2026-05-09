@@ -124,4 +124,21 @@
     <string name="discover_bulbs">Discover Bulbs</string>
     <string name="show_window">Show Window</string>
     <string name="exit">Exit</string>
+    
+    <!-- Management -->
+    <string name="manage_bulbs">Manage Bulbs</string>
+    <string name="homes">Homes</string>
+    <string name="new_home">New Home</string>
+    <string name="home_name">Home Name</string>
+    <string name="rename_home">Rename Home</string>
+    <string name="delete_home">Delete Home</string>
+    <string name="move_to_home">Move to Home</string>
+    <string name="active_home">Active Home</string>
+    <string name="all_bulbs">All Bulbs</string>
+    <string name="forget_bulb">Forget Bulb</string>
+    
+    <!-- Dim to Warm -->
+    <string name="dim_to_warm">Dim to Warm</string>
+    <string name="dim_to_warm_description">Temperature adjusts automatically with brightness. Manual temperature control is disabled.</string>
+    <string name="scene_dim_to_warm">Dim to Warm</string>
 </resources>

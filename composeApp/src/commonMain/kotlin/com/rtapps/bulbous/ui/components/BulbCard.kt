@@ -84,20 +84,9 @@ fun BulbCard(
     var lastInteractionMillis by remember { mutableLongStateOf(0L) }
     
     // Update local state when bulb state changes, but only if not interacting
-    LaunchedEffect(bulb.dimming, isDragged) {
+    LaunchedEffect(bulb.dimming) {
         if (!isDragged) {
-            // Wait a bit after dragging before accepting remote updates
-            // to allow the bulb to process the command and the state to stabilize
-            if (lastInteractionMillis > 0L) {
-                val timeSinceInteraction = com.rtapps.bulbous.util.currentTimeMillis() - lastInteractionMillis
-                if (timeSinceInteraction < 2000L) {
-                    delay(2000L - timeSinceInteraction)
-                }
-            }
-            // Re-check after delay
-            if (!isDragged) {
-                localDimming = bulb.dimming
-            }
+            localDimming = bulb.dimming
         }
     }
     

@@ -95,7 +95,7 @@ object WizConstants {
     const val SCENE_CLUB = 22
     const val SCENE_CHRISTMAS = 23
     const val SCENE_HALLOWEEN = 24
-    
+    const val SCENE_DIM_TO_WARM = 40
     // Default IP addresses
     const val DEFAULT_LOCAL_IP = "192.168.1.1"
     const val DEFAULT_PHONE_MAC = "AAAAAAAAAAAA"
