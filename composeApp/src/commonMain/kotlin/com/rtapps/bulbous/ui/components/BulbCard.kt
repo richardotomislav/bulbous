@@ -18,14 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lightbulb
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PowerSettingsNew
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.NetworkWifi
-import androidx.compose.material.icons.filled.NetworkWifi1Bar
-import androidx.compose.material.icons.filled.NetworkWifi3Bar
-import androidx.compose.material.icons.filled.WifiOff
+import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -34,6 +27,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,10 +39,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.SignalStrength
 import com.rtapps.bulbous.model.WizBulb
@@ -67,6 +63,7 @@ import kotlinx.coroutines.delay
  * A card representing a single WiZ bulb in the list.
  * Features animated glow when the bulb is on, signal strength indicator,
  * brightness slider, quick toggle button, and rename menu.
+ * Offline bulbs are visually dimmed with disabled controls.
  */
 @Composable
 fun BulbCard(
@@ -75,6 +72,7 @@ fun BulbCard(
     onClick: () -> Unit,
     onBrightnessChange: (Int) -> Unit,
     onRename: (String) -> Unit,
+    onForget: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
@@ -122,7 +120,11 @@ fun BulbCard(
     )
 
     val cardAlpha by animateFloatAsState(
-        targetValue = if (bulb.state) 1f else 0.7f,
+        targetValue = when {
+            !bulb.isOnline -> 0.5f
+            bulb.state -> 1f
+            else -> 0.7f
+        },
         animationSpec = tween(300),
         label = "cardAlpha"
     )
@@ -229,6 +231,15 @@ fun BulbCard(
                                     },
                                     leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) }
                                 )
+                                DropdownMenuItem(
+                                    text = { Text("Forget Bulb") },
+                                    onClick = {
+                                        showMenu = false
+                                        onForget(bulb.mac)
+                                        haptic.mediumFeedback()
+                                    },
+                                    leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(18.dp), tint = MaterialTheme.colorScheme.error) }
+                                )
                             }
                         }
                         
@@ -257,11 +268,13 @@ fun BulbCard(
                     IconButton(
                         onClick = { onToggle() },
                         interactionSource = toggleInteractionSource,
+                        enabled = bulb.isOnline,
                         modifier = Modifier
                             .size(48.dp)
                             .clip(CircleShape)
                             .background(
-                                color = if (bulb.state) MaterialTheme.colorScheme.primary
+                                color = if (!bulb.isOnline) MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.5f)
+                                        else if (bulb.state) MaterialTheme.colorScheme.primary
                                         else MaterialTheme.colorScheme.surfaceContainerHighest
                             )
                     ) {
@@ -282,14 +295,14 @@ fun BulbCard(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
-                        imageVector = getSignalIcon(bulb.signalStrength),
+                        imageVector = if (bulb.isOnline) getSignalIcon(bulb.signalStrength) else Icons.Filled.WifiOff,
                         contentDescription = null,
-                        tint = getSignalColor(bulb.signalStrength),
+                        tint = if (bulb.isOnline) getSignalColor(bulb.signalStrength) else Color(0xFF9E9E9E),
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = bulb.ip,
+                        text = if (bulb.isOnline) bulb.ip else "Offline",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -316,7 +329,7 @@ fun BulbCard(
                         onBrightnessChange(newValue)
                     },
                     valueRange = 10f..100f,
-                    enabled = bulb.state,
+                    enabled = bulb.isOnline && bulb.state,
                     interactionSource = sliderInteractionSource,
                     colors = SliderDefaults.colors(
                         thumbColor = MaterialTheme.colorScheme.primary,

@@ -58,7 +58,8 @@ class FileBulbStorage {
                         g = stored.g,
                         b = stored.b,
                         rssi = 0,
-                        cctRange = stored.cctRange
+                        cctRange = stored.cctRange,
+                        homeId = stored.homeId
                     )
                 }
             } else {
@@ -84,7 +85,8 @@ class FileBulbStorage {
                     r = bulb.r,
                     g = bulb.g,
                     b = bulb.b,
-                    cctRange = bulb.cctRange
+                    cctRange = bulb.cctRange,
+                    homeId = bulb.homeId
                 )
             }
             val jsonString = json.encodeToString(storedBulbs)

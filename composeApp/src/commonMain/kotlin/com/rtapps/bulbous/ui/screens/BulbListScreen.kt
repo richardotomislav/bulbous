@@ -10,6 +10,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -28,6 +29,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.util.exportLogs
@@ -50,7 +52,11 @@ fun BulbListScreen(
     onSettingsClick: () -> Unit,
     onSetupClick: () -> Unit
 ) {
-    val bulbs by viewModel.bulbs.collectAsState()
+    val rawBulbs by viewModel.bulbs.collectAsState()
+    // Sort: online bulbs first, then offline
+    val bulbs = remember(rawBulbs) {
+        rawBulbs.sortedByDescending { it.isOnline }
+    }
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     val isInitializing by viewModel.isInitializing.collectAsState()
     val error by viewModel.lastError.collectAsState()
@@ -77,7 +83,7 @@ fun BulbListScreen(
 
     val autoGlobalBrightness by remember(bulbs) {
         derivedStateOf {
-            val onBulbs = bulbs.filter { it.state }
+            val onBulbs = bulbs.filter { it.isOnline && it.state }
             if (onBulbs.isNotEmpty()) {
                 onBulbs.map { it.dimming }.average().toInt().coerceIn(
                     WizConstants.MIN_DIMMING,
@@ -89,7 +95,7 @@ fun BulbListScreen(
 
     val autoGlobalTemp by remember(bulbs) {
         derivedStateOf {
-            val onBulbs = bulbs.filter { it.state }
+            val onBulbs = bulbs.filter { it.isOnline && it.state }
             if (onBulbs.isNotEmpty()) {
                 onBulbs.mapNotNull { it.temp }.average().toInt().coerceIn(2700, 6500)
             } else 4000
@@ -258,7 +264,8 @@ fun BulbListScreen(
                             onToggle = { viewModel.toggle(bulb.mac) },
                             onClick = { onBulbClick(bulb) },
                             onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
-                            onRename = { mac -> viewModel.requestRename(mac) }
+                            onRename = { mac -> viewModel.requestRename(mac) },
+                            onForget = { mac -> viewModel.removeBulbFromMain(mac) }
                         )
                     }
                     

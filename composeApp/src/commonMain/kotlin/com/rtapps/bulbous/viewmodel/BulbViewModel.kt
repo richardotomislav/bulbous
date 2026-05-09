@@ -70,6 +70,9 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
     private val _lastError = MutableStateFlow<WizError?>(null)
     val lastError: StateFlow<WizError?> = _lastError.asStateFlow()
 
+    // Post-control refresh: tracks pending refresh jobs per bulb to avoid duplicates
+    private val pendingRefreshJobs = mutableMapOf<String, Job>()
+
     // Throttled brightness updates
     private data class BrightnessUpdate(val mac: String, val dimming: Int)
     private val brightnessFlow = MutableSharedFlow<BrightnessUpdate>(extraBufferCapacity = 64)
@@ -92,6 +95,16 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                 try {
                     repository.loadPersistedBulbs()
                     log.i("BulbViewModel", "Loaded persisted bulbs on startup")
+                    // Immediately check which persisted bulbs are actually online
+                    launch {
+                        try {
+                            repository.refreshAllBulbs()
+                            log.i("BulbViewModel", "Startup refresh completed")
+                        } catch (e: Exception) {
+                            if (e is kotlinx.coroutines.CancellationException) throw e
+                            log.w("BulbViewModel", "Startup refresh failed: ${e.message}")
+                        }
+                    }
                 } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
                     log.e("BulbViewModel", "Failed to load persisted bulbs", null, e)
@@ -112,6 +125,9 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                         val result = repository.setBrightness(update.mac, update.dimming)
                         if (result.isFailure) {
                             _lastError.value = result.exceptionOrNull() as? WizError
+                        } else {
+                            // Post-control refresh: verify the bulb accepted the change
+                            schedulePostControlRefresh(update.mac)
                         }
                     } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -129,6 +145,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                         val result = repository.setTemperature(update.mac, update.temp)
                         if (result.isFailure) {
                             _lastError.value = result.exceptionOrNull() as? WizError
+                        } else {
+                            schedulePostControlRefresh(update.mac)
                         }
                     } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -438,6 +456,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
             val result = repository.toggleBulb(mac)
             if (result.isFailure) {
                 _lastError.value = result.exceptionOrNull() as? WizError
+            } else {
+                schedulePostControlRefresh(mac)
             }
         }
     }
@@ -453,12 +473,14 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
     fun setColor(mac: String, r: Int, g: Int, b: Int) {
         viewModelScope.launch {
             repository.setColor(mac, r, g, b)
+            schedulePostControlRefresh(mac)
         }
     }
 
     fun setScene(mac: String, sceneId: Int) {
         viewModelScope.launch {
             repository.setScene(mac, sceneId)
+            schedulePostControlRefresh(mac)
         }
     }
 
@@ -512,6 +534,25 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             Result.failure(WizError.UnknownError("Failed to get logs", e))
+        }
+    }
+
+    /**
+     * Schedule a delayed refresh for a bulb after a control command.
+     * Cancels any existing pending refresh for the same bulb to avoid flooding.
+     */
+    private fun schedulePostControlRefresh(mac: String) {
+        pendingRefreshJobs[mac]?.cancel()
+        pendingRefreshJobs[mac] = viewModelScope.launch {
+            delay(1500L) // Wait for the bulb to process the command
+            try {
+                repository.refreshBulb(mac)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.w("BulbViewModel", "Post-control refresh failed for $mac")
+            } finally {
+                pendingRefreshJobs.remove(mac)
+            }
         }
     }
 }

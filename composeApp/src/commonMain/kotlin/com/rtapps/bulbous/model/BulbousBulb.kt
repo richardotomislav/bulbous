@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.model
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 
 /**
  * Represents a discovered WiZ smart bulb on the local network.
@@ -21,7 +22,9 @@ data class WizBulb(
     var speed: Int? = null,
     var alias: String = "",
     val cctRange: List<Int>? = null,
-    val moduleName: String? = null
+    val moduleName: String? = null,
+    val homeId: String = "default",
+    @Transient var isOnline: Boolean = false
 ) {
     /**
      * Returns a display name: user alias if set, otherwise the MAC address.
@@ -34,6 +37,7 @@ data class WizBulb(
      */
     val modeDescription: String
         get() = when {
+            !isOnline -> "Offline"
             !state -> "Off"
             sceneId > 0 -> WizScene.fromId(sceneId)?.displayName ?: "Scene $sceneId"
             r != null && g != null && b != null -> "RGB ($r, $g, $b)"

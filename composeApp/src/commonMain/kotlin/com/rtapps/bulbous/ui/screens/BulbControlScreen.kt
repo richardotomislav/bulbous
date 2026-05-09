@@ -76,6 +76,7 @@ fun BulbControlScreen(
     val isTempDragged by tempInteractionSource.collectIsDraggedAsState()
 
     var localTemp by remember(currentBulb.mac) { mutableIntStateOf(currentBulb.temp ?: 4000) }
+    var lastTempInteractionMillis by remember { mutableLongStateOf(0L) }
 
     LaunchedEffect(currentBulb.temp) {
         if (!isTempDragged && currentBulb.temp != null) {
@@ -150,6 +151,43 @@ fun BulbControlScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(modifier = Modifier.height(24.dp))
+
+            // Offline warning banner
+            if (!currentBulb.isOnline) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(
+                        containerColor = MaterialTheme.colorScheme.errorContainer
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WifiOff,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer,
+                            modifier = Modifier.size(24.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = "Bulb Offline",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onErrorContainer
+                            )
+                            Text(
+                                text = "This bulb is not reachable on the current network.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
+                            )
+                        }
+                    }
+                }
+            }
 
             // Main Power Button with Glow Effect
             Box(
@@ -313,6 +351,7 @@ private fun SectionHeader(title: String, icon: androidx.compose.ui.graphics.vect
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun SceneSelectionList(
     currentSceneId: Int,
@@ -605,7 +644,7 @@ private fun NightLightToggleCard(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
-                    imageVector = if (isNightLightActive) Icons.Default.Nightlight else Icons.Default.NightlightOutlined,
+                    imageVector = if (isNightLightActive) Icons.Default.Nightlight else Icons.Default.NightsStay,
                     contentDescription = null,
                     tint = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(28.dp)

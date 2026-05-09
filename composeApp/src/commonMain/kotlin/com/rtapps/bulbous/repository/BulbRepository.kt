@@ -72,12 +72,13 @@ class BulbRepository(
     }
 
     private suspend fun addBulbInternal(bulb: WizBulb) {
-        updateInternal { it + bulb }
-        _bulbUpdates.emit(bulb)
+        val onlineBulb = bulb.copy(isOnline = true)
+        updateInternal { it + onlineBulb }
+        _bulbUpdates.emit(onlineBulb)
         
         // Proactively refresh the newly added bulb to get full capabilities (moduleName, cctRange)
         repositoryScope.launch {
-            refreshBulb(bulb.mac)
+            refreshBulb(onlineBulb.mac)
         }
     }
     
@@ -150,13 +151,18 @@ class BulbRepository(
             val result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac)
             if (result.isSuccess) {
                 val refreshedBulb = result.getOrThrow()
-                // Preserve the alias and other local-only properties if any
-                val finalBulb = refreshedBulb.copy(alias = oldBulb.alias)
+                // Preserve the alias, homeId, and mark as online
+                val finalBulb = refreshedBulb.copy(alias = oldBulb.alias, homeId = oldBulb.homeId, isOnline = true)
                 mutex.withLock { updateBulbInternal(mac) { finalBulb } }
+            } else {
+                // Network failure: mark bulb as offline
+                mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
             }
             result.map { Unit }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            // Network exception: mark bulb as offline
+            try { mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } } } catch (_: Exception) {}
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "refreshBulb", e))
         }
     }
@@ -285,7 +291,8 @@ class BulbRepository(
         try {
             val res = persistence?.loadAllBulbs() ?: Result.success(emptyList())
             if (res.isSuccess) {
-                _bulbs.value = res.getOrThrow()
+                // All bulbs loaded from storage start as offline until verified
+                _bulbs.value = res.getOrThrow().map { it.copy(isOnline = false) }
                 if (_settings.value.enableMeshNetworking) {
                     meshNetworkManager.syncWithBulbs(_bulbs.value)
                 }
@@ -328,8 +335,18 @@ class BulbRepository(
                     if (forceRefresh) _bulbs.value = emptyList()
                     
                     discoveredBulbs.forEach { bulb ->
+                        val onlineBulb = bulb.copy(isOnline = true)
                         if (_bulbs.value.none { it.mac == bulb.mac }) {
-                            _bulbs.update { it + bulb }
+                            _bulbs.update { it + onlineBulb }
+                        } else {
+                            // Bulb already known: update state and mark as online
+                            _bulbs.update { list ->
+                                list.map { existing ->
+                                    if (existing.mac == bulb.mac) {
+                                        onlineBulb.copy(alias = existing.alias, homeId = existing.homeId)
+                                    } else existing
+                                }
+                            }
                         }
                     }
                     
@@ -535,15 +552,3 @@ class BulbRepository(
         protocolCore.close()
     }
 }
-
-
-
- and canceling scope")
-        repositoryScope.cancel()
-        persistence?.close()
-        protocolCore.close()
-    }
-}
-
-
-

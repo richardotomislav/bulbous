@@ -36,6 +36,7 @@
 - [x] **Fix compilation warnings**
 - [x] **Implement missing Android features**
 - [x] **Implement missing cross-platform features**
+- [ ] **Add support for dimtowarm scene:** Add support for scene id=40 (dimtowarm), which automatically changes temperature with light intensity.
 
 ### Medium Priority
 - [ ] **Audit Findings (Verified)**

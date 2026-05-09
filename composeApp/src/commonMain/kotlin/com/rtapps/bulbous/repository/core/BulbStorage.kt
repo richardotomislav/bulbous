@@ -52,7 +52,8 @@ data class StoredBulbData(
     val r: Int? = null,
     val g: Int? = null,
     val b: Int? = null,
-    val cctRange: List<Int>? = null
+    val cctRange: List<Int>? = null,
+    val homeId: String = "default"
 )
 
 
