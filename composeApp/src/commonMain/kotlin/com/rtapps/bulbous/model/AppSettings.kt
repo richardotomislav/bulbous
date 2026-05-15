@@ -9,7 +9,6 @@ import kotlinx.serialization.Serializable
 data class AppSettings(
     val darkTheme: Boolean = false,
     val followSystem: Boolean = true,
-    val enableMeshNetworking: Boolean = false,
     val isOnboarded: Boolean = false,
     val isOnboardingCompleted: Boolean = false,
     val activeHomeId: String = "default",

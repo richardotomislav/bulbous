@@ -59,7 +59,7 @@
 - [x] Add localization support
 - [x] Implement dark/light theme toggle
 - [ ] Add custom icon support
-- [ ] Remove mesh network support
+- [x] Remove mesh network support
 
 ---
 
