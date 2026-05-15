@@ -39,11 +39,10 @@
 - [x] **Add support for dimtowarm scene:** Add support for scene id=40 (dimtowarm), which automatically changes temperature with light intensity.
 
 ### Medium Priority
-- [ ] **Audit Findings (Verified)**
-  - [ ] **UI/UX Slider Snap-back:** Jitter in `BulbCard` and `BulbControlScreen` when network updates arrive during/immediately after dragging.
-  - [ ] **Localization:** Hardcoded strings in `ScanningScreen`, `SetupScreen`, and `BulbCard` (e.g., "Scanning...", "No bulbs found") need migration to `strings.xml`.
-  - [ ] **Logging Redundancy:** Simplify the complex layering between `AppLogger`, `EnhancedLogger`, and `LoggingManager`.
-  - [ ] **Persistence Optimization:** `BulbStoragePersistenceAdapter` read-modify-write cycles are inefficient for single bulb updates.
+- [x] **Audit Findings (Verified)**
+  - [x] **UI/UX Slider Snap-back:** Stabilized using InteractionSource in BulbCard and BulbControlScreen.
+  - [x] **Logging Redundancy:** Unified under AppLogger; removed legacy managers.
+  - [x] **Persistence Optimization:** Implemented debounced cache in BulbStoragePersistenceAdapter.
 - [x] **Implement log export functionality**
 - [x] **Fix WizTileService**
 - [x] **Fix WizControlsService**
@@ -51,10 +50,11 @@
 - [x] **Fix Android Studio Inspection Issues**
 
 ### Low Priority
-- [ ] **Audit Findings (Verified)**
-  - [ ] **Naming Consistency:** Standardize platform suffixes (e.g., `.android.kt`) for `AppLogger`, `BulbStorage`, and `HapticFeedback`.
-  - [ ] **Package Organization:** Move core utility classes from root `com.example.wiztroller` package to `.core` or `.util`.
-  - [ ] **Constant Duplication:** Remove redundant group/mesh constants in `MeshNetworkManager`.
+- [x] **Audit Findings (Verified)**
+  - [x] **Naming Consistency:** Standardized platform suffixes (e.g., `.android.kt`) for `AppLogger`, `BulbStorage`, and `HapticFeedback`.
+  - [x] **Package Organization:** Move core utility classes from root `com.example.wiztroller` package to `.core` or `.util`.
+  - [x] **Constant Duplication:** Remove redundant group/mesh constants in `MeshNetworkManager`.
+- [ ] **Localization:** Hardcoded strings in `ScanningScreen`, `SetupScreen`, and `BulbCard` (e.g., "Scanning...", "No bulbs found") need migration to `strings.xml`.
 - [x] Add CI/CD pipeline configuration
 - [x] Add localization support
 - [x] Implement dark/light theme toggle
@@ -102,4 +102,4 @@ For complete project documentation, see [AGENTS.md](./AGENTS.md)
 
 ---
 
-*Last updated: 2026-05-03*
+*Last updated: 2026-05-15*

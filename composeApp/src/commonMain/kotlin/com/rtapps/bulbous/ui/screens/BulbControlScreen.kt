@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -34,6 +35,7 @@ import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizScene
 import com.rtapps.bulbous.ui.components.ColorWheel
+import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -97,30 +99,43 @@ fun BulbControlScreen(
         animationSpec = tween(400),
         label = "powerColor"
     )
+    var showMoreMenu by remember { mutableStateOf(false) }
+    val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            CenterAlignedTopAppBar(
+            LargeTopAppBar(
                 title = {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    val collapsedFraction = scrollBehavior.state.collapsedFraction
+                    
+                    Column(
+                        modifier = Modifier.padding(end = 16.dp),
+                        horizontalAlignment = if (collapsedFraction > 0.5f) Alignment.Start else Alignment.Start
+                    ) {
                         Text(
                             text = currentBulb.displayName,
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold
+                            style = if (collapsedFraction > 0.5f) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier
-                                    .size(8.dp)
-                                    .clip(CircleShape)
-                                    .background(if (currentBulb.state) AmberColor else MaterialTheme.colorScheme.outline)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = currentBulb.modeDescription,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                        if (collapsedFraction < 0.5f) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(if (currentBulb.state) AmberColor else MaterialTheme.colorScheme.outline)
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(
+                                    text = currentBulb.modeDescription,
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
                         }
                     }
                 },
@@ -133,12 +148,53 @@ fun BulbControlScreen(
                     }
                 },
                 actions = {
-                    IconButton(onClick = { /* Could add more actions like settings */ }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = null)
+                    val isCollapsed = scrollBehavior.state.collapsedFraction > 0.5f
+                    if (isCollapsed) {
+                        IconButton(onClick = { 
+                            haptic.mediumFeedback()
+                            viewModel.toggle(currentBulb.mac) 
+                        }) {
+                            Icon(
+                                Icons.Default.PowerSettingsNew,
+                                contentDescription = "Toggle Power",
+                                tint = if (currentBulb.state) AmberColor else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                    }
+                    
+                    Box {
+                        IconButton(onClick = { showMoreMenu = true }) {
+                            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                        }
+                        
+                        DropdownMenu(
+                            expanded = showMoreMenu,
+                            onDismissRequest = { showMoreMenu = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.rename)) },
+                                onClick = {
+                                    showMoreMenu = false
+                                    viewModel.requestRename(currentBulb.mac)
+                                },
+                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("Forget Bulb") },
+                                onClick = {
+                                    showMoreMenu = false
+                                    viewModel.removeBulbFromMain(currentBulb.mac)
+                                    onBack()
+                                },
+                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
+                            )
+                        }
                     }
                 },
-                colors = TopAppBarDefaults.centerAlignedTopAppBarColors(
-                    containerColor = Color.Transparent
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
         },
@@ -337,6 +393,21 @@ fun BulbControlScreen(
             )
 
             Spacer(modifier = Modifier.height(40.dp))
+        }
+    }
+
+    // Rename Dialog observation
+    renamingBulbMac?.let { mac ->
+        if (mac == currentBulb.mac) {
+            RenameDialog(
+                initialName = currentBulb.displayName,
+                onConfirm = { newName ->
+                    viewModel.setNewName(newName)
+                },
+                onDismiss = {
+                    viewModel.cancelRename()
+                }
+            )
         }
     }
 }

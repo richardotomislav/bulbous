@@ -11,19 +11,34 @@ actual class WifiManager {
     actual fun getCurrentBSSID(): String? {
         val os = System.getProperty("os.name").lowercase()
         return when {
-            os.contains("win") -> getWindowsBSSID()
+            os.contains("win") -> getWindowsInfo("BSSID")
             else -> null // TODO: Support Linux/Mac if needed
         }
     }
 
-    private fun getWindowsBSSID(): String? {
+    actual fun getCurrentSSID(): String? {
+        val os = System.getProperty("os.name").lowercase()
+        return when {
+            os.contains("win") -> getWindowsInfo("SSID")
+            else -> null // TODO: Support Linux/Mac if needed
+        }
+    }
+
+    private fun getWindowsInfo(key: String): String? {
         return try {
             val process = ProcessBuilder("netsh", "wlan", "show", "interfaces").start()
             val reader = BufferedReader(InputStreamReader(process.inputStream))
             var line: String?
             while (reader.readLine().also { line = it } != null) {
-                if (line?.contains("BSSID") == true) {
-                    return line?.substringAfter(":")?.trim()
+                // Use exact match for SSID to avoid matching BSSID when searching for SSID
+                if (key == "SSID") {
+                    if (line?.trim()?.startsWith("SSID") == true && !line!!.contains("BSSID")) {
+                        return line?.substringAfter(":")?.trim()
+                    }
+                } else {
+                    if (line?.contains(key) == true) {
+                        return line?.substringAfter(":")?.trim()
+                    }
                 }
             }
             null

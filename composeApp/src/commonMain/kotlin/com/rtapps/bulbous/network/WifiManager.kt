@@ -9,4 +9,10 @@ expect class WifiManager() {
      * Returns null if not connected to Wi-Fi or if permission is denied.
      */
     fun getCurrentBSSID(): String?
+
+    /**
+     * Get the SSID (name) of the current Wi-Fi connection.
+     * Returns null if not connected to Wi-Fi or if permission is denied.
+     */
+    fun getCurrentSSID(): String?
 }

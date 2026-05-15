@@ -12,7 +12,7 @@ import kotlinx.serialization.json.jsonPrimitive
 data class WizRequest(
     val method: String,
     val id: Int? = null,
-    val params: JsonObject? = null
+    val params: JsonObject = kotlinx.serialization.json.buildJsonObject {}
 )
 
 /**

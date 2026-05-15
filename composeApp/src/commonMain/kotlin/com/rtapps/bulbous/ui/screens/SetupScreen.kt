@@ -22,6 +22,8 @@ import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SetupScreen(
@@ -33,18 +35,33 @@ fun SetupScreen(
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     
     var manualIp by remember { mutableStateOf("") }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.setup_bulbs)) },
+            LargeTopAppBar(
+                title = { 
+                    Text(
+                        text = stringResource(Res.string.setup_bulbs),
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    ) 
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
-                }
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                )
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -54,33 +71,10 @@ fun SetupScreen(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
-            // My Bulbs Section
-            item {
-                SectionHeader(stringResource(Res.string.my_bulbs), Icons.Default.Lightbulb)
-            }
+            // One UI Content area
             
-            if (bulbs.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(Res.string.no_bulbs_added),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-            } else {
-                items(bulbs, key = { it.mac }) { bulb ->
-                    SetupBulbItem(
-                        bulb = bulb,
-                        isAdded = true,
-                        onAction = { viewModel.removeBulbFromMain(bulb.mac) }
-                    )
-                }
-            }
-
             // Manual Add Section
             item {
-                Spacer(modifier = Modifier.height(8.dp))
                 SectionHeader(stringResource(Res.string.manual_add), Icons.Default.Add)
             }
             

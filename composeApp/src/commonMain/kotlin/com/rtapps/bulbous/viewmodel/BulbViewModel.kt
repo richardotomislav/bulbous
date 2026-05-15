@@ -96,6 +96,14 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
     private data class GlobalTempUpdate(val temp: Int)
     private val globalTempFlow = MutableSharedFlow<GlobalTempUpdate>(extraBufferCapacity = 64)
 
+    private val _isAppInForeground = MutableStateFlow(true)
+    val isAppInForeground: StateFlow<Boolean> = _isAppInForeground.asStateFlow()
+
+    fun setAppInForeground(inForeground: Boolean) {
+        _isAppInForeground.value = inForeground
+        log.i("BulbViewModel", "App foreground state changed to: $inForeground")
+    }
+
     init {
         // Load persisted bulbs on startup if using own repository
         if (initialRepository == null) {
@@ -201,7 +209,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         viewModelScope.launch {
             while (coroutineContext[Job]?.isActive == true) {
                 delay(30000) // 30 seconds
-                try {
+                if (_isAppInForeground.value) {
+                    try {
                     val currentBulbs = bulbs.value
                     if (currentBulbs.isNotEmpty()) {
                         currentBulbs.forEach { bulb ->
@@ -216,9 +225,12 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                         }
                     }
                 } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     log.e("BulbViewModel", "Error in periodic refresh cycle", null, e)
                 }
+            } else {
+                log.d("BulbViewModel", "Skipping periodic refresh (app in background)")
+            }
             }
         }
     }
@@ -585,14 +597,15 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         }
     }
 
-    fun createHome(name: String, bssid: String? = null) {
+    fun createHome(name: String, bssid: String? = null, ssid: String? = null) {
         viewModelScope.launch {
             try {
                 val current = repository.settings.value
                 val newHome = WizHome(
                     id = com.rtapps.bulbous.util.currentTimeMillis().toString(),
                     name = name,
-                    bssid = bssid
+                    bssid = bssid,
+                    ssid = ssid
                 )
                 val updated = current.copy(homes = current.homes + newHome)
                 repository.updateSettings(updated)
@@ -618,6 +631,24 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 log.e("BulbViewModel", "Failed to update home BSSID", null, e)
+            }
+        }
+    }
+
+    fun updateHomeSsid(homeId: String, ssid: String?) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                val updated = current.copy(
+                    homes = current.homes.map {
+                        if (it.id == homeId) it.copy(ssid = ssid) else it
+                    }
+                )
+                repository.updateSettings(updated)
+                log.i("BulbViewModel", "Updated SSID for home $homeId")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to update home SSID", null, e)
             }
         }
     }

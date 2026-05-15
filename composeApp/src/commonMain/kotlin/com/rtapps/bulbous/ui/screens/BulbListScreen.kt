@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
@@ -37,6 +38,7 @@ import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.ui.components.BulbCard
+import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.ColorWheel
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,6 +67,7 @@ fun BulbListScreen(
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     val isInitializing by viewModel.isInitializing.collectAsState()
     val error by viewModel.lastError.collectAsState()
+    val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
@@ -81,54 +84,41 @@ fun BulbListScreen(
     val tempInteractionSource = remember { MutableInteractionSource() }
     val isTempDragged by tempInteractionSource.collectIsDraggedAsState()
 
-    var globalBrightness by remember { mutableIntStateOf(100) }
 
-    val autoGlobalBrightness by remember(bulbs) {
-        derivedStateOf {
-            val onBulbs = bulbs.filter { it.isOnline && it.state }
-            if (onBulbs.isNotEmpty()) {
-                onBulbs.map { it.dimming }.average().toInt().coerceIn(
-                    WizConstants.MIN_DIMMING,
-                    WizConstants.MAX_DIMMING
-                )
-            } else 100
-        }
-    }
-
-    LaunchedEffect(autoGlobalBrightness) {
-        if (!isBrightnessDragged) {
-            globalBrightness = autoGlobalBrightness
-        }
-    }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             LargeTopAppBar(
                 title = {
                     Column(
-                        modifier = Modifier.clickable { 
+                        modifier = Modifier.fillMaxWidth().clickable { 
                             haptic.clickFeedback()
                             onManageClick() 
-                        }
+                        },
+                        horizontalAlignment = Alignment.CenterHorizontally
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 activeHomeName,
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Black
+                                style = MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.Black,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
                             )
                             Icon(
                                 Icons.Default.KeyboardArrowDown,
                                 contentDescription = null,
-                                modifier = Modifier.padding(start = 4.dp).size(24.dp),
+                                modifier = Modifier.padding(start = 4.dp).size(28.dp),
                                 tint = MaterialTheme.colorScheme.primary
                             )
                         }
                         Text(
                             text = if (bulbs.isNotEmpty()) "${bulbs.count { it.state }}/${bulbs.size} bulbs active" 
                                    else "Manage your WiZ lights",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
                         )
                     }
                 },
@@ -187,6 +177,7 @@ fun BulbListScreen(
                         )
                     }
                 },
+                scrollBehavior = scrollBehavior,
                 colors = TopAppBarDefaults.largeTopAppBarColors(
                     containerColor = Color.Transparent,
                     scrolledContainerColor = MaterialTheme.colorScheme.surface
@@ -211,6 +202,20 @@ fun BulbListScreen(
         snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
+        renamingBulbMac?.let { mac ->
+            val bulb = bulbs.find { it.mac == mac }
+            if (bulb != null) {
+                RenameDialog(
+                    initialName = bulb.displayName,
+                    onConfirm = { newName ->
+                        viewModel.setNewName(newName)
+                    },
+                    onDismiss = {
+                        viewModel.cancelRename()
+                    }
+                )
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -225,19 +230,16 @@ fun BulbListScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(16.dp),
+                    contentPadding = PaddingValues(bottom = 32.dp, start = 16.dp, end = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
                     item {
                         GlobalControlsCard(
                             bulbs = bulbs,
-                            globalBrightness = globalBrightness,
                             onGlobalBrightnessChange = { value ->
-                                globalBrightness = value
                                 viewModel.setGlobalBrightness(value)
                             },
-                            onGlobalToggleAll = { viewModel.toggleAll() },
-                            brightnessInteractionSource = brightnessInteractionSource
+                            onGlobalToggleAll = { viewModel.toggleAll() }
                         )
                     }
 
@@ -277,12 +279,32 @@ fun BulbListScreen(
 @Composable
 private fun GlobalControlsCard(
     bulbs: List<WizBulb>,
-    globalBrightness: Int,
     onGlobalBrightnessChange: (Int) -> Unit,
-    onGlobalToggleAll: () -> Unit,
-    brightnessInteractionSource: MutableInteractionSource
+    onGlobalToggleAll: () -> Unit
 ) {
     val anyOn = bulbs.any { it.state }
+    val brightnessInteractionSource = remember { MutableInteractionSource() }
+    val isBrightnessDragged by brightnessInteractionSource.collectIsDraggedAsState()
+
+    val autoGlobalBrightness = remember(bulbs) {
+        derivedStateOf {
+            val onBulbs = bulbs.filter { it.isOnline && it.state }
+            if (onBulbs.isNotEmpty()) {
+                onBulbs.map { it.dimming }.average().toInt().coerceIn(
+                    WizConstants.MIN_DIMMING,
+                    WizConstants.MAX_DIMMING
+                )
+            } else 100
+        }
+    }
+
+    var localGlobalBrightness by remember(autoGlobalBrightness.value) { mutableIntStateOf(autoGlobalBrightness.value) }
+
+    LaunchedEffect(autoGlobalBrightness.value) {
+        if (!isBrightnessDragged) {
+            localGlobalBrightness = autoGlobalBrightness.value
+        }
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -321,11 +343,18 @@ private fun GlobalControlsCard(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(text = "Brightness", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Spacer(modifier = Modifier.weight(1f))
-                Text(text = "${globalBrightness}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                Text(text = "${localGlobalBrightness}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
             Slider(
-                value = globalBrightness.toFloat(),
-                onValueChange = { onGlobalBrightnessChange(it.toInt()) },
+                value = localGlobalBrightness.toFloat(),
+                onValueChange = { value ->
+                    val newValue = value.toInt()
+                    if (localGlobalBrightness != newValue) {
+                        haptic.lightFeedback()
+                    }
+                    localGlobalBrightness = newValue
+                    onGlobalBrightnessChange(newValue)
+                },
                 valueRange = 10f..100f,
                 interactionSource = brightnessInteractionSource,
                 modifier = Modifier.fillMaxWidth()

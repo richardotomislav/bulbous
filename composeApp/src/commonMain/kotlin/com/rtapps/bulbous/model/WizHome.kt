@@ -14,7 +14,8 @@ import kotlinx.serialization.Serializable
 data class WizHome(
     val id: String,
     val name: String,
-    val bssid: String? = null
+    val bssid: String? = null,
+    val ssid: String? = null
 ) {
     companion object {
         /** The default home that all bulbs belong to when no home is configured. */

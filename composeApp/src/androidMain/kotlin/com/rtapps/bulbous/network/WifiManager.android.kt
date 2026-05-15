@@ -24,4 +24,18 @@ actual class WifiManager {
             null
         }
     }
+
+    actual fun getCurrentSSID(): String? {
+        return try {
+            val info = wifiManager.connectionInfo
+            if (info != null && info.ssid != null && info.ssid != "<unknown ssid>") {
+                // Android returns SSID wrapped in quotes
+                info.ssid.removePrefix("\"").removeSuffix("\"")
+            } else {
+                null
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
 }

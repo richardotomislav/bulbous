@@ -23,7 +23,9 @@ import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.viewmodel.BulbViewModel
+import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.network.WifiManager
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 
 /**
  * Screen for managing bulbs and homes.
@@ -50,17 +52,33 @@ fun ManageBulbsScreen(
     var deletingHome by remember { mutableStateOf<WizHome?>(null) }
     var movingBulb by remember { mutableStateOf<WizBulb?>(null) }
 
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
     Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            TopAppBar(
-                title = { Text("Manage") },
+            LargeTopAppBar(
+                title = { 
+                    Text(
+                        text = "Manage",
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.fillMaxWidth(),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                    ) 
+                },
                 navigationIcon = {
                     IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
-                }
+                },
+                scrollBehavior = scrollBehavior,
+                colors = TopAppBarDefaults.largeTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                )
             )
-        }
+        },
+        containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier
@@ -70,6 +88,8 @@ fun ManageBulbsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
             contentPadding = PaddingValues(vertical = 16.dp)
         ) {
+            // One UI Content area
+
             item {
                 Row(
                     modifier = Modifier
@@ -175,6 +195,10 @@ fun ManageBulbsScreen(
                     ManagedBulbCard(
                         bulb = bulb,
                         homeName = homeName,
+                        onRename = {
+                            haptic.lightFeedback()
+                            viewModel.requestRename(bulb.mac)
+                        },
                         onForget = {
                             haptic.mediumFeedback()
                             viewModel.removeBulbFromMain(bulb.mac)
@@ -192,14 +216,31 @@ fun ManageBulbsScreen(
     }
 
     // -- Dialogs --
+    
+    val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
+    renamingBulbMac?.let { mac ->
+        val bulb = bulbs.find { it.mac == mac }
+        if (bulb != null) {
+            RenameDialog(
+                initialName = bulb.displayName,
+                onConfirm = { newName ->
+                    viewModel.setNewName(newName)
+                },
+                onDismiss = {
+                    viewModel.cancelRename()
+                }
+            )
+        }
+    }
 
     if (showCreateHomeDialog) {
         HomeDialog(
             title = "Create Home",
             initialName = "",
             initialBssid = "",
-            onConfirm = { name, bssid ->
-                viewModel.createHome(name, bssid)
+            initialSsid = "",
+            onConfirm = { name, bssid, ssid ->
+                viewModel.createHome(name, bssid, ssid)
                 showCreateHomeDialog = false
             },
             onDismiss = { showCreateHomeDialog = false }
@@ -211,9 +252,11 @@ fun ManageBulbsScreen(
             title = "Rename Home",
             initialName = home.name,
             initialBssid = home.bssid ?: "",
-            onConfirm = { name, bssid ->
+            initialSsid = home.ssid ?: "",
+            onConfirm = { name, bssid, ssid ->
                 viewModel.renameHome(home.id, name)
                 viewModel.updateHomeBssid(home.id, bssid)
+                viewModel.updateHomeSsid(home.id, ssid)
                 editingHome = null
             },
             onDismiss = { editingHome = null }
@@ -360,6 +403,13 @@ private fun HomeCard(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+                if (home.bssid != null || home.ssid != null) {
+                    Text(
+                        text = "Auto-switch: ${listOfNotNull(home.ssid, home.bssid).joinToString(" / ")}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
             }
 
             if (isActive) {
@@ -394,6 +444,7 @@ private fun HomeCard(
 private fun ManagedBulbCard(
     bulb: WizBulb,
     homeName: String,
+    onRename: () -> Unit,
     onForget: () -> Unit,
     onMoveHome: () -> Unit
 ) {
@@ -453,6 +504,18 @@ private fun ManagedBulbCard(
             }
 
             IconButton(
+                onClick = onRename,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = "Rename bulb",
+                    modifier = Modifier.size(20.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(
                 onClick = onMoveHome,
                 modifier = Modifier.size(36.dp)
             ) {
@@ -484,11 +547,13 @@ private fun HomeDialog(
     title: String,
     initialName: String,
     initialBssid: String,
-    onConfirm: (String, String?) -> Unit,
+    initialSsid: String,
+    onConfirm: (String, String?, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
     var bssid by remember { mutableStateOf(initialBssid) }
+    var ssid by remember { mutableStateOf(initialSsid) }
     val wifiManager = remember<WifiManager> { WifiManager() }
 
     AlertDialog(
@@ -506,6 +571,28 @@ private fun HomeDialog(
                 )
                 
                 OutlinedTextField(
+                    value = ssid,
+                    onValueChange = { ssid = it },
+                    label = { Text("Wi-Fi Name / SSID (Optional)") },
+                    placeholder = { Text("Home Network") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                    trailingIcon = {
+                        IconButton(onClick = {
+                            haptic.clickFeedback()
+                            val current = wifiManager.getCurrentSSID()
+                            if (current != null) {
+                                ssid = current
+                                if (name.isBlank()) name = current
+                            }
+                        }) {
+                            Icon(Icons.Default.Wifi, contentDescription = "Get current Wi-Fi name")
+                        }
+                    }
+                )
+
+                OutlinedTextField(
                     value = bssid,
                     onValueChange = { bssid = it },
                     label = { Text("Wi-Fi BSSID (Optional)") },
@@ -519,12 +606,12 @@ private fun HomeDialog(
                             val current = wifiManager.getCurrentBSSID()
                             if (current != null) bssid = current
                         }) {
-                            Icon(Icons.Default.Wifi, contentDescription = "Get current BSSID")
+                            Icon(Icons.Default.Router, contentDescription = "Get current BSSID")
                         }
                     }
                 )
                 
-                if (bssid.isNotBlank()) {
+                if (bssid.isNotBlank() || ssid.isNotBlank()) {
                     Text(
                         "App will switch to this home when this Wi-Fi is detected.",
                         style = MaterialTheme.typography.labelSmall,
@@ -537,7 +624,7 @@ private fun HomeDialog(
             TextButton(
                 onClick = { 
                     if (name.isNotBlank()) {
-                        onConfirm(name.trim(), bssid.trim().ifBlank { null }) 
+                        onConfirm(name.trim(), bssid.trim().ifBlank { null }, ssid.trim().ifBlank { null }) 
                     }
                 },
                 enabled = name.isNotBlank()

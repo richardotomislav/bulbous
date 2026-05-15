@@ -73,7 +73,7 @@ class BulbousProtocol(
 
     override suspend fun sendCommand(ip: String, method: String, params: JsonObject?): Result<WizResponse> {
         val requestId = getNextId()
-        val request = WizRequest(method = method, id = requestId, params = params)
+        val request = WizRequest(method = method, id = requestId, params = params ?: kotlinx.serialization.json.buildJsonObject {})
         val payload = json.encodeToString(WizRequest.serializer(), request).toByteArray()
         
         val socket = socketPool.getSocket()
@@ -169,7 +169,7 @@ class BulbousProtocol(
         ip: String, method: String, params: JsonObject?
     ): Result<WizResponse> {
         val requestId = getNextId()
-        val request = WizRequest(method = method, id = requestId, params = params)
+        val request = WizRequest(method = method, id = requestId, params = params ?: kotlinx.serialization.json.buildJsonObject {})
         val payload = json.encodeToString(WizRequest.serializer(), request).toByteArray()
         
         val socket = socketPool.getSocket()

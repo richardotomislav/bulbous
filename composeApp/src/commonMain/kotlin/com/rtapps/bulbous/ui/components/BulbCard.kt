@@ -76,20 +76,6 @@ fun BulbCard(
     modifier: Modifier = Modifier
 ) {
     val scope = rememberCoroutineScope()
-    val sliderInteractionSource = remember { MutableInteractionSource() }
-    val isDragged by sliderInteractionSource.collectIsDraggedAsState()
-    
-    // Local state for smooth slider dragging and to prevent snap-back
-    var localDimming by remember(bulb.mac) { mutableIntStateOf(bulb.dimming) }
-    var lastInteractionMillis by remember { mutableLongStateOf(0L) }
-    
-    // Update local state when bulb state changes, but only if not interacting
-    LaunchedEffect(bulb.dimming) {
-        if (!isDragged) {
-            localDimming = bulb.dimming
-        }
-    }
-    
     var showMenu by remember { mutableStateOf(false) }
     
     val glowAlpha by animateFloatAsState(
@@ -295,37 +281,13 @@ fun BulbCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
-                    Spacer(modifier = Modifier.weight(1f))
-                    if (bulb.state) {
-                        Text(
-                            text = "${localDimming}%",
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = FontWeight.Black,
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
                 }
-
-                Slider(
-                    value = localDimming.toFloat(),
-                    onValueChange = { value ->
-                        val newValue = value.toInt()
-                        if (localDimming != newValue) {
-                            haptic.lightFeedback()
-                        }
-                        localDimming = newValue
-                        lastInteractionMillis = com.rtapps.bulbous.util.currentTimeMillis()
-                        onBrightnessChange(newValue)
-                    },
-                    valueRange = 10f..100f,
-                    enabled = bulb.isOnline && bulb.state,
-                    interactionSource = sliderInteractionSource,
-                    colors = SliderDefaults.colors(
-                        thumbColor = MaterialTheme.colorScheme.primary,
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
+                
+                BulbBrightnessSlider(
+                    bulbDimming = bulb.dimming,
+                    isOnline = bulb.isOnline,
+                    isStateOn = bulb.state,
+                    onBrightnessChange = onBrightnessChange
                 )
             }
         }
@@ -373,7 +335,59 @@ private fun getSignalColor(strength: SignalStrength): Color {
         SignalStrength.FAIR -> Color(0xFF9E9E9E)
         SignalStrength.WEAK -> Color(0xFFF44336)
     }
+}@Composable
+private fun BulbBrightnessSlider(
+    bulbDimming: Int,
+    isOnline: Boolean,
+    isStateOn: Boolean,
+    onBrightnessChange: (Int) -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val isDragged by interactionSource.collectIsDraggedAsState()
+    var localDimming by remember(bulbDimming) { mutableIntStateOf(bulbDimming) }
+
+    LaunchedEffect(bulbDimming) {
+        if (!isDragged) {
+            localDimming = bulbDimming
+        }
+    }
+
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Spacer(modifier = Modifier.weight(1f))
+            if (isStateOn) {
+                Text(
+                    text = "${localDimming}%",
+                    style = MaterialTheme.typography.labelLarge,
+                    fontWeight = FontWeight.Black,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+        }
+
+        Slider(
+            value = localDimming.toFloat(),
+            onValueChange = { value ->
+                val newValue = value.toInt()
+                if (localDimming != newValue) {
+                    haptic.lightFeedback()
+                }
+                localDimming = newValue
+                onBrightnessChange(newValue)
+            },
+            valueRange = 10f..100f,
+            enabled = isOnline && isStateOn,
+            interactionSource = interactionSource,
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
 }
-
-
 

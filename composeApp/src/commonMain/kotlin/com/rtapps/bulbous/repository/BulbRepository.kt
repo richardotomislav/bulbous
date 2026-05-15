@@ -606,10 +606,17 @@ class BulbRepository(
                     val settings = _settings.value
                     if (settings.autoSwitchHome) {
                         val currentBssid = wifiManager.getCurrentBSSID()
-                        if (currentBssid != null) {
-                            val matchedHome = settings.homes.find { it.bssid?.equals(currentBssid, ignoreCase = true) == true }
+                        val currentSsid = wifiManager.getCurrentSSID()
+                        
+                        if (currentBssid != null || currentSsid != null) {
+                            val matchedHome = settings.homes.find { home ->
+                                val bssidMatch = currentBssid != null && home.bssid?.equals(currentBssid, ignoreCase = true) == true
+                                val ssidMatch = currentSsid != null && home.ssid?.equals(currentSsid, ignoreCase = true) == true
+                                bssidMatch || ssidMatch
+                            }
+                            
                             if (matchedHome != null && matchedHome.id != settings.activeHomeId) {
-                                logger.i("HomeDetection", "Auto-switching home to ${matchedHome.name} based on BSSID: $currentBssid")
+                                logger.i("HomeDetection", "Auto-switching home to ${matchedHome.name} based on Wi-Fi (BSSID: $currentBssid, SSID: $currentSsid)")
                                 updateSettings(settings.copy(activeHomeId = matchedHome.id))
                             }
                         }
