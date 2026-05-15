@@ -106,31 +106,6 @@ fun SettingsScreen(
                 }
             }
 
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(Res.string.networking),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
-                    SettingsItem(
-                        title = stringResource(Res.string.mesh_networking),
-                        subtitle = stringResource(Res.string.mesh_networking_description),
-                        trailing = {
-                            val enableMesh by themeViewModel.enableMeshNetworking.collectAsState()
-                            Switch(
-                                checked = enableMesh,
-                                onCheckedChange = { themeViewModel.setEnableMeshNetworking(it) }
-                            )
-                        }
-                    )
-                }
-            }
 
             ElevatedCard(
                 modifier = Modifier

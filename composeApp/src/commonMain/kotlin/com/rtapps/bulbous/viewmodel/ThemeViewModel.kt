@@ -21,8 +21,6 @@ class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewMod
     private val _followSystem = MutableStateFlow(true)
     val followSystem: StateFlow<Boolean> = _followSystem.asStateFlow()
     
-    private val _enableMeshNetworking = MutableStateFlow(false)
-    val enableMeshNetworking: StateFlow<Boolean> = _enableMeshNetworking.asStateFlow()
 
     init {
         // Load settings from persistence
@@ -30,7 +28,7 @@ class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewMod
             persistence?.loadSettings()?.onSuccess { settings ->
                 _darkTheme.value = settings.darkTheme
                 _followSystem.value = settings.followSystem
-                _enableMeshNetworking.value = settings.enableMeshNetworking
+                // Mesh setting removed
             }
         }
     }
@@ -62,13 +60,6 @@ class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewMod
         saveSettings()
     }
     
-    /**
-     * Toggle "Enable Mesh Networking" setting.
-     */
-    fun setEnableMeshNetworking(enabled: Boolean) {
-        _enableMeshNetworking.value = enabled
-        saveSettings()
-    }
 
     /**
      * Reset theme to default (System Follow).
@@ -76,7 +67,6 @@ class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewMod
     fun resetToDefault() {
         _darkTheme.value = false
         _followSystem.value = true
-        _enableMeshNetworking.value = false
         saveSettings()
     }
 
@@ -86,7 +76,6 @@ class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewMod
                 AppSettings(
                     darkTheme = _darkTheme.value,
                     followSystem = _followSystem.value,
-                    enableMeshNetworking = _enableMeshNetworking.value
                 )
             )
         }

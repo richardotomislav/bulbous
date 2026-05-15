@@ -87,8 +87,6 @@
     
     <!-- Networking -->
     <string name="networking">Networking</string>
-    <string name="mesh_networking">Mesh Networking</string>
-    <string name="mesh_networking_description">Enable automatic bulb grouping and group-wide commands. Not recommended for standard home networks.</string>
 
     <!-- Setup Screen -->
     <string name="setup">Setup</string>

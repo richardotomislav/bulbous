@@ -30,9 +30,6 @@ object WizConstants {
     const val SLIDER_THROTTLE_MS = 100L
     const val GLOBAL_THROTTLE_MS = 100L
 
-    // Mesh network constants
-    const val MAX_BULBS_PER_GROUP = 10
-    const val AUTO_MESH_GROUP = "auto_mesh"
 
     // Discovery constants
     const val DISCOVERY_ATTEMPTS = 500

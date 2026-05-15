@@ -3,7 +3,6 @@ package com.rtapps.bulbous.repository
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.model.WizResponse
-import com.rtapps.bulbous.network.MeshNetworkManager
 import com.rtapps.bulbous.protocol.BulbousProtocol
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.protocol.core.WizDiscovery
@@ -40,7 +39,6 @@ class BulbRepository(
     private val _bulbUpdates = MutableSharedFlow<WizBulb>(extraBufferCapacity = 100)
     private val _settings = MutableStateFlow(com.rtapps.bulbous.model.AppSettings())
     private val _isScanning = MutableStateFlow(false)
-    private val meshNetworkManager = MeshNetworkManager(protocolCore as? BulbousProtocol ?: BulbousProtocol())
     private val wifiManager = com.rtapps.bulbous.network.WifiManager()
     
     // For backward compatibility
@@ -312,9 +310,7 @@ class BulbRepository(
             if (res.isSuccess) {
                 // All bulbs loaded from storage start as offline until verified
                 _bulbs.value = res.getOrThrow().map { it.copy(isOnline = false) }
-                if (_settings.value.enableMeshNetworking) {
-                    meshNetworkManager.syncWithBulbs(_bulbs.value)
-                }
+                // Mesh sync removed
             }
             res
         } catch (e: Exception) {
@@ -376,9 +372,7 @@ class BulbRepository(
                         }
                     }
                     
-                    if (_settings.value.enableMeshNetworking) {
-                        meshNetworkManager.discoverMeshNetworks(_bulbs.value)
-                    }
+                    // Mesh discovery removed
                     
                     // Persist bulbs found during discovery
                     saveAllBulbs(_bulbs.value)
@@ -417,9 +411,6 @@ class BulbRepository(
     
     private suspend fun updateInternal(action: (List<WizBulb>) -> List<WizBulb>) {
         _bulbs.update(action)
-        if (_settings.value.enableMeshNetworking) {
-            meshNetworkManager.syncWithBulbs(_bulbs.value)
-        }
     }
 
     private fun scheduleResponsivePoll(mac: String) {
@@ -577,13 +568,6 @@ class BulbRepository(
     }
     
     // Mesh network methods
-    suspend fun getMeshGroups(): Result<Map<String, List<WizBulb>>> = meshNetworkManager.getAllGroups()
-    suspend fun createMeshGroup(groupId: String, bulbs: List<WizBulb>): Result<Unit> = meshNetworkManager.createGroup(groupId, bulbs)
-    suspend fun removeMeshGroup(groupId: String): Result<Unit> = meshNetworkManager.removeGroup(groupId)
-    suspend fun addBulbToMeshGroup(groupId: String, bulb: WizBulb): Result<Unit> = meshNetworkManager.addBulbToGroup(groupId, bulb)
-    suspend fun removeBulbFromMeshGroup(groupId: String, bulbMac: String): Result<Unit> = meshNetworkManager.removeBulbFromGroup(groupId, bulbMac)
-    suspend fun getMeshGroupForBulb(bulbMac: String): Result<String?> = meshNetworkManager.getGroupForBulb(bulbMac)
-    suspend fun sendMeshGroupCommand(groupId: String, method: String, params: Map<String, Any>): Result<Unit> = meshNetworkManager.sendGroupCommand(groupId, method, params)
     
     init {
         repositoryScope.launch {
