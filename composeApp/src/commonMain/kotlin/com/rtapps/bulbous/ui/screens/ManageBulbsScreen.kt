@@ -48,6 +48,7 @@ fun ManageBulbsScreen(
     onBack: () -> Unit
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
+    val physicalBulbs = remember(bulbs) { bulbs.filter { !it.mac.startsWith("group_") } }
     val settings by viewModel.repository.settings.collectAsState()
     val activeHomeId = settings.activeHomeId
     val homes = settings.homes
@@ -149,8 +150,8 @@ fun ManageBulbsScreen(
 
             items(homes, key = { it.id }) { home ->
                 val isActive = home.id == activeHomeId
-                val bulbCount = bulbs.count { it.homeId == home.id }
-                val onlineCount = bulbs.count { it.homeId == home.id && it.isOnline }
+                val bulbCount = physicalBulbs.count { it.homeId == home.id }
+                val onlineCount = physicalBulbs.count { it.homeId == home.id && it.isOnline }
 
                 HomeCard(
                     home = home,
@@ -222,7 +223,7 @@ fun ManageBulbsScreen(
                 SectionLabel(stringResource(Res.string.all_bulbs), Icons.Default.Lightbulb)
             }
 
-            if (bulbs.isEmpty()) {
+            if (physicalBulbs.isEmpty()) {
                 item {
                     Text(
                         text = stringResource(Res.string.no_bulbs_found_description),
@@ -233,7 +234,7 @@ fun ManageBulbsScreen(
                 }
             } else {
                 items(
-                    items = bulbs.sortedWith(
+                    items = physicalBulbs.sortedWith(
                         compareByDescending<WizBulb> { it.isOnline }
                             .thenBy { it.homeId }
                             .thenBy { it.displayName }
@@ -318,7 +319,7 @@ fun ManageBulbsScreen(
             onDismissRequest = { deletingHome = null },
             title = { Text(stringResource(Res.string.delete_home)) },
             text = {
-                val count = bulbs.count { it.homeId == home.id }
+                val count = physicalBulbs.count { it.homeId == home.id }
                 val moveHint = if (count > 0) stringResource(Res.string.move_bulbs_hint, count, stringResource(Res.string.my_home)) else ""
                 Text(stringResource(Res.string.delete_home_confirm, home.name, moveHint))
             },
@@ -388,7 +389,7 @@ fun ManageBulbsScreen(
     }
 
     if (showCreateGroupDialog) {
-        val homeBulbs = bulbs.filter { it.homeId == activeHomeId && !it.mac.startsWith("group_") }
+        val homeBulbs = physicalBulbs.filter { it.homeId == activeHomeId }
         GroupDialog(
             bulbs = homeBulbs,
             onConfirm = { name, macs, icon ->
