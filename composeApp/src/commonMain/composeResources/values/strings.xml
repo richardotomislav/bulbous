@@ -110,7 +110,7 @@
     <string name="welcome_description">Control your WiZ lights directly from your device. No cloud, just fast local control.</string>
     <string name="get_started">Get Started</string>
     <string name="discovery_progress">Discovery in progress…</string>
-    <string name="bulbs_found_count">Found %d bulbs</string>
+    <string name="bulbs_found_count">Found %s bulbs</string>
     <string name="continue_to_app">Continue to App</string>
     <string name="skip_onboarding">Skip</string>
     <string name="scanning_with_ip">Scanning: %s</string>

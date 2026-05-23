@@ -10,6 +10,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Lightbulb
+import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.BulbIconType
+import com.rtapps.bulbous.ui.components.RenameDialog
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -111,7 +115,7 @@ fun ScanningScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Log Terminal
+            // Log Terminal or Discovered Bulb List
             Box(
                 modifier = Modifier
                     .weight(1f)
@@ -120,20 +124,107 @@ fun ScanningScreen(
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .padding(12.dp)
             ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    items(logs) { log ->
-                        Text(
-                            text = log,
-                            style = MaterialTheme.typography.bodySmall.copy(
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 12.sp
-                            ),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 2.dp)
-                        )
+                if (isDiscovering) {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        items(logs) { log ->
+                            Text(
+                                text = log,
+                                style = MaterialTheme.typography.bodySmall.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 12.sp
+                                ),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 2.dp)
+                            )
+                        }
+                    }
+                } else {
+                    // Show discovered bulbs list so the user can rename/flash them before finishing
+                    if (bulbs.isEmpty()) {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.no_bulbs_discovered),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    } else {
+                        var renamingBulb by remember { mutableStateOf<WizBulb?>(null) }
+                        
+                        LazyColumn(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            items(bulbs, key = { it.mac }) { bulb ->
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(12.dp),
+                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(
+                                                text = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
+                                                style = MaterialTheme.typography.bodyLarge,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                            Text(
+                                                text = "${bulb.ip} • ${bulb.mac}",
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        
+                                        IconButton(
+                                            onClick = { 
+                                                haptic.clickFeedback()
+                                                viewModel.flashBulb(bulb.ip)
+                                            }
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Default.Lightbulb,
+                                                contentDescription = stringResource(Res.string.flash_bulb),
+                                                tint = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
+                                        
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        
+                                        Button(
+                                            onClick = { 
+                                                haptic.clickFeedback()
+                                                renamingBulb = bulb
+                                            },
+                                            shape = RoundedCornerShape(8.dp)
+                                        ) {
+                                            Text(stringResource(Res.string.rename))
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        renamingBulb?.let { bulb ->
+                            RenameDialog(
+                                initialName = bulb.alias.ifBlank { bulb.displayName },
+                                initialIconType = bulb.iconType,
+                                onConfirm = { newName, iconType ->
+                                    viewModel.renameSetupBulb(bulb.mac, newName, iconType)
+                                    renamingBulb = null
+                                },
+                                onDismiss = { renamingBulb = null }
+                            )
+                        }
                     }
                 }
             }
@@ -141,7 +232,7 @@ fun ScanningScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             Text(
-                text = stringResource(Res.string.bulbs_found_count, bulbs.size),
+                text = stringResource(Res.string.bulbs_found_count, bulbs.size.toString()),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onBackground

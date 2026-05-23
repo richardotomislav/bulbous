@@ -448,6 +448,21 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         }
     }
 
+    /**
+     * Rename a bulb in the setup discovery list before saving it to the repository.
+     */
+    fun renameSetupBulb(mac: String, newName: String, iconType: BulbIconType) {
+        _discoveredSetupBulbs.update { current ->
+            current.map {
+                if (it.mac == mac) {
+                    it.copy(alias = newName, iconType = iconType)
+                } else {
+                    it
+                }
+            }
+        }
+    }
+
     // ── Global Actions ───────────────────────────────────────────────
 
     fun toggleAll(targetState: Boolean? = null) {
