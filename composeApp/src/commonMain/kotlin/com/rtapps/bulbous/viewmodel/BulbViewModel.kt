@@ -13,10 +13,12 @@ import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.protocol.BulbousProtocol
 import com.rtapps.bulbous.protocol.core.WizDiscovery
+import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.repository.core.BulbStoragePersistenceAdapter
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.serialization.json.*
 import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
@@ -752,6 +754,58 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 log.e("BulbViewModel", "Failed to delete group", null, e)
+            }
+        }
+    }
+
+    fun flashBulb(ip: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                log.i("BulbViewModel", "Flashing bulb at $ip")
+                val control = repository.protocolCore as? WizBulbControl
+                val getPilotResult = repository.protocolCore.getPilot(ip)
+                if (getPilotResult.isSuccess) {
+                    val response = getPilotResult.getOrThrow()
+                    val result = response.result
+                    if (result != null) {
+                        val currentState = result["state"]?.jsonPrimitive?.boolean ?: false
+                        val currentDimming = result["dimming"]?.jsonPrimitive?.int ?: 100
+                        
+                        if (currentState) {
+                            val tempDimming = if (currentDimming > 50) 10 else 100
+                            control?.setBrightness(ip, tempDimming)
+                            delay(600)
+                            control?.setBrightness(ip, currentDimming)
+                        } else {
+                            control?.turnOn(ip, 50)
+                            delay(600)
+                            control?.turnOff(ip)
+                        }
+                    } else {
+                        control?.pulse(ip, -50, 500)
+                    }
+                } else {
+                    control?.pulse(ip, -50, 500)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.w("BulbViewModel", "Failed to flash bulb at $ip: ${e.message}")
+            }
+        }
+    }
+
+    fun updateHomeOrder(homeId: String, newOrder: List<String>) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                val updatedHomes = current.homes.map {
+                    if (it.id == homeId) it.copy(customOrder = newOrder) else it
+                }
+                repository.updateSettings(current.copy(homes = updatedHomes))
+                log.i("BulbViewModel", "Updated custom order for home $homeId")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to update home order", null, e)
             }
         }
     }

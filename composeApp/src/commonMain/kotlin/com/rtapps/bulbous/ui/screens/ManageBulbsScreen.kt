@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -33,18 +34,16 @@ import androidx.compose.foundation.border
 import bulbous.composeapp.generated.resources.*
 
 /**
- * Screen for managing bulbs and homes.
- * Allows users to:
- * - View all known bulbs (online and offline)
- * - Forget/remove individual bulbs
- * - Create, rename, and delete homes
- * - Move bulbs between homes
- * - Switch the active home
+ * Merged screen for managing and setting up bulbs, groups, and homes.
+ * Features a tabbed layout:
+ * - Manage Tab: switch homes, manage groups, reorder/delete bulbs.
+ * - Add Bulbs Tab: manually add bulbs by IP, scan network, flash to identify, and rename before adding.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ManageBulbsScreen(
     viewModel: BulbViewModel,
+    startOnAddTab: Boolean = false,
     onBack: () -> Unit
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
@@ -52,13 +51,25 @@ fun ManageBulbsScreen(
     val settings by viewModel.repository.settings.collectAsState()
     val activeHomeId = settings.activeHomeId
     val homes = settings.homes
+    val activeHome = remember(homes, activeHomeId) { homes.find { it.id == activeHomeId } }
+    val customOrder = activeHome?.customOrder ?: emptyList()
+
+    val discoveredBulbs by viewModel.discoveredSetupBulbs.collectAsState()
+    val isDiscovering by viewModel.isDiscovering.collectAsState()
+
+    var activeTab by remember { mutableStateOf(if (startOnAddTab) 1 else 0) }
 
     var showCreateHomeDialog by remember { mutableStateOf(false) }
     var showCreateGroupDialog by remember { mutableStateOf(false) }
+    var showReorderDialog by remember { mutableStateOf(false) }
     var editingHome by remember { mutableStateOf<WizHome?>(null) }
     var deletingHome by remember { mutableStateOf<WizHome?>(null) }
     var deletingGroupId by remember { mutableStateOf<String?>(null) }
     var movingBulb by remember { mutableStateOf<WizBulb?>(null) }
+    
+    // Add bulb renaming prompt state
+    var pendingAddBulb by remember { mutableStateOf<WizBulb?>(null) }
+    var manualIp by remember { mutableStateOf("") }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -68,7 +79,7 @@ fun ManageBulbsScreen(
             LargeTopAppBar(
                 title = { 
                     Text(
-                        text = stringResource(Res.string.manage_title),
+                        text = stringResource(Res.string.setup_bulbs),
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -88,180 +99,330 @@ fun ManageBulbsScreen(
         },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        LazyColumn(
+        Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-            contentPadding = PaddingValues(vertical = 16.dp)
         ) {
-            // One UI Content area
-
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .padding(12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            stringResource(Res.string.auto_switch_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Text(
-                            stringResource(Res.string.auto_switch_description),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    Switch(
-                        checked = settings.autoSwitchHome,
-                        onCheckedChange = { 
-                            haptic.clickFeedback()
-                            viewModel.updateSettings(settings.copy(autoSwitchHome = it))
-                        }
-                    )
-                }
-            }
-
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionLabel(stringResource(Res.string.homes), Icons.Default.Home)
-                    TextButton(onClick = {
+            TabRow(
+                selectedTabIndex = activeTab,
+                containerColor = MaterialTheme.colorScheme.background,
+                contentColor = MaterialTheme.colorScheme.primary
+            ) {
+                Tab(
+                    selected = activeTab == 0,
+                    onClick = {
                         haptic.clickFeedback()
-                        showCreateHomeDialog = true
-                    }) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(Res.string.new_home))
-                    }
-                }
-            }
-
-            items(homes, key = { it.id }) { home ->
-                val isActive = home.id == activeHomeId
-                val bulbCount = physicalBulbs.count { it.homeId == home.id }
-                val onlineCount = physicalBulbs.count { it.homeId == home.id && it.isOnline }
-
-                HomeCard(
-                    home = home,
-                    isActive = isActive,
-                    bulbCount = bulbCount,
-                    onlineCount = onlineCount,
-                    onSelect = {
+                        activeTab = 0
+                    },
+                    text = { Text(stringResource(Res.string.tab_manage)) }
+                )
+                Tab(
+                    selected = activeTab == 1,
+                    onClick = {
                         haptic.clickFeedback()
-                        viewModel.setActiveHome(home.id)
+                        activeTab = 1
                     },
-                    onEdit = {
-                        haptic.lightFeedback()
-                        editingHome = home
-                    },
-                    onDelete = if (home.id != "default") {
-                        {
-                            haptic.mediumFeedback()
-                            deletingHome = home
-                        }
-                    } else null
+                    text = { Text(stringResource(Res.string.tab_add_bulbs)) }
                 )
             }
 
-            // -- Groups Section --
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SectionLabel(stringResource(Res.string.groups), Icons.Default.Folder)
-                    TextButton(onClick = {
-                        haptic.clickFeedback()
-                        showCreateGroupDialog = true
-                    }) {
-                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(stringResource(Res.string.new_group))
+            if (activeTab == 0) {
+                // Tab 0: Manage homes, groups, and all bulbs
+                val homeBulbs = remember(physicalBulbs, activeHomeId) {
+                    physicalBulbs.filter { it.homeId == activeHomeId }
+                }
+                val sortedHomeBulbs = remember(homeBulbs, customOrder) {
+                    if (customOrder.isEmpty()) {
+                        homeBulbs.sortedWith(
+                            compareByDescending<WizBulb> { it.isOnline }
+                                .thenBy { it.displayName }
+                        )
+                    } else {
+                        val orderMap = customOrder.withIndex().associate { it.value to it.index }
+                        homeBulbs.sortedWith(
+                            compareBy<WizBulb> { orderMap[it.mac] ?: Int.MAX_VALUE }
+                                .thenByDescending { it.isOnline }
+                                .thenBy { it.displayName }
+                        )
                     }
                 }
-            }
 
-            val homeGroups = settings.groups.filter { it.homeId == activeHomeId }
-            if (homeGroups.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(Res.string.no_groups_found),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp)
+                ) {
+                    item {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(Res.string.auto_switch_title),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    fontWeight = FontWeight.Bold
+                                )
+                                Text(
+                                    stringResource(Res.string.auto_switch_description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = settings.autoSwitchHome,
+                                onCheckedChange = { 
+                                    haptic.clickFeedback()
+                                    viewModel.updateSettings(settings.copy(autoSwitchHome = it))
+                                }
+                            )
+                        }
+                    }
+
+                    item {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SectionLabel(stringResource(Res.string.homes), Icons.Default.Home)
+                            TextButton(onClick = {
+                                haptic.clickFeedback()
+                                showCreateHomeDialog = true
+                            }) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(Res.string.new_home))
+                            }
+                        }
+                    }
+
+                    items(homes, key = { it.id }) { home ->
+                        val isActive = home.id == activeHomeId
+                        val bulbCount = physicalBulbs.count { it.homeId == home.id }
+                        val onlineCount = physicalBulbs.count { it.homeId == home.id && it.isOnline }
+
+                        HomeCard(
+                            home = home,
+                            isActive = isActive,
+                            bulbCount = bulbCount,
+                            onlineCount = onlineCount,
+                            onSelect = {
+                                haptic.clickFeedback()
+                                viewModel.setActiveHome(home.id)
+                            },
+                            onEdit = {
+                                haptic.lightFeedback()
+                                editingHome = home
+                            },
+                            onDelete = if (home.id != "default") {
+                                {
+                                    haptic.mediumFeedback()
+                                    deletingHome = home
+                                }
+                            } else null
+                        )
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SectionLabel(stringResource(Res.string.groups), Icons.Default.Folder)
+                            TextButton(onClick = {
+                                haptic.clickFeedback()
+                                showCreateGroupDialog = true
+                            }) {
+                                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(Res.string.new_group))
+                            }
+                        }
+                    }
+
+                    val homeGroups = settings.groups.filter { it.homeId == activeHomeId }
+                    if (homeGroups.isEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(Res.string.no_groups_found),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    } else {
+                        items(homeGroups, key = { it.id }) { group ->
+                            GroupCard(
+                                group = group,
+                                onDelete = {
+                                    haptic.mediumFeedback()
+                                    deletingGroupId = group.id
+                                }
+                            )
+                        }
+                    }
+
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SectionLabel(stringResource(Res.string.all_bulbs), Icons.Default.Lightbulb)
+                            TextButton(onClick = {
+                                haptic.clickFeedback()
+                                showReorderDialog = true
+                            }) {
+                                Icon(Icons.Default.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text(stringResource(Res.string.reorder_bulbs))
+                            }
+                        }
+                    }
+
+                    if (physicalBulbs.isEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(Res.string.no_bulbs_found_description),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    } else {
+
+                        items(sortedHomeBulbs, key = { it.mac }) { bulb ->
+                            val homeName = homes.find { it.id == bulb.homeId }?.name ?: stringResource(Res.string.unknown)
+                            ManagedBulbCard(
+                                bulb = bulb,
+                                homeName = homeName,
+                                onRename = {
+                                    haptic.lightFeedback()
+                                    viewModel.requestRename(bulb.mac)
+                                },
+                                onForget = {
+                                    haptic.mediumFeedback()
+                                    viewModel.removeBulbFromMain(bulb.mac)
+                                },
+                                onMoveHome = {
+                                    haptic.lightFeedback()
+                                    movingBulb = bulb
+                                }
+                            )
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(32.dp)) }
                 }
             } else {
-                items(homeGroups, key = { it.id }) { group ->
-                    GroupCard(
-                        group = group,
-                        onDelete = {
-                            haptic.mediumFeedback()
-                            deletingGroupId = group.id
+                // Tab 1: Setup/Add Bulbs
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                    contentPadding = PaddingValues(vertical = 16.dp)
+                ) {
+                    item {
+                        SectionLabel(stringResource(Res.string.manual_add), Icons.Default.Add)
+                    }
+
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(12.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                OutlinedTextField(
+                                    value = manualIp,
+                                    onValueChange = { manualIp = it },
+                                    label = { Text(stringResource(Res.string.ip_address)) },
+                                    modifier = Modifier.weight(1f),
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(8.dp)
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Button(
+                                    onClick = { 
+                                        haptic.clickFeedback()
+                                        viewModel.addBulbByIp(manualIp)
+                                        manualIp = ""
+                                    },
+                                    enabled = manualIp.isNotBlank() && !isDiscovering,
+                                    shape = RoundedCornerShape(8.dp)
+                                ) {
+                                    if (isDiscovering && manualIp.isBlank()) {
+                                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Text(stringResource(Res.string.add))
+                                    }
+                                }
+                            }
                         }
-                    )
-                }
-            }
+                    }
 
-            // -- Bulbs Section --
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                SectionLabel(stringResource(Res.string.all_bulbs), Icons.Default.Lightbulb)
-            }
-
-            if (physicalBulbs.isEmpty()) {
-                item {
-                    Text(
-                        text = stringResource(Res.string.no_bulbs_found_description),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(vertical = 8.dp)
-                    )
-                }
-            } else {
-                items(
-                    items = physicalBulbs.sortedWith(
-                        compareByDescending<WizBulb> { it.isOnline }
-                            .thenBy { it.homeId }
-                            .thenBy { it.displayName }
-                    ),
-                    key = { it.mac }
-                ) { bulb ->
-                    val homeName = homes.find { it.id == bulb.homeId }?.name ?: stringResource(Res.string.unknown)
-                    ManagedBulbCard(
-                        bulb = bulb,
-                        homeName = homeName,
-                        onRename = {
-                            haptic.lightFeedback()
-                            viewModel.requestRename(bulb.mac)
-                        },
-                        onForget = {
-                            haptic.mediumFeedback()
-                            viewModel.removeBulbFromMain(bulb.mac)
-                        },
-                        onMoveHome = {
-                            haptic.lightFeedback()
-                            movingBulb = bulb
+                    item {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            SectionLabel(stringResource(Res.string.discovered_bulbs), Icons.Default.Search)
+                            TextButton(
+                                onClick = { 
+                                    haptic.mediumFeedback()
+                                    viewModel.setupDiscovery() 
+                                },
+                                enabled = !isDiscovering
+                            ) {
+                                if (isDiscovering) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+                                Text(stringResource(Res.string.scan_for_bulbs))
+                            }
                         }
-                    )
+                    }
+
+                    if (discoveredBulbs.isEmpty()) {
+                        item {
+                            Text(
+                                text = if (isDiscovering) stringResource(Res.string.searching) else stringResource(Res.string.no_bulbs_discovered),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 8.dp)
+                            )
+                        }
+                    } else {
+                        items(discoveredBulbs, key = { it.mac }) { bulb ->
+                            SetupBulbItem(
+                                bulb = bulb,
+                                onAction = { pendingAddBulb = bulb },
+                                onFlash = { viewModel.flashBulb(bulb.ip) }
+                            )
+                        }
+                    }
+
+                    item { Spacer(modifier = Modifier.height(32.dp)) }
                 }
             }
-
-            item { Spacer(modifier = Modifier.height(32.dp)) }
         }
     }
 
@@ -282,6 +443,54 @@ fun ManageBulbsScreen(
                 }
             )
         }
+    }
+
+    // Dialog for renaming/customizing when adding a new bulb
+    pendingAddBulb?.let { bulb ->
+        AddBulbDialog(
+            initialName = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
+            initialIconType = bulb.iconType,
+            onConfirm = { newName, newIcon ->
+                viewModel.addBulbToMain(bulb.copy(alias = newName, iconType = newIcon))
+                pendingAddBulb = null
+            },
+            onFlash = {
+                viewModel.flashBulb(bulb.ip)
+            },
+            onDismiss = {
+                pendingAddBulb = null
+            }
+        )
+    }
+
+    if (showReorderDialog) {
+        val homeBulbs = physicalBulbs.filter { it.homeId == activeHomeId }
+        val homeGroups = settings.groups.filter { it.homeId == activeHomeId }
+        val allReorderItems = remember(homeBulbs, homeGroups, customOrder) {
+            val combined = (homeGroups.map { WizBulb(ip = "", mac = it.id, alias = it.name, iconType = it.iconType) } + homeBulbs)
+            if (customOrder.isEmpty()) {
+                combined.sortedWith(
+                    compareByDescending<WizBulb> { it.mac.startsWith("group_") }
+                        .thenBy { it.displayName }
+                )
+            } else {
+                val orderMap = customOrder.withIndex().associate { it.value to it.index }
+                combined.sortedWith(
+                    compareBy<WizBulb> { orderMap[it.mac] ?: Int.MAX_VALUE }
+                        .thenByDescending { it.isOnline }
+                        .thenBy { it.displayName }
+                )
+            }
+        }
+
+        ReorderDialog(
+            items = allReorderItems,
+            onConfirm = { newOrder ->
+                viewModel.updateHomeOrder(activeHomeId, newOrder)
+                showReorderDialog = false
+            },
+            onDismiss = { showReorderDialog = false }
+        )
     }
 
     if (showCreateHomeDialog) {
@@ -470,7 +679,6 @@ private fun HomeCard(
             modifier = Modifier.padding(16.dp).fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Active indicator
             Box(
                 modifier = Modifier
                     .size(8.dp)
@@ -549,7 +757,6 @@ private fun ManagedBulbCard(
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            // Online status indicator
             Box(
                 modifier = Modifier
                     .size(10.dp)
@@ -644,7 +851,7 @@ private fun HomeDialog(
     var name by remember { mutableStateOf(initialName) }
     var bssid by remember { mutableStateOf(initialBssid) }
     var ssid by remember { mutableStateOf(initialSsid) }
-    val wifiManager = remember<WifiManager> { WifiManager() }
+    val wifiManager = remember { WifiManager() }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -953,4 +1160,268 @@ private fun getGroupIconPainter(iconType: BulbIconType) = when (iconType) {
     BulbIconType.DESK -> painterResource(Res.drawable.ic_bulb_desk)
     BulbIconType.WALL -> painterResource(Res.drawable.ic_bulb_wall)
     BulbIconType.STRIP -> painterResource(Res.drawable.ic_bulb_strip)
+}
+
+@Composable
+private fun SetupBulbItem(
+    bulb: WizBulb,
+    onAction: () -> Unit,
+    onFlash: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
+                    style = MaterialTheme.typography.bodyLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = "${bulb.ip} • ${bulb.mac}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            
+            IconButton(
+                onClick = { 
+                    haptic.clickFeedback()
+                    onFlash()
+                }
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Lightbulb,
+                    contentDescription = stringResource(Res.string.flash_bulb),
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(8.dp))
+            
+            Button(
+                onClick = { 
+                    haptic.clickFeedback()
+                    onAction() 
+                },
+                shape = RoundedCornerShape(8.dp)
+            ) {
+                Text(stringResource(Res.string.add))
+            }
+        }
+    }
+}
+
+@Composable
+fun AddBulbDialog(
+    initialName: String,
+    initialIconType: BulbIconType = BulbIconType.STANDARD,
+    onConfirm: (String, BulbIconType) -> Unit,
+    onFlash: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf(initialName) }
+    var selectedIcon by remember { mutableStateOf(initialIconType) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(Res.string.add_bulb),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Button(
+                    onClick = {
+                        haptic.clickFeedback()
+                        onFlash()
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Lightbulb, contentDescription = null)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(stringResource(Res.string.flash_bulb))
+                }
+
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(Res.string.bulb_name_label)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    stringResource(Res.string.icon_selection_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GroupIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GroupIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    haptic.clickFeedback()
+                    onConfirm(name.trim(), selectedIcon)
+                },
+                enabled = name.isNotBlank()
+            ) {
+                Text(stringResource(Res.string.add), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                haptic.clickFeedback()
+                onDismiss()
+            }) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    )
+}
+
+@Composable
+fun ReorderDialog(
+    items: List<WizBulb>,
+    onConfirm: (List<String>) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val mutableItems = remember { mutableStateListOf<WizBulb>().apply { addAll(items) } }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(Res.string.reorder_bulbs),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 300.dp)
+            ) {
+                if (mutableItems.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.no_bulbs_found_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.align(Alignment.Center)
+                    )
+                } else {
+                    LazyColumn(
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        itemsIndexed(mutableItems) { index, item ->
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                )
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(
+                                        painter = getGroupIconPainter(item.iconType),
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.size(24.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Text(
+                                        text = item.displayName,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.weight(1f),
+                                        maxLines = 1
+                                    )
+                                    
+                                    IconButton(
+                                        onClick = {
+                                            haptic.clickFeedback()
+                                            val current = mutableItems.removeAt(index)
+                                            mutableItems.add(index - 1, current)
+                                        },
+                                        enabled = index > 0,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
+                                    
+                                    IconButton(
+                                        onClick = {
+                                            haptic.clickFeedback()
+                                            val current = mutableItems.removeAt(index)
+                                            mutableItems.add(index + 1, current)
+                                        },
+                                        enabled = index < mutableItems.size - 1,
+                                        modifier = Modifier.size(32.dp)
+                                    ) {
+                                        Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    haptic.clickFeedback()
+                    onConfirm(mutableItems.map { it.mac })
+                }
+            ) {
+                Text(stringResource(Res.string.save_order), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                haptic.clickFeedback()
+                onDismiss()
+            }) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    )
 }

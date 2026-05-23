@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -285,12 +286,18 @@ fun BulbCard(
                     )
                 }
                 
-                BulbBrightnessSlider(
-                    bulbDimming = bulb.dimming,
-                    isOnline = bulb.isOnline,
-                    isStateOn = bulb.state,
-                    onBrightnessChange = onBrightnessChange
-                )
+                androidx.compose.animation.AnimatedVisibility(
+                    visible = bulb.isOnline && bulb.state,
+                    enter = androidx.compose.animation.expandVertically() + androidx.compose.animation.fadeIn(),
+                    exit = androidx.compose.animation.shrinkVertically() + androidx.compose.animation.fadeOut()
+                ) {
+                    BulbBrightnessSlider(
+                        bulbDimming = bulb.dimming,
+                        isOnline = bulb.isOnline,
+                        isStateOn = bulb.state,
+                        onBrightnessChange = onBrightnessChange
+                    )
+                }
             }
         }
     }
@@ -427,6 +434,94 @@ private fun BulbBrightnessSlider(
             ),
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+@Composable
+fun GroupCardCompact(
+    group: WizBulb,
+    onClick: () -> Unit,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val groupColor = remember(group.state, group.r, group.g, group.b, group.temp) {
+        getBulbColor(group)
+    }
+    
+    val animatedColor by animateColorAsState(
+        targetValue = groupColor,
+        animationSpec = tween(400),
+        label = "groupColor"
+    )
+
+    Card(
+        modifier = modifier
+            .height(72.dp)
+            .clickable { 
+                haptic.clickFeedback()
+                onClick() 
+            },
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = if (group.state) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                            else MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .background(
+                        color = if (group.state) animatedColor.copy(alpha = 0.2f)
+                                else MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = CircleShape
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painter = getBulbIcon(group.iconType),
+                    contentDescription = null,
+                    tint = if (group.state) animatedColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+            
+            Spacer(modifier = Modifier.width(10.dp))
+            
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = group.displayName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    text = if (group.state) stringResource(Res.string.bulb_state_on) else stringResource(Res.string.bulb_state_off),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (group.state) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1
+                )
+            }
+            
+            IconButton(
+                onClick = { 
+                    haptic.clickFeedback()
+                    onToggle() 
+                },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.PowerSettingsNew,
+                    contentDescription = null,
+                    tint = if (group.state) MaterialTheme.colorScheme.primary 
+                           else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
     }
 }
 

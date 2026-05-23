@@ -17,6 +17,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -38,6 +39,7 @@ import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.ui.components.BulbCard
+import com.rtapps.bulbous.ui.components.GroupCardCompact
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.ColorWheel
 import com.rtapps.bulbous.viewmodel.BulbViewModel
@@ -58,12 +60,24 @@ fun BulbListScreen(
     val rawBulbs by viewModel.homeFilteredBulbs.collectAsState()
     val settings by viewModel.repository.settings.collectAsState()
     val activeHomeId = settings.activeHomeId
-    val activeHomeName = settings.homes.find { it.id == activeHomeId }?.name ?: stringResource(Res.string.my_home)
+    val activeHome = remember(settings.homes, activeHomeId) { settings.homes.find { it.id == activeHomeId } }
+    val activeHomeName = activeHome?.name ?: stringResource(Res.string.my_home)
+    val customOrder = activeHome?.customOrder ?: emptyList()
     
-    // Sort: online bulbs first, then offline
-    val bulbs = remember(rawBulbs) {
-        rawBulbs.sortedByDescending { it.isOnline }
+    val bulbs = remember(rawBulbs, customOrder) {
+        if (customOrder.isEmpty()) {
+            rawBulbs.sortedByDescending { it.isOnline }
+        } else {
+            val orderMap = customOrder.withIndex().associate { it.value to it.index }
+            rawBulbs.sortedWith(
+                compareBy<WizBulb> { orderMap[it.mac] ?: Int.MAX_VALUE }
+                    .thenByDescending { it.isOnline }
+                    .thenBy { it.displayName }
+            )
+        }
     }
+    val groupBulbs = remember(bulbs) { bulbs.filter { it.mac.startsWith("group_") } }
+    val physicalBulbs = remember(bulbs) { bulbs.filter { !it.mac.startsWith("group_") } }
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     val isInitializing by viewModel.isInitializing.collectAsState()
     val error by viewModel.lastError.collectAsState()
@@ -245,27 +259,61 @@ fun BulbListScreen(
                         )
                     }
 
-                    item {
-                        Text(
-                            text = stringResource(Res.string.my_bulbs),
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
-                        )
+                    if (groupBulbs.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(Res.string.groups),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            )
+                        }
+                        
+                        val rows = groupBulbs.chunked(2)
+                        items(rows.size) { rowIndex ->
+                            val rowGroups = rows[rowIndex]
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                rowGroups.forEach { group ->
+                                    GroupCardCompact(
+                                        group = group,
+                                        onClick = { onBulbClick(group) },
+                                        onToggle = { viewModel.toggle(group.mac) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                                if (rowGroups.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
+                            }
+                        }
                     }
 
-                    itemsIndexed(
-                        items = bulbs,
-                        key = { _, bulb -> bulb.mac }
-                    ) { index, bulb ->
-                        BulbCard(
-                            bulb = bulb,
-                            onToggle = { viewModel.toggle(bulb.mac) },
-                            onClick = { onBulbClick(bulb) },
-                            onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
-                            onRename = { mac -> viewModel.requestRename(mac) },
-                            onForget = { mac -> viewModel.removeBulbFromMain(mac) }
-                        )
+                    if (physicalBulbs.isNotEmpty()) {
+                        item {
+                            Text(
+                                text = stringResource(Res.string.my_bulbs),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                            )
+                        }
+
+                        items(
+                            items = physicalBulbs,
+                            key = { it.mac }
+                        ) { bulb ->
+                            BulbCard(
+                                bulb = bulb,
+                                onToggle = { viewModel.toggle(bulb.mac) },
+                                onClick = { onBulbClick(bulb) },
+                                onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
+                                onRename = { mac -> viewModel.requestRename(mac) },
+                                onForget = { mac -> viewModel.removeBulbFromMain(mac) }
+                            )
+                        }
                     }
                     
                     item { Spacer(modifier = Modifier.height(80.dp)) }

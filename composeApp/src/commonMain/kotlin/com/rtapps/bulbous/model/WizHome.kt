@@ -15,7 +15,8 @@ data class WizHome(
     val id: String,
     val name: String,
     val bssid: String? = null,
-    val ssid: String? = null
+    val ssid: String? = null,
+    val customOrder: List<String> = emptyList()
 ) {
     companion object {
         /** The default home that all bulbs belong to when no home is configured. */

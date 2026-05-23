@@ -106,4 +106,10 @@
     <string name="no_bulbs_discovered">No se han descubierto bombillas</string>
     <string name="delete">Eliminar</string>
     <string name="add">Añadir</string>
+    <string name="reorder_bulbs">Reordenar bombillas</string>
+    <string name="identify_bulb">Identificar</string>
+    <string name="flash_bulb">Parpadear</string>
+    <string name="save_order">Guardar orden</string>
+    <string name="tab_manage">Gestionar</string>
+    <string name="tab_add_bulbs">Añadir bombillas</string>
 </resources>

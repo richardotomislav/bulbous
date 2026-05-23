@@ -235,7 +235,12 @@ class BulbousProtocol(
             val localIp = getLocalIpAddress() ?: WizConstants.DEFAULT_LOCAL_IP
             val requestId = getNextId()
             
-            val request = buildJsonObject {
+            val getPilotRequest = buildJsonObject {
+                put("method", "getPilot")
+                put("id", requestId)
+                put("params", buildJsonObject {})
+            }
+            val registrationRequest = buildJsonObject {
                 put("method", "registration")
                 put("id", requestId)
                 put("params", buildJsonObject {
@@ -245,12 +250,12 @@ class BulbousProtocol(
                 })
             }
             
-            val payload = json.encodeToString(request).toByteArray()
+            val getPilotPayload = json.encodeToString(getPilotRequest).toByteArray()
+            val registrationPayload = json.encodeToString(registrationRequest).toByteArray()
+            
             logger.i("Discovery", "Sending broadcast", mapOf("id" to requestId))
-            val broadcastResult = discoverySocket.broadcast(WizConstants.COMMAND_PORT, payload)
-            if (broadcastResult.isFailure) {
-                return Result.failure(broadcastResult.exceptionOrNull() ?: WizError.DiscoveryError("Broadcast failed"))
-            }
+            discoverySocket.broadcast(WizConstants.COMMAND_PORT, getPilotPayload)
+            discoverySocket.broadcast(WizConstants.COMMAND_PORT, registrationPayload)
             
             val bulbs = mutableMapOf<String, WizBulb>()
             val startTime = com.rtapps.bulbous.util.currentTimeMillis()
@@ -299,7 +304,13 @@ class BulbousProtocol(
         return try {
             val localIp = getLocalIpAddress() ?: WizConstants.DEFAULT_LOCAL_IP
             val requestId = getNextId()
-            val request = buildJsonObject {
+            
+            val getPilotRequest = buildJsonObject {
+                put("method", "getPilot")
+                put("id", requestId)
+                put("params", buildJsonObject {})
+            }
+            val registrationRequest = buildJsonObject {
                 put("method", "registration")
                 put("id", requestId)
                 put("params", buildJsonObject {
@@ -309,9 +320,11 @@ class BulbousProtocol(
                 })
             }
             
-            val payload = json.encodeToString(request).toByteArray()
-            val broadcastResult = discoverySocket.broadcast(WizConstants.COMMAND_PORT, payload)
-            if (broadcastResult.isFailure) return Result.failure(broadcastResult.exceptionOrNull() ?: WizError.DiscoveryError("Broadcast failed"))
+            val getPilotPayload = json.encodeToString(getPilotRequest).toByteArray()
+            val registrationPayload = json.encodeToString(registrationRequest).toByteArray()
+            
+            discoverySocket.broadcast(WizConstants.COMMAND_PORT, getPilotPayload)
+            discoverySocket.broadcast(WizConstants.COMMAND_PORT, registrationPayload)
             
             val startTime = com.rtapps.bulbous.util.currentTimeMillis()
             
@@ -439,16 +452,11 @@ class BulbousProtocol(
     override suspend fun scanSubnet(subnet: String): List<WizBulb> = scanSubnet(subnet) { _, _ -> }
 
     override suspend fun scanSubnet(subnet: String, onProgress: (String, WizBulb?) -> Unit): List<WizBulb> = coroutineScope {
-        val localIp = getLocalIpAddress() ?: WizConstants.DEFAULT_LOCAL_IP
         val requestId = getNextId()
         val request = buildJsonObject {
-            put("method", "registration")
+            put("method", "getPilot")
             put("id", requestId)
-            put("params", buildJsonObject {
-                put("phoneIp", localIp)
-                put("phoneMac", "AAAAAAAAAAAA")
-                put("register", false)
-            })
+            put("params", buildJsonObject {})
         }
         val payload = json.encodeToString(request).toByteArray()
         val semaphore = Semaphore(32) // Limit concurrent socket operations to avoid IO thread exhaustion

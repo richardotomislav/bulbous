@@ -106,4 +106,10 @@
     <string name="no_bulbs_discovered">Aucune ampoule découverte</string>
     <string name="delete">Supprimer</string>
     <string name="add">Ajouter</string>
+    <string name="reorder_bulbs">Réordonner les ampoules</string>
+    <string name="identify_bulb">Identifier</string>
+    <string name="flash_bulb">Clignoter</string>
+    <string name="save_order">Enregistrer l\'ordre</string>
+    <string name="tab_manage">Gérer</string>
+    <string name="tab_add_bulbs">Ajouter des ampoules</string>
 </resources>

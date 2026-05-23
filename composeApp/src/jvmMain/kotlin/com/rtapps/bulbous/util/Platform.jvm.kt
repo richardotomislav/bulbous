@@ -14,6 +14,14 @@ actual fun getLocalIpAddress(): String? {
         if (interfaces != null) {
             for (networkInterface in interfaces) {
                 if (networkInterface.isLoopback || !networkInterface.isUp) continue
+                
+                val name = networkInterface.name.lowercase()
+                val displayName = networkInterface.displayName.lowercase()
+                if (name.contains("vbox") || name.contains("virtual") || name.contains("wsl") || name.contains("vpn") ||
+                    displayName.contains("vbox") || displayName.contains("virtual") || displayName.contains("wsl") || displayName.contains("vpn")) {
+                    continue
+                }
+                
                 val addresses = networkInterface.inetAddresses
                 while (addresses.hasMoreElements()) {
                     val address = addresses.nextElement()

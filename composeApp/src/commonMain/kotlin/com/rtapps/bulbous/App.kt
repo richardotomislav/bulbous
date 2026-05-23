@@ -29,7 +29,6 @@ import com.rtapps.bulbous.ui.screens.BulbListScreen
 import com.rtapps.bulbous.ui.screens.OnboardingScreen
 import com.rtapps.bulbous.ui.screens.ScanningScreen
 import com.rtapps.bulbous.ui.screens.SettingsScreen
-import com.rtapps.bulbous.ui.screens.SetupScreen
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
@@ -72,8 +71,8 @@ fun App(
     val selectedBulb by viewModel.selectedBulb.collectAsState()
         val isInitializing by viewModel.isInitializing.collectAsState()
         var showSettings by remember { mutableStateOf(false) }
-        var showSetup by remember { mutableStateOf(false) }
         var showManageBulbs by remember { mutableStateOf(false) }
+        var startOnAddTab by remember { mutableStateOf(false) }
         
         // Internal onboarding flow state
         var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
@@ -94,7 +93,6 @@ fun App(
                         !settings.isOnboardingCompleted && onboardingStep == "onboarding" -> "onboarding"
                         !settings.isOnboardingCompleted && onboardingStep == "scanning" -> "scanning"
                         showSettings -> "settings"
-                        showSetup -> "setup"
                         showManageBulbs -> "manage"
                         selectedBulb != null -> "control"
                         else -> "list"
@@ -153,17 +151,11 @@ fun App(
                                 onBack = { showSettings = false }
                             )
                         }
-                        "setup" -> {
-                            com.rtapps.bulbous.util.AppBackHandler { showSetup = false }
-                            SetupScreen(
-                                viewModel = viewModel,
-                                onBack = { showSetup = false }
-                            )
-                        }
                         "manage" -> {
                             com.rtapps.bulbous.util.AppBackHandler { showManageBulbs = false }
                             com.rtapps.bulbous.ui.screens.ManageBulbsScreen(
                                 viewModel = viewModel,
+                                startOnAddTab = startOnAddTab,
                                 onBack = { showManageBulbs = false }
                             )
                         }
@@ -183,8 +175,14 @@ fun App(
                                 viewModel = viewModel,
                                 onBulbClick = { viewModel.selectBulb(it) },
                                 onSettingsClick = { showSettings = true },
-                                onSetupClick = { showSetup = true },
-                                onManageClick = { showManageBulbs = true }
+                                onSetupClick = {
+                                    startOnAddTab = true
+                                    showManageBulbs = true
+                                },
+                                onManageClick = {
+                                    startOnAddTab = false
+                                    showManageBulbs = true
+                                }
                             )
                         }
                     }

@@ -203,4 +203,10 @@
     <string name="select_bulbs">Select bulbs</string>
     <string name="no_bulbs_in_home">No bulbs available in this home.</string>
     <string name="delete_group">Delete Group</string>
+    <string name="reorder_bulbs">Reorder Bulbs</string>
+    <string name="identify_bulb">Identify</string>
+    <string name="flash_bulb">Flash</string>
+    <string name="save_order">Save Order</string>
+    <string name="tab_manage">Manage</string>
+    <string name="tab_add_bulbs">Add Bulbs</string>
 </resources>
