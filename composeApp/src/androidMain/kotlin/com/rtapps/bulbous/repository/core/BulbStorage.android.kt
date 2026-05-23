@@ -53,7 +53,10 @@ actual class BulbStorage actual constructor() {
                     b = stored.b,
                     rssi = 0,
                     cctRange = stored.cctRange,
-                    homeId = stored.homeId
+                    moduleName = stored.moduleName,
+                    isOnline = stored.isOnline,
+                    homeId = stored.homeId,
+                    iconType = stored.iconType
                 )
             }
         } catch (e: Exception) {
@@ -77,16 +80,24 @@ actual class BulbStorage actual constructor() {
                 g = bulb.g,
                 b = bulb.b,
                 cctRange = bulb.cctRange,
-                homeId = bulb.homeId
+                moduleName = bulb.moduleName,
+                isOnline = bulb.isOnline,
+                homeId = bulb.homeId,
+                iconType = bulb.iconType
             )
         }
-        val jsonString = json.encodeToString(storedBulbs)
-        prefs.edit { putString(KEY_BULBS, jsonString) }
+        try {
+            val jsonString = json.encodeToString(storedBulbs)
+            prefs.edit(commit = true) { putString(KEY_BULBS, jsonString) }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            // Log serialization or IO error
+        }
     }
     
     actual suspend fun clearBulbs() {
         val prefs = prefs ?: return
-        prefs.edit { remove(KEY_BULBS) }
+        prefs.edit(commit = true) { remove(KEY_BULBS) }
     }
 
     actual suspend fun loadSettings(): com.rtapps.bulbous.model.AppSettings {
@@ -106,8 +117,12 @@ actual class BulbStorage actual constructor() {
 
     actual suspend fun saveSettings(settings: com.rtapps.bulbous.model.AppSettings) {
         val prefs = prefs ?: return
-        val jsonString = json.encodeToString(settings)
-        prefs.edit { putString(KEY_SETTINGS, jsonString) }
+        try {
+            val jsonString = json.encodeToString(settings)
+            prefs.edit(commit = true) { putString(KEY_SETTINGS, jsonString) }
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+        }
     }
 }
 

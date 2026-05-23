@@ -8,6 +8,11 @@
 ## 🎯 Current Priorities
 
 ### High Priority
+- [x] **Fix Android Native Layer and Reinforce Communication**
+  - [x] **Implement new Android icons**: Launcher adaptive and legacy mipmap icons.
+  - [x] **Add missing WiZ scenes**: Expanded scenes list to all 35 scenes + scene 40 (Dim to Warm).
+  - [x] **Refactor sliders and haptics**: Smoother vibration using `EFFECT_TICK` on API 29+ and 100K temp clamping.
+  - [x] **Add bulb grouping**: Virtual bulb groups that act as single entities and command in parallel.
 - [x] **Audit Findings (Resolved)**
   - [x] **WizProtocol.kt UDP Cross-talk:** Added `id` validation in `sendCommand` and `discover` to prevent packet misattribution.
   - [x] **Coroutine Leaks:** Implemented `close()` propagation across `BulbRepository`, `BulbPersistence`, and `BulbousProtocol` to ensure all scopes are canceled on shutdown.
@@ -37,6 +42,9 @@
 - [x] **Implement missing Android features**
 - [x] **Implement missing cross-platform features**
 - [x] **Add support for dimtowarm scene:** Add support for scene id=40 (dimtowarm), which automatically changes temperature with light intensity.
+- [x] **Project Cleanup:** Eliminate auxiliary files polluting the project root and organize documentation.
+
+
 
 ### Medium Priority
 - [x] **Audit Findings (Verified)**
@@ -54,11 +62,11 @@
   - [x] **Naming Consistency:** Standardized platform suffixes (e.g., `.android.kt`) for `AppLogger`, `BulbStorage`, and `HapticFeedback`.
   - [x] **Package Organization:** Move core utility classes from root `com.example.wiztroller` package to `.core` or `.util`.
   - [x] **Constant Duplication:** Remove redundant group/mesh constants in `MeshNetworkManager`.
-- [ ] **Localization:** Hardcoded strings in `ScanningScreen`, `SetupScreen`, and `BulbCard` (e.g., "Scanning...", "No bulbs found") need migration to `strings.xml`.
+- [x] **Localization:** Hardcoded strings in `ScanningScreen`, `SetupScreen`, and `BulbCard` (e.g., "Scanning...", "No bulbs found") need migration to `strings.xml`.
 - [x] Add CI/CD pipeline configuration
 - [x] Add localization support
 - [x] Implement dark/light theme toggle
-- [ ] Add custom icon support
+- [x] Add custom icon support
 - [x] Remove mesh network support
 
 ---
@@ -102,4 +110,4 @@ For complete project documentation, see [AGENTS.md](./AGENTS.md)
 
 ---
 
-*Last updated: 2026-05-15*
+*Last updated: 2026-05-23*

@@ -104,3 +104,12 @@ tasks.register<Zip>("packagePortable") {
     archiveFileName.set("Bulbous-portable.zip")
     destinationDirectory.set(layout.buildDirectory.dir("distributions"))
 }
+
+tasks.register<Zip>("packagePortableRelease") {
+    group = "compose desktop"
+    description = "Creates a portable ZIP distribution of the release desktop application."
+    dependsOn("createReleaseDistributable")
+    from(layout.buildDirectory.dir("compose/binaries/main-release/app"))
+    archiveFileName.set("Bulbous-portable-release.zip")
+    destinationDirectory.set(layout.buildDirectory.dir("distributions"))
+}

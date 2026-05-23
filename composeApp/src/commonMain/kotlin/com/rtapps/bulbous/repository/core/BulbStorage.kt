@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.repository.core
 
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.BulbIconType
 import kotlinx.serialization.Serializable
 
 /**
@@ -53,7 +54,10 @@ data class StoredBulbData(
     val g: Int? = null,
     val b: Int? = null,
     val cctRange: List<Int>? = null,
-    val homeId: String = "default"
+    val moduleName: String? = null,
+    val isOnline: Boolean = false,
+    val homeId: String = "default",
+    val iconType: BulbIconType = BulbIconType.STANDARD
 )
 
 

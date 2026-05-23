@@ -58,7 +58,7 @@ fun BulbListScreen(
     val rawBulbs by viewModel.homeFilteredBulbs.collectAsState()
     val settings by viewModel.repository.settings.collectAsState()
     val activeHomeId = settings.activeHomeId
-    val activeHomeName = settings.homes.find { it.id == activeHomeId }?.name ?: "My Home"
+    val activeHomeName = settings.homes.find { it.id == activeHomeId }?.name ?: stringResource(Res.string.my_home)
     
     // Sort: online bulbs first, then offline
     val bulbs = remember(rawBulbs) {
@@ -71,9 +71,10 @@ fun BulbListScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
+    val unknownError = stringResource(Res.string.unknown)
     LaunchedEffect(error) {
         error?.let {
-            snackbarHostState.showSnackbar(it.message ?: "Unknown error")
+            snackbarHostState.showSnackbar(it.message ?: unknownError)
             viewModel.clearError()
         }
     }
@@ -114,8 +115,8 @@ fun BulbListScreen(
                             )
                         }
                         Text(
-                            text = if (bulbs.isNotEmpty()) "${bulbs.count { it.state }}/${bulbs.size} bulbs active" 
-                                   else "Manage your WiZ lights",
+                            text = if (bulbs.isNotEmpty()) stringResource(Res.string.bulbs_active, bulbs.count { it.state }, bulbs.size) 
+                                   else stringResource(Res.string.manage_lights_hint),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -207,8 +208,9 @@ fun BulbListScreen(
             if (bulb != null) {
                 RenameDialog(
                     initialName = bulb.displayName,
-                    onConfirm = { newName ->
-                        viewModel.setNewName(newName)
+                    initialIconType = bulb.iconType,
+                    onConfirm = { newName, newIcon ->
+                        viewModel.setBulbDetails(newName, newIcon)
                     },
                     onDismiss = {
                         viewModel.cancelRename()
@@ -245,7 +247,7 @@ fun BulbListScreen(
 
                     item {
                         Text(
-                            text = "Your Bulbs",
+                            text = stringResource(Res.string.my_bulbs),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
@@ -320,7 +322,7 @@ private fun GlobalControlsCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
-                    text = "Global Controls",
+                    text = stringResource(Res.string.global_controls),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -341,7 +343,7 @@ private fun GlobalControlsCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Brightness6, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                 Spacer(modifier = Modifier.width(8.dp))
-                Text(text = "Brightness", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
+                Text(text = stringResource(Res.string.brightness), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Spacer(modifier = Modifier.weight(1f))
                 Text(text = "${localGlobalBrightness}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
@@ -373,7 +375,7 @@ private fun InitializingState() {
     ) {
         CircularProgressIndicator(modifier = Modifier.size(48.dp), strokeWidth = 3.dp)
         Spacer(modifier = Modifier.height(16.dp))
-        Text("Initializing...", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.initializing), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -391,10 +393,10 @@ private fun EmptyState(onSetupClick: () -> Unit) {
             Icon(Icons.Default.Lightbulb, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(modifier = Modifier.height(32.dp))
-        Text("No Bulbs Found", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
+        Text(stringResource(Res.string.no_bulbs_found), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            "Make sure your WiZ bulbs are powered on and connected to the same Wi-Fi network.",
+            stringResource(Res.string.no_bulbs_found_description),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
@@ -407,7 +409,7 @@ private fun EmptyState(onSetupClick: () -> Unit) {
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
             Spacer(modifier = Modifier.width(8.dp))
-            Text("Add Your First Bulb")
+            Text(stringResource(Res.string.add_first_bulb))
         }
     }
 }
@@ -424,8 +426,8 @@ private fun DiscoveringState() {
             Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(40.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(modifier = Modifier.height(32.dp))
-        Text("Scanning Network...", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Text("Searching for WiZ devices nearby", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(Res.string.scanning_network), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+        Text(stringResource(Res.string.searching_nearby), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 

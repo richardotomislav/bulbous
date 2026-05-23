@@ -56,11 +56,12 @@ import androidx.glance.ImageProvider
 import androidx.glance.layout.ContentScale
 
 // ── Colors (dark-only for widget, matching app theme) ──────────────────
-private val BgColor = ColorProvider(Color(0xFF0F0F1A)) // Deeper dark
-private val CardBgActive = ColorProvider(Color(0xFF2A2A3E))
-private val CardBgInactive = ColorProvider(Color(0xFF161622)) // Darker inactive
+// We use ColorProvider which can handle light/dark, but for now we match the app's dark aesthetic
+private val BgColor = ColorProvider(Color(0xFF161622))
+private val CardBgActive = ColorProvider(Color(0xFF33334D))
+private val CardBgInactive = ColorProvider(Color(0xFF1E1E2E))
 private val TextPrimary = ColorProvider(Color.White)
-private val TextSecondary = ColorProvider(Color(0xFF888899))
+private val TextSecondary = ColorProvider(Color(0xFF9999AA))
 private val AmberColor = ColorProvider(Color(0xFFFFC107))
 
 /**

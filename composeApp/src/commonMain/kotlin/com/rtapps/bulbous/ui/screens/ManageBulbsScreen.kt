@@ -22,10 +22,15 @@ import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
+import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.network.WifiManager
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.painterResource
+import androidx.compose.foundation.border
+import bulbous.composeapp.generated.resources.*
 
 /**
  * Screen for managing bulbs and homes.
@@ -48,8 +53,10 @@ fun ManageBulbsScreen(
     val homes = settings.homes
 
     var showCreateHomeDialog by remember { mutableStateOf(false) }
+    var showCreateGroupDialog by remember { mutableStateOf(false) }
     var editingHome by remember { mutableStateOf<WizHome?>(null) }
     var deletingHome by remember { mutableStateOf<WizHome?>(null) }
+    var deletingGroupId by remember { mutableStateOf<String?>(null) }
     var movingBulb by remember { mutableStateOf<WizBulb?>(null) }
 
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -60,7 +67,7 @@ fun ManageBulbsScreen(
             LargeTopAppBar(
                 title = { 
                     Text(
-                        text = "Manage",
+                        text = stringResource(Res.string.manage_title),
                         fontWeight = FontWeight.Black,
                         modifier = Modifier.fillMaxWidth(),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
@@ -68,7 +75,7 @@ fun ManageBulbsScreen(
                 },
                 navigationIcon = {
                     IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(Res.string.back))
                     }
                 },
                 scrollBehavior = scrollBehavior,
@@ -102,12 +109,12 @@ fun ManageBulbsScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            "Auto-switch home via Wi-Fi",
+                            stringResource(Res.string.auto_switch_title),
                             style = MaterialTheme.typography.bodyLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            "Automatically switch active home when connecting to a known Wi-Fi BSSID.",
+                            stringResource(Res.string.auto_switch_description),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -128,14 +135,14 @@ fun ManageBulbsScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    SectionLabel("Homes", Icons.Default.Home)
+                    SectionLabel(stringResource(Res.string.homes), Icons.Default.Home)
                     TextButton(onClick = {
                         haptic.clickFeedback()
                         showCreateHomeDialog = true
                     }) {
                         Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(4.dp))
-                        Text("New Home")
+                        Text(stringResource(Res.string.new_home))
                     }
                 }
             }
@@ -167,16 +174,58 @@ fun ManageBulbsScreen(
                 )
             }
 
+            // -- Groups Section --
+            item {
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SectionLabel(stringResource(Res.string.groups), Icons.Default.Folder)
+                    TextButton(onClick = {
+                        haptic.clickFeedback()
+                        showCreateGroupDialog = true
+                    }) {
+                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(stringResource(Res.string.new_group))
+                    }
+                }
+            }
+
+            val homeGroups = settings.groups.filter { it.homeId == activeHomeId }
+            if (homeGroups.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(Res.string.no_groups_found),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 8.dp)
+                    )
+                }
+            } else {
+                items(homeGroups, key = { it.id }) { group ->
+                    GroupCard(
+                        group = group,
+                        onDelete = {
+                            haptic.mediumFeedback()
+                            deletingGroupId = group.id
+                        }
+                    )
+                }
+            }
+
             // -- Bulbs Section --
             item {
                 Spacer(modifier = Modifier.height(8.dp))
-                SectionLabel("All Bulbs", Icons.Default.Lightbulb)
+                SectionLabel(stringResource(Res.string.all_bulbs), Icons.Default.Lightbulb)
             }
 
             if (bulbs.isEmpty()) {
                 item {
                     Text(
-                        text = "No bulbs found. Go to Setup to discover bulbs.",
+                        text = stringResource(Res.string.no_bulbs_found_description),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 8.dp)
@@ -191,7 +240,7 @@ fun ManageBulbsScreen(
                     ),
                     key = { it.mac }
                 ) { bulb ->
-                    val homeName = homes.find { it.id == bulb.homeId }?.name ?: "Unknown"
+                    val homeName = homes.find { it.id == bulb.homeId }?.name ?: stringResource(Res.string.unknown)
                     ManagedBulbCard(
                         bulb = bulb,
                         homeName = homeName,
@@ -223,8 +272,9 @@ fun ManageBulbsScreen(
         if (bulb != null) {
             RenameDialog(
                 initialName = bulb.displayName,
-                onConfirm = { newName ->
-                    viewModel.setNewName(newName)
+                initialIconType = bulb.iconType,
+                onConfirm = { newName, newIcon ->
+                    viewModel.setBulbDetails(newName, newIcon)
                 },
                 onDismiss = {
                     viewModel.cancelRename()
@@ -235,7 +285,7 @@ fun ManageBulbsScreen(
 
     if (showCreateHomeDialog) {
         HomeDialog(
-            title = "Create Home",
+            title = stringResource(Res.string.create_home),
             initialName = "",
             initialBssid = "",
             initialSsid = "",
@@ -249,7 +299,7 @@ fun ManageBulbsScreen(
 
     editingHome?.let { home ->
         HomeDialog(
-            title = "Rename Home",
+            title = stringResource(Res.string.rename_home),
             initialName = home.name,
             initialBssid = home.bssid ?: "",
             initialSsid = home.ssid ?: "",
@@ -266,22 +316,23 @@ fun ManageBulbsScreen(
     deletingHome?.let { home ->
         AlertDialog(
             onDismissRequest = { deletingHome = null },
-            title = { Text("Delete Home") },
+            title = { Text(stringResource(Res.string.delete_home)) },
             text = {
                 val count = bulbs.count { it.homeId == home.id }
-                Text("Delete \"${home.name}\"? ${if (count > 0) "$count bulb(s) will be moved to \"My Home\"." else ""}")
+                val moveHint = if (count > 0) stringResource(Res.string.move_bulbs_hint, count, stringResource(Res.string.my_home)) else ""
+                Text(stringResource(Res.string.delete_home_confirm, home.name, moveHint))
             },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteHome(home.id)
                     deletingHome = null
                 }) {
-                    Text("Delete", color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deletingHome = null }) {
-                    Text("Cancel")
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
@@ -291,10 +342,10 @@ fun ManageBulbsScreen(
         val otherHomes = homes.filter { it.id != bulb.homeId }
         AlertDialog(
             onDismissRequest = { movingBulb = null },
-            title = { Text("Move \"${bulb.displayName}\"") },
+            title = { Text(stringResource(Res.string.move_bulb_title, bulb.displayName)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Select a home:", style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(Res.string.select_home_hint), style = MaterialTheme.typography.bodyMedium)
                     Spacer(modifier = Modifier.height(8.dp))
                     otherHomes.forEach { home ->
                         Card(
@@ -320,7 +371,7 @@ fun ManageBulbsScreen(
                     }
                     if (otherHomes.isEmpty()) {
                         Text(
-                            "No other homes available. Create a new home first.",
+                            stringResource(Res.string.no_other_homes),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -330,10 +381,48 @@ fun ManageBulbsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { movingBulb = null }) {
-                    Text("Cancel")
+                    Text(stringResource(Res.string.cancel))
                 }
             }
         )
+    }
+
+    if (showCreateGroupDialog) {
+        val homeBulbs = bulbs.filter { it.homeId == activeHomeId && !it.mac.startsWith("group_") }
+        GroupDialog(
+            bulbs = homeBulbs,
+            onConfirm = { name, macs, icon ->
+                viewModel.createGroup(name, macs, icon)
+                showCreateGroupDialog = false
+            },
+            onDismiss = { showCreateGroupDialog = false }
+        )
+    }
+
+    deletingGroupId?.let { groupId ->
+        val group = settings.groups.find { it.id == groupId }
+        if (group != null) {
+            AlertDialog(
+                onDismissRequest = { deletingGroupId = null },
+                title = { Text(stringResource(Res.string.delete_group)) },
+                text = {
+                    Text(stringResource(Res.string.delete_home_confirm, group.name, ""))
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        viewModel.deleteGroup(groupId)
+                        deletingGroupId = null
+                    }) {
+                        Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deletingGroupId = null }) {
+                        Text(stringResource(Res.string.cancel))
+                    }
+                }
+            )
+        }
     }
 }
 
@@ -399,13 +488,13 @@ private fun HomeCard(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "$onlineCount/$bulbCount bulb(s) online",
+                    text = stringResource(Res.string.bulbs_active, onlineCount, bulbCount),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (home.bssid != null || home.ssid != null) {
                     Text(
-                        text = "Auto-switch: ${listOfNotNull(home.ssid, home.bssid).joinToString(" / ")}",
+                        text = stringResource(Res.string.auto_switch_format, listOfNotNull(home.ssid, home.bssid).joinToString(" / ")),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -414,7 +503,7 @@ private fun HomeCard(
 
             if (isActive) {
                 Text(
-                    text = "Active",
+                    text = stringResource(Res.string.home_active_status),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.primary,
                     fontWeight = FontWeight.Bold,
@@ -423,14 +512,14 @@ private fun HomeCard(
             }
 
             IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.Edit, contentDescription = "Rename", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.rename), modifier = Modifier.size(18.dp))
             }
 
             onDelete?.let {
                 IconButton(onClick = it, modifier = Modifier.size(36.dp)) {
                     Icon(
                         Icons.Default.Delete,
-                        contentDescription = "Delete",
+                        contentDescription = stringResource(Res.string.delete),
                         tint = MaterialTheme.colorScheme.error,
                         modifier = Modifier.size(18.dp)
                     )
@@ -479,12 +568,12 @@ private fun ManagedBulbCard(
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        text = if (bulb.isOnline) bulb.ip else "Offline",
+                        text = if (bulb.isOnline) bulb.ip else stringResource(Res.string.bulb_offline),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Text(
-                        text = " -- ",
+                        text = " • ",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -509,7 +598,7 @@ private fun ManagedBulbCard(
             ) {
                 Icon(
                     Icons.Default.Edit,
-                    contentDescription = "Rename bulb",
+                    contentDescription = stringResource(Res.string.rename_bulb),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -521,7 +610,7 @@ private fun ManagedBulbCard(
             ) {
                 Icon(
                     Icons.Default.SwapHoriz,
-                    contentDescription = "Move to another home",
+                    contentDescription = stringResource(Res.string.move_to_home),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.primary
                 )
@@ -533,7 +622,7 @@ private fun ManagedBulbCard(
             ) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = "Forget bulb",
+                    contentDescription = stringResource(Res.string.forget_bulb),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.error
                 )
@@ -564,7 +653,7 @@ private fun HomeDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Home name") },
+                    label = { Text(stringResource(Res.string.home_name_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -573,8 +662,8 @@ private fun HomeDialog(
                 OutlinedTextField(
                     value = ssid,
                     onValueChange = { ssid = it },
-                    label = { Text("Wi-Fi Name / SSID (Optional)") },
-                    placeholder = { Text("Home Network") },
+                    label = { Text(stringResource(Res.string.wifi_ssid_label)) },
+                    placeholder = { Text(stringResource(Res.string.wifi_ssid_placeholder)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -587,7 +676,7 @@ private fun HomeDialog(
                                 if (name.isBlank()) name = current
                             }
                         }) {
-                            Icon(Icons.Default.Wifi, contentDescription = "Get current Wi-Fi name")
+                            Icon(Icons.Default.Wifi, contentDescription = null)
                         }
                     }
                 )
@@ -595,8 +684,8 @@ private fun HomeDialog(
                 OutlinedTextField(
                     value = bssid,
                     onValueChange = { bssid = it },
-                    label = { Text("Wi-Fi BSSID (Optional)") },
-                    placeholder = { Text("00:00:00:00:00:00") },
+                    label = { Text(stringResource(Res.string.wifi_bssid_label)) },
+                    placeholder = { Text(stringResource(Res.string.wifi_bssid_placeholder)) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.fillMaxWidth(),
@@ -606,14 +695,14 @@ private fun HomeDialog(
                             val current = wifiManager.getCurrentBSSID()
                             if (current != null) bssid = current
                         }) {
-                            Icon(Icons.Default.Router, contentDescription = "Get current BSSID")
+                            Icon(Icons.Default.Router, contentDescription = null)
                         }
                     }
                 )
                 
                 if (bssid.isNotBlank() || ssid.isNotBlank()) {
                     Text(
-                        "App will switch to this home when this Wi-Fi is detected.",
+                        stringResource(Res.string.wifi_auto_switch_hint),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -629,13 +718,238 @@ private fun HomeDialog(
                 },
                 enabled = name.isNotBlank()
             ) {
-                Text("Save")
+                Text(stringResource(Res.string.save))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel")
+                Text(stringResource(Res.string.cancel))
             }
         }
     )
+}
+
+@Composable
+private fun GroupCard(
+    group: com.rtapps.bulbous.model.BulbGroup,
+    onDelete: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(16.dp).fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                Icons.Default.Folder,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = group.name,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = stringResource(Res.string.group_bulb_count, group.bulbMacs.size),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = stringResource(Res.string.delete),
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GroupDialog(
+    bulbs: List<WizBulb>,
+    onConfirm: (String, List<String>, BulbIconType) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember { mutableStateOf("") }
+    val selectedBulbMacs = remember { mutableStateListOf<String>() }
+    var selectedIcon by remember { mutableStateOf(BulbIconType.CEILING) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(Res.string.new_group),
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    label = { Text(stringResource(Res.string.group_name_label)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text(
+                    stringResource(Res.string.select_bulbs),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 160.dp)
+                ) {
+                    if (bulbs.isEmpty()) {
+                        Text(
+                            stringResource(Res.string.no_bulbs_in_home),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.Center)
+                        )
+                    } else {
+                        LazyColumn(
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            items(bulbs) { bulb ->
+                                val isChecked = selectedBulbMacs.contains(bulb.mac)
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable {
+                                            haptic.clickFeedback()
+                                            if (isChecked) selectedBulbMacs.remove(bulb.mac)
+                                            else selectedBulbMacs.add(bulb.mac)
+                                        }
+                                        .padding(vertical = 4.dp, horizontal = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Checkbox(
+                                        checked = isChecked,
+                                        onCheckedChange = {
+                                            haptic.clickFeedback()
+                                            if (isChecked) selectedBulbMacs.remove(bulb.mac)
+                                            else selectedBulbMacs.add(bulb.mac)
+                                        }
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(bulb.displayName, style = MaterialTheme.typography.bodyMedium)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Text(
+                    stringResource(Res.string.icon_selection_title),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GroupIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            GroupIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
+                            GroupIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    haptic.clickFeedback()
+                    onConfirm(name.trim(), selectedBulbMacs.toList(), selectedIcon)
+                },
+                enabled = name.isNotBlank() && selectedBulbMacs.isNotEmpty()
+            ) {
+                Text(stringResource(Res.string.save), fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = {
+                haptic.clickFeedback()
+                onDismiss()
+            }) {
+                Text(stringResource(Res.string.cancel))
+            }
+        },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+    )
+}
+
+@Composable
+private fun GroupIconOption(
+    iconType: BulbIconType,
+    isSelected: Boolean,
+    onClick: (BulbIconType) -> Unit
+) {
+    val backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer 
+                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    val iconTint = if (isSelected) MaterialTheme.colorScheme.primary 
+                  else MaterialTheme.colorScheme.onSurfaceVariant
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary 
+                     else Color.Transparent
+
+    Box(
+        modifier = Modifier
+            .size(56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(backgroundColor)
+            .border(2.dp, borderColor, RoundedCornerShape(16.dp))
+            .clickable { 
+                haptic.lightFeedback()
+                onClick(iconType) 
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = getGroupIconPainter(iconType),
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
+@Composable
+private fun getGroupIconPainter(iconType: BulbIconType) = when (iconType) {
+    BulbIconType.STANDARD -> painterResource(Res.drawable.ic_bulb_standard)
+    BulbIconType.CEILING -> painterResource(Res.drawable.ic_bulb_ceiling)
+    BulbIconType.FLOOR -> painterResource(Res.drawable.ic_bulb_floor)
+    BulbIconType.DESK -> painterResource(Res.drawable.ic_bulb_desk)
+    BulbIconType.WALL -> painterResource(Res.drawable.ic_bulb_wall)
+    BulbIconType.STRIP -> painterResource(Res.drawable.ic_bulb_strip)
 }

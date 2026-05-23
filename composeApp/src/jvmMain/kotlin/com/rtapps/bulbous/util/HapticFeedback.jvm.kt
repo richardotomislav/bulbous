@@ -23,6 +23,10 @@ actual object HapticFeedback {
     actual fun clickFeedback() {
         // No vibration on desktop
     }
+    
+    actual fun tickFeedback() {
+        // No vibration on desktop
+    }
 }
 
 

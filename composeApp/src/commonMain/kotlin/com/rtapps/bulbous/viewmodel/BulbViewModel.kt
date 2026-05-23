@@ -7,6 +7,7 @@ import com.rtapps.bulbous.repository.core.BulbStorage
 import com.rtapps.bulbous.util.getLocalIpAddress
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
+import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
@@ -16,6 +17,8 @@ import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.repository.core.BulbStoragePersistenceAdapter
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import org.jetbrains.compose.resources.getString
+import bulbous.composeapp.generated.resources.*
 
 /**
  * ViewModel for managing bulb state and UI interactions.
@@ -102,6 +105,17 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
     fun setAppInForeground(inForeground: Boolean) {
         _isAppInForeground.value = inForeground
         log.i("BulbViewModel", "App foreground state changed to: $inForeground")
+        if (inForeground) {
+            viewModelScope.launch {
+                try {
+                    repository.refreshAllBulbs()
+                    log.i("BulbViewModel", "Triggered immediate refresh on app resume")
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    log.w("BulbViewModel", "Failed to refresh bulbs on resume")
+                }
+            }
+        }
     }
 
     init {
@@ -109,21 +123,26 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         if (initialRepository == null) {
             viewModelScope.launch {
                 try {
-                    repository.loadPersistedBulbs()
-                    log.i("BulbViewModel", "Loaded persisted bulbs on startup")
-                    // Immediately check which persisted bulbs are actually online
-                    launch {
-                        try {
-                            repository.refreshAllBulbs()
-                            log.i("BulbViewModel", "Startup refresh completed")
-                        } catch (e: Exception) {
-                            if (e is kotlinx.coroutines.CancellationException) throw e
-                            log.w("BulbViewModel", "Startup refresh failed: ${e.message}")
-                        }
+                    // Only load if the shared repository is empty
+                    if (repository.bulbs.value.isEmpty()) {
+                        repository.loadPersistedBulbs()
+                        log.i("BulbViewModel", "Loaded persisted bulbs on startup")
+                    } else {
+                        log.i("BulbViewModel", "Using already populated repository")
+                    }
+
+                    // If we have bulbs, ensure they are online. If empty, start discovery.
+                    val currentBulbs = repository.bulbs.value
+                    if (currentBulbs.isEmpty()) {
+                        log.i("BulbViewModel", "No bulbs found, starting discovery")
+                        discover()
+                    } else if (currentBulbs.any { !it.isOnline }) {
+                        log.i("BulbViewModel", "Some bulbs are offline, starting discovery refresh")
+                        discover()
                     }
                 } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                    log.e("BulbViewModel", "Failed to load persisted bulbs", null, e)
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    log.e("BulbViewModel", "Failed to initialize repository", null, e)
                 } finally {
                     _isInitializing.value = false
                 }
@@ -146,8 +165,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                             schedulePostControlRefresh(update.mac)
                         }
                     } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                        _lastError.value = WizError.BulbError("Brightness update failed: ${e.message}", e)
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError(getString(Res.string.error_brightness_update, e.message ?: ""), e)
                     }
                 }
         }
@@ -165,8 +184,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                             schedulePostControlRefresh(update.mac)
                         }
                     } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                        _lastError.value = WizError.BulbError("Temperature update failed: ${e.message}", e)
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError(getString(Res.string.error_temperature_update, e.message ?: ""), e)
                     }
                 }
         }
@@ -182,8 +201,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                             _lastError.value = result.exceptionOrNull() as? WizError
                         }
                     } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                        _lastError.value = WizError.BulbError("Global brightness update failed: ${e.message}", e)
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError(getString(Res.string.error_global_brightness_update, e.message ?: ""), e)
                     }
                 }
         }
@@ -199,8 +218,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                             _lastError.value = result.exceptionOrNull() as? WizError
                         }
                     } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                        _lastError.value = WizError.BulbError("Global temperature update failed: ${e.message}", e)
+                        if (e is kotlinx.coroutines.CancellationException) throw e
+                        _lastError.value = WizError.BulbError(getString(Res.string.error_global_temperature_update, e.message ?: ""), e)
                     }
                 }
         }
@@ -255,8 +274,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                      _lastError.value = result.exceptionOrNull() as? WizError
                  }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                _lastError.value = WizError.DiscoveryError("Discovery failed: ${e.message}", e)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.DiscoveryError(getString(Res.string.discovery_failed, e.message ?: ""), e)
             } finally {
                 _isDiscovering.value = false
             }
@@ -285,8 +304,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                     _lastError.value = (result.exceptionOrNull() as? WizError) ?: WizError.UnknownError(result.exceptionOrNull()?.message ?: "Unknown error")
                 }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                _lastError.value = WizError.DiscoveryError("Setup discovery failed: ${e.message}", e)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.DiscoveryError(getString(Res.string.error_setup_discovery_failed, e.message ?: ""), e)
             } finally {
                 _isDiscovering.value = false
             }
@@ -308,8 +327,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                     _lastError.value = result.exceptionOrNull() as? WizError
                 }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                _lastError.value = WizError.BulbError("Failed to add bulb: ${e.message}", e)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.BulbError(getString(Res.string.error_add_bulb_failed, e.message ?: ""), e)
             }
         }
     }
@@ -330,8 +349,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                     _lastError.value = result.exceptionOrNull() as? WizError
                 }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                _lastError.value = WizError.BulbError("Failed to remove bulb: ${e.message}", e)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.BulbError(getString(Res.string.error_remove_bulb_failed, e.message ?: ""), e)
             }
         }
     }
@@ -352,8 +371,8 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                     _lastError.value = result.exceptionOrNull() as? WizError
                 }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                _lastError.value = WizError.BulbError("Failed to add bulb by IP: ${e.message}", e)
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                _lastError.value = WizError.BulbError(getString(Res.string.error_add_bulb_ip_failed, e.message ?: ""), e)
             } finally {
                 _isDiscovering.value = false
             }
@@ -368,7 +387,7 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         viewModelScope.launch {
             _isDiscovering.value = true
             _lastError.value = null
-            _discoveryLogs.value = listOf("Starting deep scan...")
+            _discoveryLogs.value = listOf(getString(Res.string.deep_scan_starting))
             _discoveredSetupBulbs.value = emptyList()
             
             try {
@@ -392,9 +411,9 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                     _discoveryLogs.update { it + "Error: Discovery interface not available" }
                 }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 _discoveryLogs.update { it + "Error during scan: ${e.message}" }
-                _lastError.value = WizError.DiscoveryError("Deep scan failed: ${e.message}", e)
+                _lastError.value = WizError.DiscoveryError(getString(Res.string.error_deep_scan_failed, e.message ?: ""), e)
             } finally {
                 _isDiscovering.value = false
                 _currentScanningIp.value = null
@@ -515,6 +534,17 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         }
     }
 
+    fun setBulbIcon(mac: String, iconType: BulbIconType) {
+        viewModelScope.launch {
+            val result = repository.updateBulb(mac) { it.copy(iconType = iconType) }
+            if (result.isSuccess) {
+                repository.saveBulbs()
+            } else {
+                _lastError.value = result.exceptionOrNull() as? WizError
+            }
+        }
+    }
+
     fun updateSettings(newSettings: AppSettings) {
         viewModelScope.launch {
             repository.updateSettings(newSettings)
@@ -529,11 +559,11 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         _renamingBulbMac.value = mac
     }
 
-    fun setNewName(newName: String) {
+    fun setBulbDetails(newName: String, iconType: BulbIconType) {
         val mac = _renamingBulbMac.value
         if (mac != null) {
             viewModelScope.launch {
-                val result = repository.setAlias(mac, newName)
+                val result = repository.updateBulb(mac) { it.copy(alias = newName, iconType = iconType) }
                 if (result.isSuccess) {
                     _renamingBulbMac.value = null
                     repository.saveBulbs()
@@ -698,6 +728,30 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 log.e("BulbViewModel", "Failed to move bulb to home", null, e)
+            }
+        }
+    }
+
+    fun createGroup(name: String, bulbMacs: List<String>, iconType: BulbIconType = BulbIconType.CEILING) {
+        viewModelScope.launch {
+            try {
+                repository.createGroup(name, bulbMacs, iconType)
+                log.i("BulbViewModel", "Created group $name with ${bulbMacs.size} bulbs")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to create group", null, e)
+            }
+        }
+    }
+
+    fun deleteGroup(groupId: String) {
+        viewModelScope.launch {
+            try {
+                repository.deleteGroup(groupId)
+                log.i("BulbViewModel", "Deleted group $groupId")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to delete group", null, e)
             }
         }
     }

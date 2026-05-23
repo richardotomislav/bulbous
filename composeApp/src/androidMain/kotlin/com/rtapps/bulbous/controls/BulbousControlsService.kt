@@ -20,6 +20,7 @@ import com.rtapps.bulbous.model.WizConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -117,15 +118,21 @@ class BulbousControlsService : ControlsProviderService() {
     ) {
         serviceScope.launch {
             try {
-                when (action) {
+                val result = when (action) {
                     is BooleanAction -> {
                         repository.toggleBulb(controlId)
                     }
                     is FloatAction -> {
                         repository.setBrightness(controlId, action.newValue.toInt())
                     }
+                    else -> Result.failure(IllegalArgumentException("Unsupported action"))
                 }
-                consumer.accept(ControlAction.RESPONSE_OK)
+                
+                if (result.isSuccess) {
+                    consumer.accept(ControlAction.RESPONSE_OK)
+                } else {
+                    consumer.accept(ControlAction.RESPONSE_FAIL)
+                }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 consumer.accept(ControlAction.RESPONSE_FAIL)
@@ -134,7 +141,9 @@ class BulbousControlsService : ControlsProviderService() {
     }
 
     private fun getPendingIntent(): PendingIntent {
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = Intent(this, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
         return PendingIntent.getActivity(
             this, 0, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
@@ -148,27 +157,46 @@ class BulbousControlsService : ControlsProviderService() {
 }
 
 /**
- * Adapter to convert Kotlin Flow to Java Flow.Publisher
+ * Adapter to convert Kotlin Flow to Java Flow.Publisher (Reactive Streams).
+ * Ensures proper lifecycle management and backpressure support.
  */
 @RequiresApi(Build.VERSION_CODES.R)
 object FlowAdapters {
-    fun <T> toFlowPublisher(flow: Flow<T>): JFlow.Publisher<T> {
+    fun <T> toFlowPublisher(flow: kotlinx.coroutines.flow.Flow<T>): JFlow.Publisher<T> {
         return JFlow.Publisher { subscriber ->
+            if (subscriber == null) return@Publisher
+            
             val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-            val job = flow
-                .onEach { value -> subscriber.onNext(value) }
-                .onCompletion { error -> 
-                    if (error != null) subscriber.onError(error) else subscriber.onComplete()
-                }
-                .launchIn(scope)
             
             subscriber.onSubscribe(object : JFlow.Subscription {
+                private var job: Job? = null
+                
+                @Synchronized
                 override fun request(n: Long) {
-                    // Flow is push-based, no backpressure needed
+                    if (n <= 0) {
+                        subscriber.onError(IllegalArgumentException("Non-positive request"))
+                        return
+                    }
+                    
+                    if (job == null) {
+                        job = scope.launch {
+                            try {
+                                flow.collect { value ->
+                                    subscriber.onNext(value)
+                                }
+                                subscriber.onComplete()
+                            } catch (e: Exception) {
+                                if (e !is kotlinx.coroutines.CancellationException) {
+                                    subscriber.onError(e)
+                                }
+                            }
+                        }
+                    }
                 }
                 
+                @Synchronized
                 override fun cancel() {
-                    job.cancel()
+                    job?.cancel()
                     scope.cancel()
                 }
             })

@@ -47,6 +47,8 @@ object WizConstants {
     const val DEFAULT_DIMMING = 100
     const val DEFAULT_TEMP = 4000
     const val DEFAULT_SCENE_ID = 0
+    const val DEFAULT_LOCAL_IP = "192.168.1.1"
+    const val UDP_BUFFER_SIZE = 4096
     
     // Error messages
     const val ERROR_RATE_LIMIT_EXCEEDED = "Rate limit exceeded"
@@ -86,38 +88,26 @@ object WizConstants {
     const val SCENE_SPRING = 16
     const val SCENE_SUMMER = 17
     const val SCENE_FALL = 18
-    const val SCENE_DEEPDIVE = 19
+    const val SCENE_DEEP_DIVE = 19
     const val SCENE_JUNGLE = 20
     const val SCENE_MOJITO = 21
     const val SCENE_CLUB = 22
     const val SCENE_CHRISTMAS = 23
     const val SCENE_HALLOWEEN = 24
+    const val SCENE_CANDLELIGHT = 25
+    const val SCENE_GOLDEN_WHITE = 26
+    const val SCENE_PULSE = 27
+    const val SCENE_STEAMPUNK = 28
+    const val SCENE_DIWALI = 29
+    const val SCENE_WHITE_AMBIANCE = 30
+    const val SCENE_RHYTHM = 31
+    const val SCENE_STROBOSCOPE = 32
+    const val SCENE_ALARM = 33
+    const val SCENE_FOCUS = 34
+    const val SCENE_RELAX = 35
     const val SCENE_DIM_TO_WARM = 40
-    // Default IP addresses
-    const val DEFAULT_LOCAL_IP = "192.168.1.1"
-    const val DEFAULT_PHONE_MAC = "AAAAAAAAAAAA"
-    
-    // Buffer sizes
-    const val UDP_BUFFER_SIZE = 4096
-    
-    // Timeouts
-    const val SOCKET_TIMEOUT_MS = 5000
-    const val HEARTBEAT_INTERVAL_MS = 5000
-    const val REFRESH_INTERVAL_MS = 30000
-    
-    // Retry constants
-    const val MAX_DISCOVERY_RETRIES = 3
-    const val DISCOVERY_RETRY_DELAY_MS = 1000L
-    
-    // Validation constants
-    const val MIN_RGB_VALUE = 0
-    const val MAX_RGB_VALUE = 255
-    const val MIN_RSSI = -100
-    const val MAX_RSSI = 0
-    const val MIN_SPEED = 20
-    const val MAX_SPEED = 200
-    
-    // Default scene mappings
+
+    // Default scene mappings (name -> id)
     val DEFAULT_SCENES = mapOf(
         "Ocean" to SCENE_OCEAN,
         "Romance" to SCENE_ROMANCE,
@@ -126,14 +116,35 @@ object WizConstants {
         "Fireplace" to SCENE_FIREPLACE,
         "Cozy" to SCENE_COZY,
         "Forest" to SCENE_FOREST,
-        "Pastel" to SCENE_PASTEL,
+        "Pastel Colors" to SCENE_PASTEL,
         "Wake Up" to SCENE_WAKE_UP,
         "Bedtime" to SCENE_BEDTIME,
         "Warm White" to SCENE_WARM_WHITE,
         "Daylight" to SCENE_DAYLIGHT,
         "Cool White" to SCENE_COOL_WHITE,
         "Night Light" to SCENE_NIGHT_LIGHT,
-        "Plant Growth" to SCENE_PLANT_GROWTH
+        "Plant Growth" to SCENE_PLANT_GROWTH,
+        "Spring" to SCENE_SPRING,
+        "Summer" to SCENE_SUMMER,
+        "Fall" to SCENE_FALL,
+        "Deep Dive" to SCENE_DEEP_DIVE,
+        "Jungle" to SCENE_JUNGLE,
+        "Mojito" to SCENE_MOJITO,
+        "Club" to SCENE_CLUB,
+        "Christmas" to SCENE_CHRISTMAS,
+        "Halloween" to SCENE_HALLOWEEN,
+        "Candlelight" to SCENE_CANDLELIGHT,
+        "Golden White" to SCENE_GOLDEN_WHITE,
+        "Pulse" to SCENE_PULSE,
+        "Steampunk" to SCENE_STEAMPUNK,
+        "Diwali" to SCENE_DIWALI,
+        "White Ambiance" to SCENE_WHITE_AMBIANCE,
+        "Rhythm" to SCENE_RHYTHM,
+        "Stroboscope" to SCENE_STROBOSCOPE,
+        "Alarm" to SCENE_ALARM,
+        "Focus" to SCENE_FOCUS,
+        "Relax" to SCENE_RELAX,
+        "Dim to Warm" to SCENE_DIM_TO_WARM
     )
     
     // Default color presets

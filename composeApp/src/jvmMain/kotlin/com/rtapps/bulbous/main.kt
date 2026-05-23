@@ -17,6 +17,9 @@ import com.rtapps.bulbous.util.HttpLogServer
 import com.rtapps.bulbous.protocol.BulbousProtocol
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.repository.core.BulbStoragePersistenceAdapter
+import org.jetbrains.compose.resources.painterResource
+import org.jetbrains.compose.resources.stringResource
+import bulbous.composeapp.generated.resources.*
 
 fun main() {
     // Enable HiDPI support and hardware acceleration for smoother rendering on Windows
@@ -59,8 +62,9 @@ fun main() {
         if (showWindow) {
             Window(
                 onCloseRequest = { showWindow = false }, // minimize to tray
-                title = "WiZ Controller",
-                state = WindowState(size = DpSize(420.dp, 720.dp))
+                title = stringResource(Res.string.app_name),
+                state = WindowState(size = DpSize(420.dp, 720.dp)),
+                icon = painterResource(Res.drawable.app_icon)
             ) {
                 App(viewModel)
             }

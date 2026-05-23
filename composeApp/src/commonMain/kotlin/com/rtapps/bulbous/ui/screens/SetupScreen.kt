@@ -203,7 +203,7 @@ private fun SetupBulbItem(
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "${bulb.ip} â€¢ ${bulb.mac}",
+                    text = "${bulb.ip} • ${bulb.mac}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

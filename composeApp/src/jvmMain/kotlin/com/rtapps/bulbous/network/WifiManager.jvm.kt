@@ -24,24 +24,45 @@ actual class WifiManager {
         }
     }
 
+    private var cachedOutput: String? = null
+    private var lastUpdate: Long = 0
+    private val CACHE_TTL_MS = 5000L
+
     private fun getWindowsInfo(key: String): String? {
-        return try {
-            val process = ProcessBuilder("netsh", "wlan", "show", "interfaces").start()
-            val reader = BufferedReader(InputStreamReader(process.inputStream))
-            var line: String?
-            while (reader.readLine().also { line = it } != null) {
-                // Use exact match for SSID to avoid matching BSSID when searching for SSID
-                if (key == "SSID") {
-                    if (line?.trim()?.startsWith("SSID") == true && !line!!.contains("BSSID")) {
-                        return line?.substringAfter(":")?.trim()
-                    }
-                } else {
-                    if (line?.contains(key) == true) {
-                        return line?.substringAfter(":")?.trim()
-                    }
+        val now = System.currentTimeMillis()
+        val output = synchronized(this) {
+            if (now - lastUpdate > CACHE_TTL_MS || cachedOutput == null) {
+                val commandOutput = runCommand("netsh", "wlan", "show", "interfaces")
+                cachedOutput = commandOutput
+                lastUpdate = now
+                commandOutput
+            } else {
+                cachedOutput
+            }
+        }
+
+        if (output == null) return null
+
+        output.lineSequence().forEach { line ->
+            // Use exact match for SSID to avoid matching BSSID when searching for SSID
+            if (key == "SSID") {
+                if (line.trim().startsWith("SSID") && !line.contains("BSSID")) {
+                    return line.substringAfter(":").trim()
+                }
+            } else {
+                if (line.contains(key)) {
+                    return line.substringAfter(":").trim()
                 }
             }
-            null
+        }
+        return null
+    }
+
+    private fun runCommand(vararg command: String): String? {
+        return try {
+            val process = ProcessBuilder(*command).start()
+            val reader = BufferedReader(InputStreamReader(process.inputStream))
+            reader.readText()
         } catch (e: Exception) {
             null
         }

@@ -26,6 +26,7 @@ data class WizBulb(
     val homeId: String = "default",
     var hasRgb: Boolean? = null,
     var hasTemp: Boolean? = null,
+    var iconType: BulbIconType = BulbIconType.STANDARD,
     @Transient var isOnline: Boolean = false
 ) {
     /**
@@ -34,18 +35,6 @@ data class WizBulb(
     val displayName: String
         get() = alias.ifBlank { moduleName ?: mac }
 
-    /**
-     * Returns the current light mode description.
-     */
-    val modeDescription: String
-        get() = when {
-            !isOnline -> "Offline"
-            !state -> "Off"
-            sceneId > 0 -> WizScene.fromId(sceneId)?.displayName ?: "Scene $sceneId"
-            r != null && g != null && b != null -> "RGB ($r, $g, $b)"
-            temp != null -> "${temp}K"
-            else -> "On"
-        }
 
     /**
      * Signal strength category based on RSSI.
@@ -114,6 +103,10 @@ data class WizBulb(
 
 enum class SignalStrength {
     EXCELLENT, GOOD, FAIR, WEAK
+}
+
+enum class BulbIconType {
+    STANDARD, CEILING, FLOOR, DESK, WALL, STRIP
 }
 
 

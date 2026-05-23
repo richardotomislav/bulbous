@@ -13,7 +13,8 @@ data class AppSettings(
     val isOnboardingCompleted: Boolean = false,
     val activeHomeId: String = "default",
     val autoSwitchHome: Boolean = false,
-    val homes: List<WizHome> = listOf(WizHome.DEFAULT)
+    val homes: List<WizHome> = listOf(WizHome.DEFAULT),
+    val groups: List<BulbGroup> = emptyList()
 )
 
 

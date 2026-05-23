@@ -40,7 +40,9 @@ import com.rtapps.bulbous.viewmodel.BulbViewModel
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import kotlinx.coroutines.delay
+import com.rtapps.bulbous.model.BulbIconType
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.painterResource
 import bulbous.composeapp.generated.resources.*
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -115,14 +117,23 @@ fun BulbControlScreen(
                         modifier = Modifier.padding(end = 16.dp),
                         horizontalAlignment = if (collapsedFraction > 0.5f) Alignment.Start else Alignment.Start
                     ) {
-                        Text(
-                            text = currentBulb.displayName,
-                            style = if (collapsedFraction > 0.5f) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge,
-                            fontWeight = FontWeight.Black,
-                            maxLines = 1
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = getBulbIcon(currentBulb.iconType),
+                                contentDescription = null,
+                                tint = if (currentBulb.state) AmberColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(if (collapsedFraction > 0.5f) 24.dp else 32.dp)
+                            )
+                            Spacer(modifier = Modifier.width(12.dp))
+                            Text(
+                                text = currentBulb.displayName,
+                                style = if (collapsedFraction > 0.5f) MaterialTheme.typography.titleLarge else MaterialTheme.typography.headlineLarge,
+                                fontWeight = FontWeight.Black,
+                                maxLines = 1
+                            )
+                        }
                         if (collapsedFraction < 0.5f) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 44.dp)) {
                                 Box(
                                     modifier = Modifier
                                         .size(8.dp)
@@ -131,7 +142,7 @@ fun BulbControlScreen(
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
-                                    text = currentBulb.modeDescription,
+                                    text = com.rtapps.bulbous.ui.components.getModeDescription(currentBulb),
                                     style = MaterialTheme.typography.bodyLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -156,7 +167,7 @@ fun BulbControlScreen(
                         }) {
                             Icon(
                                 Icons.Default.PowerSettingsNew,
-                                contentDescription = "Toggle Power",
+                                contentDescription = stringResource(if (currentBulb.state) Res.string.turn_off else Res.string.turn_on),
                                 tint = if (currentBulb.state) AmberColor else MaterialTheme.colorScheme.onSurface
                             )
                         }
@@ -164,7 +175,7 @@ fun BulbControlScreen(
                     
                     Box {
                         IconButton(onClick = { showMoreMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
                         }
                         
                         DropdownMenu(
@@ -180,7 +191,7 @@ fun BulbControlScreen(
                                 leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }
                             )
                             DropdownMenuItem(
-                                text = { Text("Forget Bulb") },
+                                text = { Text(stringResource(Res.string.forget_bulb)) },
                                 onClick = {
                                     showMoreMenu = false
                                     viewModel.removeBulbFromMain(currentBulb.mac)
@@ -232,13 +243,13 @@ fun BulbControlScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Bulb Offline",
+                                text = stringResource(Res.string.bulb_offline_warning_title),
                                 style = MaterialTheme.typography.titleSmall,
                                 fontWeight = FontWeight.Bold,
                                 color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             Text(
-                                text = "This bulb is not reachable on the current network.",
+                                text = stringResource(Res.string.bulb_offline_warning_message),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onErrorContainer.copy(alpha = 0.8f)
                             )
@@ -362,7 +373,7 @@ fun BulbControlScreen(
             Spacer(modifier = Modifier.height(24.dp))
 
             // Special Modes Section
-            SectionHeader("Modes", Icons.Default.SettingsSuggest)
+            SectionHeader(stringResource(Res.string.modes), Icons.Default.SettingsSuggest)
             Spacer(modifier = Modifier.height(12.dp))
             NightLightToggleCard(
                 isNightLightActive = isNightLightActive,
@@ -401,8 +412,8 @@ fun BulbControlScreen(
         if (mac == currentBulb.mac) {
             RenameDialog(
                 initialName = currentBulb.displayName,
-                onConfirm = { newName ->
-                    viewModel.setNewName(newName)
+                onConfirm = { newName, newIcon ->
+                    viewModel.setBulbDetails(newName, newIcon)
                 },
                 onDismiss = {
                     viewModel.cancelRename()
@@ -458,7 +469,7 @@ private fun SceneSelectionList(
             onClick = { if (enabled) onSceneSelected(scene.id) },
             label = { 
                 Text(
-                    text = scene.name.replace("_", " ").lowercase().capitalize(),
+                    text = scene.displayName,
                     style = MaterialTheme.typography.bodySmall
                 ) 
             },
@@ -516,25 +527,19 @@ private fun BrightnessControlCard(
             
             Spacer(modifier = Modifier.height(12.dp))
             
-             Slider(
-                 value = brightness.toFloat(),
-                 onValueChange = { value -> 
-                     val newValue = value.toInt()
-                     if (brightness != newValue) {
-                         haptic.lightFeedback()
-                     }
-                     onBrightnessChange(newValue) 
-                 },
-                 valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
-                 enabled = enabled,
-                 interactionSource = interactionSource,
-                 colors = SliderDefaults.colors(
-                     thumbColor = MaterialTheme.colorScheme.primary,
-                     activeTrackColor = MaterialTheme.colorScheme.primary,
-                     inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant
-                 ),
-                 modifier = Modifier.fillMaxWidth()
-             )
+            HapticControlSlider(
+                value = brightness.toFloat(),
+                onValueChange = { newValue -> 
+                    onBrightnessChange(newValue.toInt()) 
+                },
+                valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
+                enabled = enabled,
+                interactionSource = interactionSource,
+                thumbColor = MaterialTheme.colorScheme.primary,
+                activeTrackColor = MaterialTheme.colorScheme.primary,
+                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                modifier = Modifier.fillMaxWidth()
+            )
         }
     }
 }
@@ -580,48 +585,43 @@ private fun TemperatureControlCard(
             
             Spacer(modifier = Modifier.height(16.dp))
 
-             val gradientColors = remember {
-                 listOf(
-                     Color(0xFFFF8A65),
-                     Color(0xFFFFCC80),
-                     Color(0xFFFFF9C4),
-                     Color(0xFFE1F5FE),
-                     Color(0xFF81D4FA)
-                 )
-             }
-             
-             Box(modifier = Modifier.fillMaxWidth()) {
-                 Box(
-                     modifier = Modifier
-                         .fillMaxWidth()
-                         .height(12.dp)
-                         .align(Alignment.Center)
-                         .clip(RoundedCornerShape(6.dp))
-                         .background(brush = Brush.horizontalGradient(colors = gradientColors))
-                 )
-                 
-                 Slider(
-                     value = temperature.toFloat(),
-                     onValueChange = { value -> 
-                         val newValue = value.toInt()
-                         if (temperature != newValue) {
-                             haptic.lightFeedback()
-                         }
-                         onTemperatureChange(newValue) 
-                     },
-                     valueRange = minTemp.toFloat()..maxTemp.toFloat(),
-                     enabled = enabled,
-                     interactionSource = interactionSource,
-                     colors = SliderDefaults.colors(
-                         thumbColor = MaterialTheme.colorScheme.secondary,
-                         activeTrackColor = Color.Transparent,
-                         inactiveTrackColor = Color.Transparent
-                     ),
-                     modifier = Modifier.fillMaxWidth()
-                 )
-             }
-             
-             Row(
+            val gradientColors = remember {
+                listOf(
+                    Color(0xFFFF8A65),
+                    Color(0xFFFFCC80),
+                    Color(0xFFFFF9C4),
+                    Color(0xFFE1F5FE),
+                    Color(0xFF81D4FA)
+                )
+            }
+            
+            Box(modifier = Modifier.fillMaxWidth()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .align(Alignment.Center)
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(brush = Brush.horizontalGradient(colors = gradientColors))
+                )
+                
+                HapticControlSlider(
+                    value = temperature.toFloat(),
+                    onValueChange = { newValue -> 
+                        onTemperatureChange(newValue.toInt()) 
+                    },
+                    valueRange = minTemp.toFloat()..maxTemp.toFloat(),
+                    enabled = enabled,
+                    interactionSource = interactionSource,
+                    thumbColor = MaterialTheme.colorScheme.secondary,
+                    activeTrackColor = Color.Transparent,
+                    inactiveTrackColor = Color.Transparent,
+                    step = 100f,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+            
+            Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -638,6 +638,44 @@ private fun TemperatureControlCard(
             }
         }
     }
+}
+
+@Composable
+private fun HapticControlSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
+    interactionSource: MutableInteractionSource,
+    thumbColor: Color,
+    activeTrackColor: Color,
+    inactiveTrackColor: Color,
+    step: Float? = null,
+    modifier: Modifier = Modifier
+) {
+    Slider(
+        value = value,
+        onValueChange = { valRaw ->
+            val newValue = if (step != null) {
+                (Math.round(valRaw / step) * step).toFloat().coerceIn(valueRange)
+            } else {
+                Math.round(valRaw).toFloat().coerceIn(valueRange)
+            }
+            if (value != newValue) {
+                haptic.tickFeedback()
+            }
+            onValueChange(newValue)
+        },
+        valueRange = valueRange,
+        enabled = enabled,
+        interactionSource = interactionSource,
+        colors = SliderDefaults.colors(
+            thumbColor = thumbColor,
+            activeTrackColor = activeTrackColor,
+            inactiveTrackColor = inactiveTrackColor
+        ),
+        modifier = modifier
+    )
 }
 
 @Composable
@@ -678,7 +716,7 @@ private fun ColorControlCard(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Text(
-                        text = if (bulb.r != null) "RGB(${bulb.r}, ${bulb.g}, ${bulb.b})" else "Pick a color",
+                        text = if (bulb.r != null) stringResource(Res.string.rgb_values, bulb.r!!, bulb.g!!, bulb.b!!) else stringResource(Res.string.pick_a_color),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
@@ -741,7 +779,7 @@ private fun NightLightToggleCard(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Minimal energy mode",
+                        text = stringResource(Res.string.minimal_energy_mode),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -798,13 +836,13 @@ private fun DimToWarmToggleCard(
                 Spacer(modifier = Modifier.width(16.dp))
                 Column {
                     Text(
-                        text = "Dim to Warm",
+                        text = stringResource(Res.string.dim_to_warm),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Warmer light at lower brightness",
+                        text = stringResource(Res.string.dim_to_warm_short_description),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -832,5 +870,12 @@ private fun DimToWarmToggleCard(
 
 private val AmberColor = Color(0xFFFFC107)
 
-
-
+@Composable
+private fun getBulbIcon(iconType: BulbIconType) = when (iconType) {
+    BulbIconType.STANDARD -> painterResource(Res.drawable.ic_bulb_standard)
+    BulbIconType.CEILING -> painterResource(Res.drawable.ic_bulb_ceiling)
+    BulbIconType.FLOOR -> painterResource(Res.drawable.ic_bulb_floor)
+    BulbIconType.DESK -> painterResource(Res.drawable.ic_bulb_desk)
+    BulbIconType.WALL -> painterResource(Res.drawable.ic_bulb_wall)
+    BulbIconType.STRIP -> painterResource(Res.drawable.ic_bulb_strip)
+}

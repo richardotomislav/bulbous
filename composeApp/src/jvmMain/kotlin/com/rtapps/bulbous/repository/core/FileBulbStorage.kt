@@ -59,7 +59,10 @@ class FileBulbStorage {
                         b = stored.b,
                         rssi = 0,
                         cctRange = stored.cctRange,
-                        homeId = stored.homeId
+                        moduleName = stored.moduleName,
+                        isOnline = stored.isOnline,
+                        homeId = stored.homeId,
+                        iconType = stored.iconType
                     )
                 }
             } else {
@@ -86,7 +89,10 @@ class FileBulbStorage {
                     g = bulb.g,
                     b = bulb.b,
                     cctRange = bulb.cctRange,
-                    homeId = bulb.homeId
+                    moduleName = bulb.moduleName,
+                    isOnline = bulb.isOnline,
+                    homeId = bulb.homeId,
+                    iconType = bulb.iconType
                 )
             }
             val jsonString = json.encodeToString(storedBulbs)

@@ -1,0 +1,328 @@
+project:
+  name: WiZ Bulbous
+  description: Kotlin Compose Multiplatform WiZ Controller
+  created: 2026-05-15T19:35:00Z
+  fire_version: 0.1.8
+workspace:
+  type: brownfield
+  structure: monolith
+  autonomy_bias: balanced
+  run_scope_preference: single
+  run_scope_history: []
+  scanned_at: 2026-05-15T19:35:00Z
+intents:
+  - id: fix-networking-startup
+    title: Fix Bulb Networking and Startup Connectivity
+    status: completed
+    work_items: []
+  - id: implement-app-icon
+    title: Implement Official App Icon
+    status: completed
+    work_items: []
+  - id: localization-and-icons
+    title: UI Localization and Feature Polish
+    status: completed
+    work_items:
+      - id: string-migration-sweep
+        title: String migration sweep
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-009
+        completed_at: 2026-05-15T19:28:40.000Z
+      - id: bulb-icon-system-implementation
+        title: Bulb icon system implementation
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-003
+  - id: audit-polish-cleanup
+    title: Audit, Polish and Cleanup
+    status: completed
+    work_items:
+      - id: fix-ui-string-mismatches
+        title: Fix UI string mismatches
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-004
+        completed_at: 2026-05-15T18:38:19.578Z
+      - id: optimize-jvm-wifi
+        title: Optimize JVM WiFi detection
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-004
+        completed_at: 2026-05-15T18:38:19.578Z
+      - id: robust-repository-globals
+        title: Robust repository global operations
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-004
+        completed_at: 2026-05-15T18:38:19.578Z
+      - id: workspace-pollution-cleanup
+        title: Workspace pollution cleanup
+        status: completed
+        complexity: low
+        run_id: run-wiz-v3-jetpackcompose-004
+        completed_at: 2026-05-15T18:38:19.578Z
+  - id: deep-audit-polish
+    title: Deep Audit and Polish
+    status: pending
+    work_items:
+      - id: fix-tile-pollution
+        title: Fix TileService pollution and logic
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-007
+        completed_at: 2026-05-15T18:44:07.736Z
+      - id: optimistic-repository-updates
+        title: Optimistic repository updates
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-007
+        completed_at: 2026-05-15T18:44:07.736Z
+      - id: responsive-android-controls
+        title: Responsive Android controls
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-007
+        completed_at: 2026-05-15T18:44:07.736Z
+      - id: atomic-persistence-polish
+        title: Atomic persistence polish
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-007
+        completed_at: 2026-05-15T18:44:07.736Z
+  - id: android-native-stack-audit
+    title: Android Native Stack Audit & Polish
+    status: completed
+    work_items:
+      - id: audit-tile-logic
+        title: Audit and Refine Quick Tile Logic
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-008
+        completed_at: 2026-05-15T18:51:50.040Z
+      - id: reactive-controls-stabilization
+        title: Stabilize Reactive Device Controls
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-008
+        completed_at: 2026-05-15T18:51:50.040Z
+      - id: glance-widget-theme-integration
+        title: Widget Theme Integration and Audit
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-008
+        completed_at: 2026-05-15T19:24:49.902Z
+  - id: fix-sync-and-persistence-bugs
+    title: Fix State Synchronization and Persistence
+    status: pending
+    work_items:
+      - id: startup-offline-state-fix
+        title: Fix persistent offline state on app startup/resume
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-012
+        completed_at: 2026-05-15T19:38:00.000Z
+      - id: disable-android-autobackup
+        title: Disable Android Auto-Backup to clear data on uninstall
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-012
+        completed_at: 2026-05-15T19:38:00.000Z
+      - id: lifecycle-refresh-optimization
+        title: Optimize repository lifecycle and refresh logic
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-012
+        completed_at: 2026-05-15T19:38:00.000Z
+      - id: persist-module-name
+        title: Persist moduleName (hardware model) in storage
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-012
+        completed_at: 2026-05-15T19:38:00.000Z
+      - id: startup-offline-investigation
+        title: Investigate and fix persistent offline state on app reopen
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-012
+        completed_at: 2026-05-15T19:46:00.000Z
+  - id: fix-android-native-layer
+    title: Fix Android Native Layer and Reinforce Communication
+    status: pending
+    work_items:
+      - id: implement-new-android-icons
+        title: Implement new Android icons
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-013
+        completed_at: 2026-05-23T19:15:02.961Z
+      - id: add-bulb-grouping
+        title: Add bulb grouping
+        status: completed
+        complexity: high
+        mode: validate
+        run_id: run-wiz-v3-jetpackcompose-013
+        completed_at: 2026-05-23T19:15:02.961Z
+      - id: add-missing-wiz-scenes
+        title: Add missing WiZ scenes
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-013
+        completed_at: 2026-05-23T19:15:02.961Z
+      - id: refactor-sliders-and-haptics
+        title: Refactor sliders and haptics
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-013
+        completed_at: 2026-05-23T19:15:02.961Z
+runs:
+  active:
+    - id: run-wiz-v3-jetpackcompose-010
+      intent: android-crash-startup-fix
+      scope: wide
+      started_at: 2026-05-15T19:21:00Z
+    - id: run-wiz-v3-jetpackcompose-003
+      intent: localization-and-icons
+      scope: wide
+      started_at: 2026-05-15T18:01:00Z
+    - id: run-wiz-v3-jetpackcompose-006
+      intent: deep-audit-polish
+      scope: wide
+      started_at: 2026-05-15T18:42:00Z
+    - id: run-wiz-v3-jetpackcompose-012
+      intent: fix-sync-and-persistence-bugs
+      scope: wide
+      started_at: 2026-05-15T19:37:00Z
+  completed:
+    - id: run-wiz-v3-jetpackcompose-001
+      scope: wide
+      work_items:
+        - id: repository-discovery-fallback
+          intent: fix-networking-startup
+          mode: confirm
+        - id: viewmodel-startup-discovery
+          intent: fix-networking-startup
+          mode: autopilot
+        - id: protocol-windows-multi-nic-check
+          intent: fix-networking-startup
+          mode: confirm
+      started: 2026-05-15T17:40:19.625Z
+      completed: 2026-05-15T17:44:03.725Z
+    - id: run-wiz-v3-jetpackcompose-002
+      scope: wide
+      work_items:
+        - id: prepare-icon-assets
+          intent: implement-app-icon
+          mode: confirm
+        - id: android-icon-implementation
+          intent: implement-app-icon
+          mode: autopilot
+        - id: desktop-icon-implementation
+          intent: implement-app-icon
+          mode: autopilot
+      started: 2026-05-15T17:49:02.031Z
+      completed: 2026-05-15T17:52:53.658Z
+    - id: run-wiz-v3-jetpackcompose-004
+      scope: wide
+      work_items:
+        - id: fix-ui-string-mismatches
+          intent: audit-polish-cleanup
+          mode: autopilot
+        - id: optimize-jvm-wifi
+          intent: audit-polish-cleanup
+          mode: autopilot
+        - id: robust-repository-globals
+          intent: audit-polish-cleanup
+          mode: confirm
+        - id: workspace-pollution-cleanup
+          intent: audit-polish-cleanup
+          mode: autopilot
+      started: 2026-05-15T18:35:54.268Z
+      completed: 2026-05-15T18:38:19.578Z
+    - id: run-wiz-v3-jetpackcompose-007
+      scope: wide
+      work_items:
+        - id: fix-tile-pollution
+          intent: deep-audit-polish
+          mode: autopilot
+        - id: optimistic-repository-updates
+          intent: deep-audit-polish
+          mode: confirm
+        - id: responsive-android-controls
+          intent: deep-audit-polish
+          mode: confirm
+        - id: atomic-persistence-polish
+          intent: deep-audit-polish
+          mode: autopilot
+      started: 2026-05-15T18:42:32.298Z
+      completed: 2026-05-15T18:44:07.736Z
+    - id: run-wiz-v3-jetpackcompose-008
+      scope: wide
+      work_items:
+        - id: audit-tile-logic
+          intent: android-native-stack-audit
+          mode: autopilot
+        - id: reactive-controls-stabilization
+          intent: android-native-stack-audit
+          mode: confirm
+        - id: glance-widget-theme-integration
+          intent: android-native-stack-audit
+          mode: autopilot
+      started: 2026-05-15T18:49:46.022Z
+      completed: 2026-05-15T18:51:50.040Z
+    - id: run-wiz-v3-jetpackcompose-011
+      scope: batch
+      work_items:
+        - id: fix-invalid-vector-colors
+          intent: android-crash-startup-fix
+          mode: autopilot
+        - id: verify-android-fix
+          intent: android-crash-startup-fix
+          mode: confirm
+      started: 2026-05-15T19:22:04.364Z
+      completed: 2026-05-15T19:24:49.902Z
+    - id: run-wiz-v3-jetpackcompose-009
+      scope: single
+      work_items:
+        - id: string-migration-sweep
+          intent: localization-and-icons
+          mode: autopilot
+      started: 2026-05-15T18:59:28.224Z
+      completed: 2026-05-15T19:28:40.000Z
+    - id: run-wiz-v3-jetpackcompose-013
+      scope: wide
+      work_items:
+        - id: implement-new-android-icons
+          intent: fix-android-native-layer
+          mode: autopilot
+        - id: add-missing-wiz-scenes
+          intent: fix-android-native-layer
+          mode: autopilot
+        - id: refactor-sliders-and-haptics
+          intent: fix-android-native-layer
+          mode: confirm
+        - id: add-bulb-grouping
+          intent: fix-android-native-layer
+          mode: validate
+      started: 2026-05-23T18:45:51.232Z
+      completed: 2026-05-23T19:15:02.961Z

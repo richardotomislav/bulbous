@@ -48,8 +48,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.SignalStrength
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.util.haptic
 import org.jetbrains.compose.resources.stringResource
+import org.jetbrains.compose.resources.painterResource
 import bulbous.composeapp.generated.resources.*
 
 import androidx.compose.runtime.rememberCoroutineScope
@@ -161,7 +163,7 @@ fun BulbCard(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Lightbulb,
+                            painter = getBulbIcon(bulb.iconType),
                             contentDescription = null,
                             tint = if (bulb.state) animatedBulbColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                             modifier = Modifier.size(28.dp)
@@ -207,7 +209,7 @@ fun BulbCard(
                                     leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) }
                                 )
                                 DropdownMenuItem(
-                                    text = { Text("Forget Bulb") },
+                                    text = { Text(stringResource(Res.string.forget_bulb)) },
                                     onClick = {
                                         showMenu = false
                                         onForget(bulb.mac)
@@ -229,7 +231,7 @@ fun BulbCard(
                                 Spacer(modifier = Modifier.width(6.dp))
                             }
                             Text(
-                                text = bulb.modeDescription,
+                                text = getModeDescription(bulb),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (bulb.state) MaterialTheme.colorScheme.primary 
                                         else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -277,7 +279,7 @@ fun BulbCard(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = if (bulb.isOnline) bulb.ip else "Offline",
+                        text = if (bulb.isOnline) bulb.ip else stringResource(Res.string.bulb_offline),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                     )
@@ -292,6 +294,33 @@ fun BulbCard(
             }
         }
     }
+}
+
+/**
+ * Returns a localized description of the bulb's current state.
+ */
+@Composable
+fun getModeDescription(bulb: WizBulb): String {
+    if (!bulb.isOnline) return stringResource(Res.string.bulb_offline)
+    if (!bulb.state) return stringResource(Res.string.bulb_state_off)
+    
+    if (bulb.sceneId > 0) {
+        return when (bulb.sceneId) {
+            14 -> stringResource(Res.string.scene_night_light)
+            40 -> stringResource(Res.string.scene_dim_to_warm)
+            else -> com.rtapps.bulbous.model.WizScene.nameForId(bulb.sceneId)
+        }
+    }
+    
+    if (bulb.r != null && bulb.g != null && bulb.b != null) {
+        return stringResource(Res.string.rgb_values, bulb.r!!, bulb.g!!, bulb.b!!)
+    }
+    
+    if (bulb.temp != null) {
+        return "${bulb.temp}K"
+    }
+    
+    return stringResource(Res.string.bulb_state_on)
 }
 
 /**
@@ -317,6 +346,16 @@ private fun getBulbColor(bulb: WizBulb): Color {
 
     // Default warm amber
     return Color(0xFFFFC107)
+}
+
+@Composable
+private fun getBulbIcon(iconType: BulbIconType) = when (iconType) {
+    BulbIconType.STANDARD -> painterResource(Res.drawable.ic_bulb_standard)
+    BulbIconType.CEILING -> painterResource(Res.drawable.ic_bulb_ceiling)
+    BulbIconType.FLOOR -> painterResource(Res.drawable.ic_bulb_floor)
+    BulbIconType.DESK -> painterResource(Res.drawable.ic_bulb_desk)
+    BulbIconType.WALL -> painterResource(Res.drawable.ic_bulb_wall)
+    BulbIconType.STRIP -> painterResource(Res.drawable.ic_bulb_strip)
 }
 
 private fun getSignalIcon(strength: SignalStrength): ImageVector {

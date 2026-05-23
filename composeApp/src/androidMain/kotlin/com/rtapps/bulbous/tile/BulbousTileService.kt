@@ -48,19 +48,35 @@ class BulbousTileService : TileService() {
     override fun onClick() {
         super.onClick()
 
-        val bulbs = repository.bulbs.value
         serviceScope.launch {
-            if (bulbs.isEmpty()) {
-                // No bulbs discovered â€” try discovery first
-                repository.discoverBulbs()
+            try {
+                var bulbs = repository.bulbs.value
+                if (bulbs.isEmpty()) {
+                    // Try to discover bulbs if none found
+                    repository.discoverBulbs()
+                    bulbs = repository.bulbs.value
+                }
+                
+                if (bulbs.isNotEmpty()) {
+                    val result = repository.toggleAll()
+                    if (result.isFailure) {
+                        updateTileWithFailure(result.exceptionOrNull()?.message ?: "Toggle failed")
+                    }
+                }
+                // Always refresh state after interaction
+                updateTileState()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                updateTileWithFailure(e.message ?: "Action failed")
             }
-            
-            // Toggle all discovered bulbs
-            val currentBulbs = repository.bulbs.value
-            if (currentBulbs.isNotEmpty()) {
-                repository.toggleAll()
-            }
-            updateTileState()
+        }
+    }
+
+    private fun updateTileWithFailure(message: String) {
+        val tile = qsTile ?: return
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            tile.subtitle = message
+            tile.updateTile()
         }
     }
 
@@ -68,29 +84,25 @@ class BulbousTileService : TileService() {
         val tile = qsTile ?: return
         val bulbs = repository.bulbs.value
 
+        tile.label = getString(R.string.tile_label)
+
         if (bulbs.isEmpty()) {
             tile.state = Tile.STATE_INACTIVE
-            tile.label = getString(R.string.tile_label)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 tile.subtitle = getString(R.string.no_bulbs_discovered)
             }
         } else {
-            // Tile controls ALL bulbs - show aggregated state
-            val allOn = bulbs.all { it.state }
+            val onCount = bulbs.count { it.state }
+            val totalCount = bulbs.size
             
-            // STATE_ACTIVE = all on, STATE_INACTIVE = at least one off (ready to turn on)
-            tile.state = if (allOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            // If any bulb is on, the tile is considered active
+            tile.state = if (onCount > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
             
-            tile.label = getString(R.string.tile_label)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                if (allOn) {
-                    tile.subtitle = getString(R.string.bulbs_on, bulbs.size)
-                } else {
-                    val onCount = bulbs.count { it.state }
-                    tile.subtitle = if (onCount == 0) 
-                        getString(R.string.bulbs_off, bulbs.size) 
-                    else 
-                        getString(R.string.bulbs_on_off, onCount, bulbs.size)
+                tile.subtitle = when {
+                    onCount == totalCount -> getString(R.string.tile_all_on)
+                    onCount == 0 -> getString(R.string.tile_all_off)
+                    else -> getString(R.string.bulbs_on_off, onCount, totalCount)
                 }
             }
         }

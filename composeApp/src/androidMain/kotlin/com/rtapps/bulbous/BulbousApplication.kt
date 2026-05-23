@@ -41,9 +41,16 @@ class BulbousApplication : Application() {
             try {
                 repository.loadPersistedBulbs()
                 AppLogger("App", true).i("BulbousApplication", "Loaded persisted bulbs")
+                
+                // Immediately refresh all known bulbs via direct connection (fast)
+                repository.refreshAllBulbs()
+                
+                // Also start discovery to find new bulbs or handle IP changes
+                repository.discoverBulbs()
+                AppLogger("App", true).i("BulbousApplication", "Startup discovery triggered")
             } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-                AppLogger("App", true).e("BulbousApplication", "Failed to load persisted bulbs", null, e)
+                AppLogger("App", true).e("BulbousApplication", "Failed to load/discover bulbs", null, e)
             }
         }
 

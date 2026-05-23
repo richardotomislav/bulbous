@@ -15,6 +15,7 @@ import com.rtapps.bulbous.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -44,14 +45,63 @@ class BulbRepository(
     // For backward compatibility
     constructor(protocol: BulbousProtocol, storage: BulbPersistence? = null) : this(protocol, protocol, protocol, storage)
     
-    override val bulbs: StateFlow<List<WizBulb>> = _bulbs
+    override val bulbs: StateFlow<List<WizBulb>> = combine(_bulbs, _settings) { actualBulbs, settings ->
+        val virtualBulbs = settings.groups.map { group ->
+            val members = actualBulbs.filter { it.mac in group.bulbMacs }
+            val isAnyOnline = members.any { it.isOnline }
+            val isAnyOn = members.any { it.state }
+            
+            val avgDimming = if (members.isNotEmpty()) {
+                members.map { it.dimming }.average().toInt()
+            } else {
+                100
+            }
+            
+            val temps = members.mapNotNull { it.temp }
+            val avgTemp = if (temps.isNotEmpty()) {
+                temps.average().toInt()
+            } else {
+                null
+            }
+            
+            val rgbBulb = members.firstOrNull { it.supportsRgb }
+            val r = rgbBulb?.r
+            val g = rgbBulb?.g
+            val b = rgbBulb?.b
+            
+            val supportsRgb = members.any { it.supportsRgb }
+            val supportsTemp = members.any { it.supportsTemp }
+            
+            WizBulb(
+                ip = "",
+                mac = group.id,
+                state = isAnyOn,
+                dimming = avgDimming,
+                sceneId = members.firstOrNull { it.sceneId != 0 }?.sceneId ?: 0,
+                temp = avgTemp,
+                r = r,
+                g = g,
+                b = b,
+                rssi = if (members.isNotEmpty()) members.map { it.rssi }.average().toInt().coerceIn(-100, 0) else -60,
+                speed = members.firstOrNull { it.speed != null }?.speed,
+                alias = group.name,
+                homeId = group.homeId,
+                hasRgb = supportsRgb,
+                hasTemp = supportsTemp,
+                iconType = group.iconType,
+                isOnline = isAnyOnline
+            )
+        }
+        actualBulbs + virtualBulbs
+    }.stateIn(repositoryScope, SharingStarted.Eagerly, emptyList())
+
     val settings: StateFlow<com.rtapps.bulbous.model.AppSettings> = _settings
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
     
     // Shared methods for both interfaces
     
     override suspend fun getBulb(mac: String): Result<WizBulb> = mutex.withLock {
-        _bulbs.value.find { it.mac == mac }?.let {
+        bulbs.value.find { it.mac == mac }?.let {
             Result.success(it)
         } ?: Result.failure(WizError.BulbError("Bulb with MAC $mac not found"))
     }
@@ -82,7 +132,40 @@ class BulbRepository(
     }
     
     override suspend fun updateBulb(mac: String, update: (WizBulb) -> WizBulb): Result<Unit> = mutex.withLock {
-        updateBulbInternal(mac, update)
+        if (mac.startsWith("group_")) {
+            try {
+                val currentSettings = _settings.value
+                val group = currentSettings.groups.find { it.id == mac }
+                    ?: return@withLock Result.failure(WizError.BulbError("Group $mac not found"))
+                
+                val currentVirtualBulb = bulbs.value.find { it.mac == mac } ?: WizBulb(
+                    ip = "",
+                    mac = group.id,
+                    alias = group.name,
+                    homeId = group.homeId,
+                    iconType = group.iconType
+                )
+                
+                val updatedVirtualBulb = update(currentVirtualBulb)
+                val updatedGroups = currentSettings.groups.map {
+                    if (it.id == mac) {
+                        it.copy(
+                            name = updatedVirtualBulb.alias,
+                            iconType = updatedVirtualBulb.iconType,
+                            homeId = updatedVirtualBulb.homeId
+                        )
+                    } else it
+                }
+                
+                saveSettings(currentSettings.copy(groups = updatedGroups))
+                Result.success(Unit)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "updateBulbGroup", e))
+            }
+        } else {
+            updateBulbInternal(mac, update)
+        }
     }
 
     private suspend fun updateBulbInternal(mac: String, update: (WizBulb) -> WizBulb): Result<Unit> {
@@ -109,15 +192,22 @@ class BulbRepository(
     
     override suspend fun removeBulb(mac: String): Result<Unit> = mutex.withLock {
         try {
-            val currentBulbs = _bulbs.value
-            val bulbToRemove = currentBulbs.find { it.mac == mac }
-            
-            if (bulbToRemove == null) {
-                return@withLock Result.failure(WizError.BulbError("Bulb with MAC $mac not found"))
+            if (mac.startsWith("group_")) {
+                val currentSettings = _settings.value
+                val updatedGroups = currentSettings.groups.filter { it.id != mac }
+                saveSettings(currentSettings.copy(groups = updatedGroups))
+                Result.success(Unit)
+            } else {
+                val currentBulbs = _bulbs.value
+                val bulbToRemove = currentBulbs.find { it.mac == mac }
+                
+                if (bulbToRemove == null) {
+                    return@withLock Result.failure(WizError.BulbError("Bulb with MAC $mac not found"))
+                }
+                
+                removeBulbInternal(mac)
+                Result.success(Unit)
             }
-            
-            removeBulbInternal(mac)
-            Result.success(Unit)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "removeBulb", e))
@@ -144,12 +234,46 @@ class BulbRepository(
     // BulbStateManager specific methods
     
     override suspend fun refreshBulb(mac: String): Result<Unit> {
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val results = coroutineScope {
+                    group.bulbMacs.map { memberMac ->
+                        async { refreshBulb(memberMac) }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to refresh"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "refreshBulbGroup", e))
+            }
+        }
         return try {
             val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
             
-            val result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac)
+            var result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac)
+            
+            // If direct refresh fails, try broadcast discovery as fallback
+            if (result.isFailure) {
+                logger.w("BulbRepository", "Direct refresh failed for $mac at ${oldBulb.ip}: ${result.exceptionOrNull()?.message}")
+                val discoveryResult = protocolCore.discoverByMac(mac)
+                if (discoveryResult.isSuccess) {
+                    val discoveredBulb = discoveryResult.getOrThrow()
+                    logger.i("BulbRepository", "Found bulb $mac via discovery fallback at ${discoveredBulb.ip}")
+                    result = Result.success(discoveredBulb)
+                } else {
+                    logger.w("BulbRepository", "Discovery fallback also failed for $mac: ${discoveryResult.exceptionOrNull()?.message}")
+                }
+            }
+
             if (result.isSuccess) {
                 val refreshedBulb = result.getOrThrow()
+                logger.d("BulbRepository", "Successfully refreshed bulb $mac | State: ${refreshedBulb.state}")
                 // Preserve the alias, homeId, capabilities, and mark as online
                 val finalBulb = refreshedBulb.copy(
                     alias = oldBulb.alias, 
@@ -160,7 +284,13 @@ class BulbRepository(
                     cctRange = refreshedBulb.cctRange ?: oldBulb.cctRange,
                     moduleName = refreshedBulb.moduleName ?: oldBulb.moduleName
                 )
-                mutex.withLock { updateBulbInternal(mac) { finalBulb } }
+                mutex.withLock { 
+                    updateBulbInternal(mac) { finalBulb } 
+                    // If IP changed, persist it immediately
+                    if (refreshedBulb.ip != oldBulb.ip) {
+                        saveAllBulbs(_bulbs.value)
+                    }
+                }
             } else {
                 // Network failure: mark bulb as offline
                 mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
@@ -194,69 +324,212 @@ class BulbRepository(
     }
     
     override suspend fun toggleBulb(mac: String): Result<Unit> {
-        return try {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            
-            val result = if (bulb.state) bulbControl.turnOff(bulb.ip) else bulbControl.turnOn(bulb.ip, bulb.dimming)
-            if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(state = !bulb.state) } }
-                scheduleResponsivePoll(mac)
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val groupVirtualBulb = bulbs.value.find { it.mac == mac }
+                    ?: return Result.failure(WizError.BulbError("Group bulb $mac not found"))
+                val targetState = !groupVirtualBulb.state
+                
+                val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
+                if (members.isEmpty()) return Result.success(Unit)
+                
+                val results = coroutineScope {
+                    members.map { bulb ->
+                        async {
+                            if (targetState) turnOn(bulb.mac, bulb.dimming) else turnOff(bulb.mac)
+                        }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to toggle"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "toggleBulbGroup", e))
             }
-            result.map { Unit }
+        }
+        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+        val targetState = !oldBulb.state
+        
+        // Optimistic update
+        mutex.withLock { updateBulbInternal(mac) { it.copy(state = targetState) } }
+        
+        return try {
+            val result = if (oldBulb.state) bulbControl.turnOff(oldBulb.ip) else bulbControl.turnOn(oldBulb.ip, oldBulb.dimming)
+            if (result.isFailure) {
+                // Rollback on failure
+                mutex.withLock { updateBulbInternal(mac) { oldBulb } }
+                return Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Toggle failed"))
+            }
+            scheduleResponsivePoll(mac)
+            Result.success(Unit)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            // Rollback on crash
+            mutex.withLock { updateBulbInternal(mac) { oldBulb } }
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "toggleBulb", e))
         }
     }
     
     override suspend fun setBrightness(mac: String, dimming: Int): Result<Unit> {
-        return try {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val result = bulbControl.setBrightness(bulb.ip, dimming)
-            if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(dimming = dimming) } }
-                scheduleResponsivePoll(mac)
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
+                if (members.isEmpty()) return Result.success(Unit)
+                
+                val results = coroutineScope {
+                    members.map { bulb ->
+                        async { setBrightness(bulb.mac, dimming) }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to set brightness"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "setBrightnessGroup", e))
             }
-            result.map { Unit }
+        }
+        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+        
+        // Optimistic update
+        mutex.withLock { updateBulbInternal(mac) { it.copy(dimming = dimming) } }
+        
+        return try {
+            val result = bulbControl.setBrightness(oldBulb.ip, dimming)
+            if (result.isFailure) {
+                // Rollback
+                mutex.withLock { updateBulbInternal(mac) { oldBulb } }
+                return Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Brightness failed"))
+            }
+            scheduleResponsivePoll(mac)
+            Result.success(Unit)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            mutex.withLock { updateBulbInternal(mac) { oldBulb } }
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "setBrightness", e))
         }
     }
     
     override suspend fun setTemperature(mac: String, temp: Int, dimming: Int?): Result<Unit> {
-        return try {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val targetDimming = dimming ?: bulb.dimming
-            val result = bulbControl.setTemperature(bulb.ip, temp, targetDimming)
-            if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(temp = temp, dimming = targetDimming) } }
-                scheduleResponsivePoll(mac)
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
+                if (members.isEmpty()) return Result.success(Unit)
+                
+                val results = coroutineScope {
+                    members.map { bulb ->
+                        async { setTemperature(bulb.mac, temp, dimming) }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to set temperature"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "setTemperatureGroup", e))
             }
-            result.map { Unit }
+        }
+        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+        val targetDimming = dimming ?: oldBulb.dimming
+        
+        // Optimistic update
+        mutex.withLock { updateBulbInternal(mac) { it.copy(temp = temp, dimming = targetDimming) } }
+        
+        return try {
+            val result = bulbControl.setTemperature(oldBulb.ip, temp, targetDimming)
+            if (result.isFailure) {
+                mutex.withLock { updateBulbInternal(mac) { oldBulb } }
+                return Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Temperature failed"))
+            }
+            scheduleResponsivePoll(mac)
+            Result.success(Unit)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            mutex.withLock { updateBulbInternal(mac) { oldBulb } }
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "setTemperature", e))
         }
     }
     
     override suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int?): Result<Unit> {
-        return try {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val targetDimming = dimming ?: bulb.dimming
-            val result = bulbControl.setColor(bulb.ip, r, g, b, targetDimming)
-            if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(r = r, g = g, b = b, dimming = targetDimming) } }
-                scheduleResponsivePoll(mac)
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
+                if (members.isEmpty()) return Result.success(Unit)
+                
+                val results = coroutineScope {
+                    members.map { bulb ->
+                        async { setColor(bulb.mac, r, g, b, dimming) }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to set color"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "setColorGroup", e))
             }
-            result.map { Unit }
+        }
+        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+        val targetDimming = dimming ?: oldBulb.dimming
+        
+        // Optimistic update
+        mutex.withLock { updateBulbInternal(mac) { it.copy(r = r, g = g, b = b, dimming = targetDimming) } }
+        
+        return try {
+            val result = bulbControl.setColor(oldBulb.ip, r, g, b, targetDimming)
+            if (result.isFailure) {
+                mutex.withLock { updateBulbInternal(mac) { oldBulb } }
+                return Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Color failed"))
+            }
+            scheduleResponsivePoll(mac)
+            Result.success(Unit)
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            mutex.withLock { updateBulbInternal(mac) { oldBulb } }
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "setColor", e))
         }
     }
     
     override suspend fun setScene(mac: String, sceneId: Int): Result<Unit> {
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
+                if (members.isEmpty()) return Result.success(Unit)
+                
+                val results = coroutineScope {
+                    members.map { bulb ->
+                        async { setScene(bulb.mac, sceneId) }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to set scene"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "setSceneGroup", e))
+            }
+        }
         return try {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
             val result = bulbControl.setScene(bulb.ip, sceneId)
@@ -272,6 +545,28 @@ class BulbRepository(
     }
     
     override suspend fun turnOn(mac: String, dimming: Int?): Result<Unit> {
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
+                if (members.isEmpty()) return Result.success(Unit)
+                
+                val results = coroutineScope {
+                    members.map { bulb ->
+                        async { turnOn(bulb.mac, dimming) }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to turn on"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "turnOnGroup", e))
+            }
+        }
         return try {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
             val targetDimming = dimming ?: bulb.dimming
@@ -288,6 +583,28 @@ class BulbRepository(
     }
     
     override suspend fun turnOff(mac: String): Result<Unit> {
+        if (mac.startsWith("group_")) {
+            return try {
+                val group = _settings.value.groups.find { it.id == mac }
+                    ?: return Result.failure(WizError.BulbError("Group $mac not found"))
+                val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
+                if (members.isEmpty()) return Result.success(Unit)
+                
+                val results = coroutineScope {
+                    members.map { bulb ->
+                        async { turnOff(bulb.mac) }
+                    }.awaitAll()
+                }
+                if (results.all { it.isFailure }) {
+                    Result.failure(WizError.BulbError("All bulbs in group failed to turn off"))
+                } else {
+                    Result.success(Unit)
+                }
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "turnOffGroup", e))
+            }
+        }
         return try {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
             val result = bulbControl.turnOff(bulb.ip)
@@ -308,9 +625,21 @@ class BulbRepository(
         try {
             val res = persistence?.loadAllBulbs() ?: Result.success(emptyList())
             if (res.isSuccess) {
-                // All bulbs loaded from storage start as offline until verified
-                _bulbs.value = res.getOrThrow().map { it.copy(isOnline = false) }
-                // Mesh sync removed
+                val persistedBulbs = res.getOrThrow()
+                val currentBulbs = _bulbs.value
+                
+                // Merge persisted bulbs with current state to avoid marking already-online bulbs as offline
+                val mergedBulbs = persistedBulbs.map { persisted ->
+                    val existing = currentBulbs.find { it.mac == persisted.mac }
+                    if (existing != null && existing.isOnline) {
+                        // Preserve online status and current IP if we already found it
+                        persisted.copy(isOnline = true, ip = existing.ip)
+                    } else {
+                        persisted
+                    }
+                }
+                _bulbs.value = mergedBulbs
+                logger.i("BulbRepository", "Loaded ${mergedBulbs.size} bulbs from persistence | ${mergedBulbs.joinToString { "${it.mac}(online=${it.isOnline}, name=${it.displayName})" }}")
             }
             res
         } catch (e: Exception) {
@@ -450,20 +779,8 @@ class BulbRepository(
             }
         }
         
-        if (currentBulbs.isEmpty()) return Result.success(Unit)
-        
-        try {
-            kotlinx.coroutines.supervisorScope {
-                currentBulbs.forEach { bulb ->
-                    launch {
-                        if (target) bulbControl.turnOn(bulb.ip, bulb.dimming) else bulbControl.turnOff(bulb.ip)
-                    }
-                }
-            }
-            return Result.success(Unit)
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            return Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "toggleAll", e))
+        return executeGlobalAction(currentBulbs, "toggle") { bulb ->
+            if (target) bulbControl.turnOn(bulb.ip, bulb.dimming) else bulbControl.turnOff(bulb.ip)
         }
     }
     
@@ -477,12 +794,9 @@ class BulbRepository(
             }
             _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
-        kotlinx.coroutines.supervisorScope {
-            bulbs.forEach { bulb ->
-                launch { bulbControl.setBrightness(bulb.ip, dimming) }
-            }
+        return executeGlobalAction(bulbs, "set brightness") { bulb ->
+            bulbControl.setBrightness(bulb.ip, dimming)
         }
-        return Result.success(Unit)
     }
     
     suspend fun setGlobalTemperature(temp: Int): Result<Unit> {
@@ -495,12 +809,9 @@ class BulbRepository(
             }
             _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
-        kotlinx.coroutines.supervisorScope {
-            bulbs.forEach { bulb ->
-                launch { bulbControl.setTemperature(bulb.ip, temp, bulb.dimming) }
-            }
+        return executeGlobalAction(bulbs, "set temperature") { bulb ->
+            bulbControl.setTemperature(bulb.ip, temp, bulb.dimming)
         }
-        return Result.success(Unit)
     }
     
     suspend fun setGlobalScene(sceneId: Int): Result<Unit> {
@@ -513,12 +824,9 @@ class BulbRepository(
             }
             _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
-        kotlinx.coroutines.supervisorScope {
-            bulbs.forEach { bulb ->
-                launch { bulbControl.setScene(bulb.ip, sceneId) }
-            }
+        return executeGlobalAction(bulbs, "set scene") { bulb ->
+            bulbControl.setScene(bulb.ip, sceneId)
         }
-        return Result.success(Unit)
     }
     
     suspend fun setGlobalColor(r: Int, g: Int, b: Int): Result<Unit> {
@@ -531,12 +839,41 @@ class BulbRepository(
             }
             _bulbs.value.filter { it.homeId == activeHomeId && it.state }
         }
-        kotlinx.coroutines.supervisorScope {
-            bulbs.forEach { bulb ->
-                launch { bulbControl.setColor(bulb.ip, r, g, b, bulb.dimming) }
+        return executeGlobalAction(bulbs, "set color") { bulb ->
+            bulbControl.setColor(bulb.ip, r, g, b, bulb.dimming)
+        }
+    }
+
+    private suspend fun executeGlobalAction(
+        bulbs: List<WizBulb>,
+        actionName: String,
+        action: suspend (WizBulb) -> Result<Boolean>
+    ): Result<Unit> = coroutineScope {
+        if (bulbs.isEmpty()) return@coroutineScope Result.success(Unit)
+        
+        val deferreds = bulbs.map { bulb ->
+            async { action(bulb) }
+        }
+        
+        var failures = 0
+        var firstError: Throwable? = null
+        
+        for (deferred in deferreds) {
+            val result = deferred.await()
+            if (result.isFailure) {
+                failures++
+                if (firstError == null) firstError = result.exceptionOrNull()
             }
         }
-        return Result.success(Unit)
+        
+        if (failures == bulbs.size && bulbs.isNotEmpty()) {
+            Result.failure(WizError.BulbError("All bulbs failed to $actionName: ${firstError?.message}", firstError))
+        } else {
+            if (failures > 0) {
+                logger.w("BulbRepository", "$failures/${bulbs.size} bulbs failed to $actionName")
+            }
+            Result.success(Unit)
+        }
     }
     
     suspend fun discoverByMac(mac: String): Result<WizBulb> = mutex.withLock {
@@ -645,12 +982,62 @@ class BulbRepository(
      * Move a single bulb to a different home.
      */
     override suspend fun updateBulbHome(mac: String, homeId: String): Result<Unit> = mutex.withLock {
-        _bulbs.update { list ->
-            list.map { bulb ->
-                if (bulb.mac == mac) bulb.copy(homeId = homeId) else bulb
+        if (mac.startsWith("group_")) {
+            try {
+                val currentSettings = _settings.value
+                val updatedGroups = currentSettings.groups.map {
+                    if (it.id == mac) it.copy(homeId = homeId) else it
+                }
+                saveSettings(currentSettings.copy(groups = updatedGroups))
+                Result.success(Unit)
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "updateBulbHomeGroup", e))
             }
+        } else {
+            _bulbs.update { list ->
+                list.map { bulb ->
+                    if (bulb.mac == mac) bulb.copy(homeId = homeId) else bulb
+                }
+            }
+            saveAllBulbs(_bulbs.value)
         }
-        saveAllBulbs(_bulbs.value)
+    }
+
+    suspend fun createGroup(
+        name: String,
+        bulbMacs: List<String>,
+        iconType: com.rtapps.bulbous.model.BulbIconType = com.rtapps.bulbous.model.BulbIconType.CEILING
+    ): Result<Unit> = mutex.withLock {
+        try {
+            val currentSettings = _settings.value
+            val groupId = "group_${com.rtapps.bulbous.util.currentTimeMillis()}"
+            val newGroup = com.rtapps.bulbous.model.BulbGroup(
+                id = groupId,
+                name = name,
+                bulbMacs = bulbMacs,
+                homeId = currentSettings.activeHomeId,
+                iconType = iconType
+            )
+            val updatedGroups = currentSettings.groups + newGroup
+            saveSettings(currentSettings.copy(groups = updatedGroups))
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "createGroup", e))
+        }
+    }
+
+    suspend fun deleteGroup(groupId: String): Result<Unit> = mutex.withLock {
+        try {
+            val currentSettings = _settings.value
+            val updatedGroups = currentSettings.groups.filter { it.id != groupId }
+            saveSettings(currentSettings.copy(groups = updatedGroups))
+            Result.success(Unit)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "deleteGroup", e))
+        }
     }
 
     /**

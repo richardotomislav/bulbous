@@ -36,6 +36,12 @@ expect object HapticFeedback {
      * This mimics the system click sound effect through vibration.
      */
     fun clickFeedback()
+    
+    /**
+     * Provides a very brief tick feedback.
+     * Ideal for dragging sliders.
+     */
+    fun tickFeedback()
 }
 
 val haptic: HapticFeedback get() = HapticFeedback
