@@ -74,6 +74,8 @@
 ## 📝 Recent Changes
 
 ### Added
+- [x] **2026-05-23**: **Fix Group Creation LazyColumn Crash**
+  - Resolved IllegalArgumentException (duplicate keys) in ManageBulbsScreen.kt when creating virtual groups by introducing a filtered physicalBulbs list.
 - [x] **2026-05-03**: **Critical Codebase Sweep & Stability Audit**
   - Fixed thread pool exhaustion in `WizProtocol.scanSubnet` by implementing a `Semaphore(32)`.
   - Fixed UI freezes and blocked operations by removing global `mutex.withLock` from wrapping long-running network operations in `BulbRepository.kt` (`discoverBulbs`, `refreshBulb`, `toggleBulb`, `setBrightness`, etc.).
