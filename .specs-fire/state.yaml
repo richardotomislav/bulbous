@@ -11,6 +11,18 @@ workspace:
   run_scope_history: []
   scanned_at: 2026-05-15T19:35:00Z
 intents:
+  - id: remove-github-ci
+    title: Remove GitHub CI Workflow
+    status: in_progress
+    work_items:
+      - id: remove-ci-workflow
+        title: Remove CI Workflow
+        status: completed
+        complexity: low
+        mode: autopilot
+        depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-018
+        completed_at: 2026-05-24T11:38:10.283Z
   - id: fix-networking-startup
     title: Fix Bulb Networking and Startup Connectivity
     status: completed
@@ -233,7 +245,7 @@ intents:
         completed_at: 2026-05-24T11:09:55.800Z
   - id: fix-service-startup-stale-status
     title: Fix Background Service Startup and Stale Status
-    status: in_progress
+    status: completed
     work_items:
       - id: repository-initialization-lock
         title: Implement repository initialization lock and wait mechanism
@@ -429,3 +441,11 @@ runs:
           mode: autopilot
       started: 2026-05-24T11:21:05.164Z
       completed: 2026-05-24T11:27:57.735Z
+    - id: run-wiz-v3-jetpackcompose-018
+      scope: wide
+      work_items:
+        - id: remove-ci-workflow
+          intent: remove-github-ci
+          mode: autopilot
+      started: 2026-05-24T11:36:23.941Z
+      completed: 2026-05-24T11:38:10.283Z

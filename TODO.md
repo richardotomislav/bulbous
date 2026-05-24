@@ -68,7 +68,7 @@
   - [x] **Package Organization:** Move core utility classes from root `com.example.wiztroller` package to `.core` or `.util`.
   - [x] **Constant Duplication:** Remove redundant group/mesh constants in `MeshNetworkManager`.
 - [x] **Localization:** Hardcoded strings in `ScanningScreen`, `SetupScreen`, and `BulbCard` (e.g., "Scanning...", "No bulbs found") need migration to `strings.xml`.
-- [x] Add CI/CD pipeline configuration
+- [x] Remove CI/CD pipeline configuration
 - [x] Add localization support
 - [x] Implement dark/light theme toggle
 - [x] Add custom icon support
