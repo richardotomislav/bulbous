@@ -36,20 +36,27 @@ class BulbousApplication : Application() {
         val storage = BulbStorage().apply { setContext(this@BulbousApplication) }
         repository = BulbRepository(protocol, BulbStoragePersistenceAdapter(storage))
 
-        // Load persisted bulbs on startup
+        // Load persisted bulbs and settings on startup
         initScope.launch {
             try {
                 repository.loadPersistedBulbs()
                 AppLogger("App", true).i("BulbousApplication", "Loaded persisted bulbs")
                 
+                // Check if we're in onboarding mode before starting discovery
+                val settings = repository.settings.value
+                
                 // Immediately refresh all known bulbs via direct connection (fast)
                 repository.refreshAllBulbs()
                 
-                // Also start discovery to find new bulbs or handle IP changes
-                repository.discoverBulbs()
-                AppLogger("App", true).i("BulbousApplication", "Startup discovery triggered")
+                // Only start discovery if not in onboarding mode to prevent MAC conflicts
+                if (!settings.isInOnboarding) {
+                    repository.discoverBulbs()
+                    AppLogger("App", true).i("BulbousApplication", "Startup discovery triggered")
+                } else {
+                    AppLogger("App", true).i("BulbousApplication", "Skipping startup discovery (in onboarding mode)")
+                }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLogger("App", true).e("BulbousApplication", "Failed to load/discover bulbs", null, e)
             }
         }

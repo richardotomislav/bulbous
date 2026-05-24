@@ -76,6 +76,11 @@ fun App(
         
         // Internal onboarding flow state
         var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
+        
+        // Set onboarding flag when entering setup flow to prevent auto-discovery conflicts
+        if (onboardingStep == "onboarding" && !settings.isInOnboarding) {
+            viewModel.updateSettings(settings.copy(isInOnboarding = true))
+        }
 
         Box(
             modifier = Modifier

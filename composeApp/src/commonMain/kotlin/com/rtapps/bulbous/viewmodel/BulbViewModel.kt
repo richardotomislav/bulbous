@@ -44,10 +44,10 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
         .flatMapLatest { it.bulbs }
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    // Filtered bulbs based on active home
+    // Filtered bulbs based on active home and visibility
     val homeFilteredBulbs: StateFlow<List<WizBulb>> = combine(bulbs, repository.settings) { list, settings ->
         val activeHomeId = settings.activeHomeId
-        list.filter { it.homeId == activeHomeId }
+        list.filter { it.homeId == activeHomeId && !it.isHidden }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isInitializing = MutableStateFlow(true)
@@ -133,14 +133,22 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
                         log.i("BulbViewModel", "Using already populated repository")
                     }
 
+                    // Check if we're in onboarding mode
+                    val settings = repository.settings.value
+                    
                     // If we have bulbs, ensure they are online. If empty, start discovery.
+                    // But only if not in onboarding mode to prevent MAC conflicts
                     val currentBulbs = repository.bulbs.value
-                    if (currentBulbs.isEmpty()) {
-                        log.i("BulbViewModel", "No bulbs found, starting discovery")
-                        discover()
-                    } else if (currentBulbs.any { !it.isOnline }) {
-                        log.i("BulbViewModel", "Some bulbs are offline, starting discovery refresh")
-                        discover()
+                    if (!settings.isInOnboarding) {
+                        if (currentBulbs.isEmpty()) {
+                            log.i("BulbViewModel", "No bulbs found, starting discovery")
+                            discover()
+                        } else if (currentBulbs.any { !it.isOnline }) {
+                            log.i("BulbViewModel", "Some bulbs are offline, starting discovery refresh")
+                            discover()
+                        }
+                    } else {
+                        log.i("BulbViewModel", "Skipping auto-discovery (in onboarding mode)")
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -429,14 +437,18 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
     fun completeOnboarding() {
         viewModelScope.launch {
             try {
-                // Add all discovered setup bulbs to the main repository
+                // Add all discovered setup bulbs to the main repository using addOrUpdateBulb
+                // This preserves any existing user settings (alias, iconType, etc.)
                 _discoveredSetupBulbs.value.forEach { bulb ->
-                    repository.addBulb(bulb)
+                    repository.addOrUpdateBulb(bulb)
                 }
                 repository.saveBulbs()
 
                 val currentSettings = repository.settings.value
-                val newSettings = currentSettings.copy(isOnboardingCompleted = true)
+                val newSettings = currentSettings.copy(
+                    isOnboardingCompleted = true,
+                    isInOnboarding = false
+                )
                 repository.saveSettings(newSettings)
                 
                 // Clear the setup discovery list
@@ -593,6 +605,17 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
 
     fun cancelRename() {
         _renamingBulbMac.value = null
+    }
+
+    fun toggleBulbHidden(mac: String) {
+        viewModelScope.launch {
+            val result = repository.toggleBulbHidden(mac)
+            if (result.isSuccess) {
+                repository.saveBulbs()
+            } else {
+                _lastError.value = result.exceptionOrNull() as? WizError
+            }
+        }
     }
 
     fun refreshBulb(mac: String) {

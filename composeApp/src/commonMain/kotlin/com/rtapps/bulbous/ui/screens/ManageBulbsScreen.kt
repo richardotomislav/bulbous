@@ -16,6 +16,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -311,6 +312,10 @@ fun ManageBulbsScreen(
                                 onRename = {
                                     haptic.lightFeedback()
                                     viewModel.requestRename(bulb.mac)
+                                },
+                                onToggleHidden = {
+                                    haptic.lightFeedback()
+                                    viewModel.toggleBulbHidden(bulb.mac)
                                 },
                                 onForget = {
                                     haptic.mediumFeedback()
@@ -743,11 +748,14 @@ private fun ManagedBulbCard(
     bulb: WizBulb,
     homeName: String,
     onRename: () -> Unit,
+    onToggleHidden: () -> Unit,
     onForget: () -> Unit,
     onMoveHome: () -> Unit
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .alpha(if (bulb.isHidden) 0.6f else 1f),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
@@ -809,6 +817,18 @@ private fun ManagedBulbCard(
                     contentDescription = stringResource(Res.string.rename_bulb),
                     modifier = Modifier.size(20.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            IconButton(
+                onClick = onToggleHidden,
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    if (bulb.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                    contentDescription = if (bulb.isHidden) stringResource(Res.string.unhide_bulb) else stringResource(Res.string.hide_bulb),
+                    modifier = Modifier.size(20.dp),
+                    tint = if (bulb.isHidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
 

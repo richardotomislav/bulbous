@@ -95,6 +95,10 @@
     <string name="setup_bulbs">Configurar bombillas</string>
     <string name="bulb_management">Gestión de bombillas</string>
     <string name="my_bulbs">Mis bombillas</string>
+    <string name="forget_bulb">Olvidar bombilla</string>
+    <string name="hide_bulb">Ocultar bombilla</string>
+    <string name="unhide_bulb">Mostrar bombilla</string>
+    <string name="bulb_hidden">Bombilla oculta</string>
     <string name="discovered_bulbs">Bombillas descubiertas</string>
     <string name="found_bulbs">Bombillas encontradas</string>
     <string name="scan_for_bulbs">Buscar bombillas</string>

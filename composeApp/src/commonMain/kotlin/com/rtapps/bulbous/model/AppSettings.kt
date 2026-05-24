@@ -11,6 +11,7 @@ data class AppSettings(
     val followSystem: Boolean = true,
     val isOnboarded: Boolean = false,
     val isOnboardingCompleted: Boolean = false,
+    val isInOnboarding: Boolean = false,
     val activeHomeId: String = "default",
     val autoSwitchHome: Boolean = false,
     val homes: List<WizHome> = listOf(WizHome.DEFAULT),

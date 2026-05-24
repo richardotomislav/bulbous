@@ -28,7 +28,7 @@ fun ApplicationScope.BulbousTray(
     trayState: TrayState,
     onShowWindow: () -> Unit
 ) {
-    val bulbs by viewModel.bulbs.collectAsState()
+    val bulbs by viewModel.homeFilteredBulbs.collectAsState()
     val scope = rememberCoroutineScope()
 
     // Use official app icon

@@ -27,7 +27,8 @@ data class WizBulb(
     var hasRgb: Boolean? = null,
     var hasTemp: Boolean? = null,
     var iconType: BulbIconType = BulbIconType.STANDARD,
-    @Transient var isOnline: Boolean = false
+    @Transient var isOnline: Boolean = false,
+    var isHidden: Boolean = false
 ) {
     /**
      * Returns a display name: user alias if set, otherwise the MAC address.

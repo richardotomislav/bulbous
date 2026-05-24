@@ -311,6 +311,7 @@ fun BulbListScreen(
                                 onClick = { onBulbClick(bulb) },
                                 onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
                                 onRename = { mac -> viewModel.requestRename(mac) },
+                                onToggleHidden = { mac -> viewModel.toggleBulbHidden(mac) },
                                 onForget = { mac -> viewModel.removeBulbFromMain(mac) }
                             )
                         }

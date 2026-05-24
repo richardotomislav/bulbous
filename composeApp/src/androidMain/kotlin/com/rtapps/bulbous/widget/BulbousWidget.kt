@@ -79,7 +79,7 @@ class BulbousWidget : GlanceAppWidget() {
         provideContent {
             val settings = repository.settings.value
             val activeHomeId = settings.activeHomeId
-            val bulbs = repository.bulbs.value.filter { it.homeId == activeHomeId }
+            val bulbs = repository.bulbs.value.filter { it.homeId == activeHomeId && !it.isHidden }
             val isScanning = repository.isScanning.value
             val size = LocalSize.current
 
@@ -137,6 +137,11 @@ private fun BulbousWidgetContent(
 ) {
     val isNarrow = width < 120.dp
     val isShort = height < 120.dp
+    
+    val sortedBulbs = bulbs.sortedWith(
+        compareBy<WizBulb> { !it.mac.startsWith("group_") }
+            .thenBy { it.displayName }
+    )
 
     Column(modifier = GlanceModifier.fillMaxSize().padding(if (isNarrow) 4.dp else 8.dp)) {
         // Compact Header - Clickable to open app
@@ -164,8 +169,10 @@ private fun BulbousWidgetContent(
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
             if (!isNarrow) {
+                val physicalBulbs = bulbs.filter { !it.mac.startsWith("group_") }
+                val onCount = physicalBulbs.count { it.state }
                 Text(
-                    text = "${bulbs.count { it.state }}/${bulbs.size} ON",
+                    text = "$onCount/${physicalBulbs.size} ON",
                     style = TextStyle(
                         color = TextSecondary,
                         fontSize = 10.sp,
@@ -183,13 +190,13 @@ private fun BulbousWidgetContent(
 
         Box(modifier = GlanceModifier.fillMaxSize()) {
             if (isWide && !isTall) {
-                BulbGridContent(context, bulbs, cells = 3)
+                BulbGridContent(context, sortedBulbs, cells = 3)
             } else if (isWide && isTall) {
-                BulbGridContent(context, bulbs, cells = 2)
+                BulbGridContent(context, sortedBulbs, cells = 2)
             } else if (isNarrow && isShort) {
-                BulbListContent(context, bulbs, isCompact = true)
+                BulbListContent(context, sortedBulbs, isCompact = true)
             } else {
-                BulbListContent(context, bulbs, isCompact = false)
+                BulbListContent(context, sortedBulbs, isCompact = false)
             }
         }
     }
@@ -240,6 +247,8 @@ private fun ErrorWidgetContent(context: Context) {
 @Composable
 private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
     val rowBg = if (bulb.state) CardBgActive else CardBgInactive
+    val isGroup = bulb.mac.startsWith("group_")
+    val displayName = if (isGroup && isCompact) "${bulb.displayName} (Group)" else bulb.displayName
 
     Row(
         modifier = GlanceModifier
@@ -265,7 +274,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
 
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
-                text = bulb.displayName,
+                text = displayName,
                 style = TextStyle(
                     color = TextPrimary,
                     fontSize = if (isCompact) 13.sp else 14.sp,
@@ -274,8 +283,13 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
                 maxLines = 1
             )
             if (!isCompact) {
+                val subtitleText = if (isGroup) {
+                    if (bulb.state) "Group | On" else "Group | Off"
+                } else {
+                    if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.bulb_off)
+                }
                 Text(
-                    text = if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.bulb_off),
+                    text = subtitleText,
                     style = TextStyle(color = TextSecondary, fontSize = 11.sp)
                 )
             }
@@ -304,6 +318,8 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
 @Composable
 private fun BulbTile(context: Context, bulb: WizBulb) {
     val tileBg = if (bulb.state) CardBgActive else CardBgInactive
+    val isGroup = bulb.mac.startsWith("group_")
+    val displayName = if (isGroup) "${bulb.displayName} (Group)" else bulb.displayName
 
     Box(
         modifier = GlanceModifier
@@ -330,7 +346,7 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
             )
             Spacer(modifier = GlanceModifier.height(6.dp))
             Text(
-                text = bulb.displayName,
+                text = displayName,
                 style = TextStyle(
                     color = TextPrimary,
                     fontSize = 12.sp,
@@ -339,8 +355,13 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
                 ),
                 maxLines = 1
             )
+            val subtitleText = if (isGroup) {
+                if (bulb.state) "ON" else "OFF"
+            } else {
+                if (bulb.state) "${bulb.dimming}%" else "OFF"
+            }
             Text(
-                text = if (bulb.state) "${bulb.dimming}%" else "OFF",
+                text = subtitleText,
                 style = TextStyle(color = TextSecondary, fontSize = 10.sp)
             )
         }

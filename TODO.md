@@ -8,6 +8,11 @@
 ## 🎯 Current Priorities
 
 ### High Priority
+- [x] **Fix Background Service Startup and Stale Status**
+  - [x] **Implement repository initialization lock**: Add isInitialized Flow and awaitInitialization() to BulbRepository.kt.
+  - [x] **Update Device Controls**: Suspend publishers until repository initialization is complete.
+  - [x] **Update Quick Settings Tile**: Await repository initialization before checking bulbs/dialog or handling clicks.
+  - [x] **Ensure JVM initialization**: Add LaunchedEffect to jvmMain/main.kt to call loadPersistedBulbs().
 - [x] **Fix Android Native Layer and Reinforce Communication**
   - [x] **Implement new Android icons**: Launcher adaptive and legacy mipmap icons.
   - [x] **Add missing WiZ scenes**: Expanded scenes list to all 35 scenes + scene 40 (Dim to Warm).

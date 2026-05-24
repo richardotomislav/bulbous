@@ -36,6 +36,10 @@ fun main() {
         val repository = remember { BulbRepository(BulbousProtocol(), BulbStoragePersistenceAdapter(storage)) }
         val viewModel = remember { BulbViewModel(repository) }
         
+        androidx.compose.runtime.LaunchedEffect(repository) {
+            repository.loadPersistedBulbs()
+        }
+        
         // Start local HTTP log server and manage repository lifecycle
         DisposableEffect(Unit) {
             val server = HttpLogServer()

@@ -53,11 +53,13 @@ class BulbousControlsService : ControlsProviderService() {
     override fun createPublisherForAllAvailable(): JFlow.Publisher<Control> {
         return FlowAdapters.toFlowPublisher(
             flow {
-                // Emit current bulbs and complete
-                repository.bulbs.value.forEach { bulb ->
+                repository.awaitInitialization()
+                // Emit current bulbs and complete (excluding hidden ones)
+                repository.bulbs.value.filter { !it.isHidden }.forEach { bulb ->
+                    val subtitle = if (bulb.mac.startsWith("group_")) "Bulb Group" else bulb.ip
                     emit(Control.StatelessBuilder(bulb.mac, getPendingIntent())
                         .setTitle(bulb.displayName)
-                        .setSubtitle(bulb.ip)
+                        .setSubtitle(subtitle)
                         .setDeviceType(DeviceTypes.TYPE_LIGHT)
                         .build())
                 }
@@ -73,16 +75,21 @@ class BulbousControlsService : ControlsProviderService() {
     override fun createPublisherFor(controlIds: MutableList<String>): JFlow.Publisher<Control> {
         return FlowAdapters.toFlowPublisher(
             flow {
+                repository.awaitInitialization()
                 // Watch bulb state changes and re-emit controls when they change
                 repository.bulbs.collect { bulbs ->
                     controlIds.forEach { mac ->
                         val bulb = bulbs.find { it.mac == mac }
                         if (bulb != null) {
+                            val isGroup = bulb.mac.startsWith("group_")
+                            val subtitle = if (isGroup) {
+                                if (bulb.state) "Group | On (${bulb.dimming}%)" else "Group | Off"
+                            } else {
+                                if (bulb.state) "On | ${bulb.dimming}%" else getString(R.string.bulb_off)
+                            }
                             val control = Control.StatefulBuilder(bulb.mac, getPendingIntent())
                                 .setTitle(bulb.displayName)
-                                .setSubtitle(
-                                    if (bulb.state) "${bulb.dimming}%" else getString(R.string.bulb_off)
-                                )
+                                .setSubtitle(subtitle)
                                 .setDeviceType(DeviceTypes.TYPE_LIGHT)
                                 .setStatus(Control.STATUS_OK)
                                 .setControlTemplate(

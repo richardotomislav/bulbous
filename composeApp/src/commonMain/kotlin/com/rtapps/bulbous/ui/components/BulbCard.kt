@@ -75,6 +75,7 @@ fun BulbCard(
     onClick: () -> Unit,
     onBrightnessChange: (Int) -> Unit,
     onRename: (String) -> Unit,
+    onToggleHidden: (String) -> Unit = {},
     onForget: (String) -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -208,6 +209,21 @@ fun BulbCard(
                                         haptic.lightFeedback()
                                     },
                                     leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(18.dp)) }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(if (bulb.isHidden) stringResource(Res.string.unhide_bulb) else stringResource(Res.string.hide_bulb)) },
+                                    onClick = {
+                                        showMenu = false
+                                        onToggleHidden(bulb.mac)
+                                        haptic.lightFeedback()
+                                    },
+                                    leadingIcon = { 
+                                        Icon(
+                                            if (bulb.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
                                 )
                                 DropdownMenuItem(
                                     text = { Text(stringResource(Res.string.forget_bulb)) },

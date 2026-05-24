@@ -134,6 +134,9 @@
     <string name="active_home">Active Home</string>
     <string name="all_bulbs">All Bulbs</string>
     <string name="forget_bulb">Forget Bulb</string>
+    <string name="hide_bulb">Hide Bulb</string>
+    <string name="unhide_bulb">Unhide Bulb</string>
+    <string name="bulb_hidden">Bulb Hidden</string>
     
     <!-- Dim to Warm -->
     <string name="dim_to_warm">Dim to Warm</string>

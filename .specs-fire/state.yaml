@@ -69,7 +69,7 @@ intents:
         completed_at: 2026-05-15T18:38:19.578Z
   - id: deep-audit-polish
     title: Deep Audit and Polish
-    status: pending
+    status: completed
     work_items:
       - id: fix-tile-pollution
         title: Fix TileService pollution and logic
@@ -126,7 +126,7 @@ intents:
         completed_at: 2026-05-15T19:24:49.902Z
   - id: fix-sync-and-persistence-bugs
     title: Fix State Synchronization and Persistence
-    status: pending
+    status: completed
     work_items:
       - id: startup-offline-state-fix
         title: Fix persistent offline state on app startup/resume
@@ -165,7 +165,7 @@ intents:
         completed_at: 2026-05-15T19:46:00.000Z
   - id: fix-android-native-layer
     title: Fix Android Native Layer and Reinforce Communication
-    status: pending
+    status: completed
     work_items:
       - id: implement-new-android-icons
         title: Implement new Android icons
@@ -195,24 +195,83 @@ intents:
         mode: confirm
         run_id: run-wiz-v3-jetpackcompose-013
         completed_at: 2026-05-23T19:15:02.961Z
+  - id: fix-hidden-bulb-leaks
+    title: Filter Hidden Bulbs across Integrations
+    status: completed
+    work_items:
+      - id: filter-hidden-bulbs
+        title: Filter hidden bulbs across all platform integrations and global actions
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-014
+        completed_at: 2026-05-23T23:55:08.936Z
+  - id: android-group-controls-revamp
+    title: Android Group Controls Revamp
+    status: completed
+    work_items:
+      - id: quick-settings-group-support
+        title: Update Quick Settings TileService for Groups
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-015
+        completed_at: 2026-05-24T11:09:55.800Z
+      - id: device-controls-group-support
+        title: Add Group Support to Device Controls
+        status: completed
+        complexity: high
+        mode: validate
+        run_id: run-wiz-v3-jetpackcompose-016
+        completed_at: 2026-05-24T11:12:28.643Z
+      - id: glance-widget-group-support
+        title: Update Glance Widget to Display Groups
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-015
+        completed_at: 2026-05-24T11:09:55.800Z
+  - id: fix-service-startup-stale-status
+    title: Fix Background Service Startup and Stale Status
+    status: in_progress
+    work_items:
+      - id: repository-initialization-lock
+        title: Implement repository initialization lock and wait mechanism
+        status: completed
+        complexity: medium
+        mode: confirm
+        depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-017
+        completed_at: 2026-05-24T11:27:57.735Z
+      - id: device-controls-startup-suspension
+        title: Update Device Controls to await repository initialization
+        status: completed
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - repository-initialization-lock
+        run_id: run-wiz-v3-jetpackcompose-017
+        completed_at: 2026-05-24T11:27:57.735Z
+      - id: quick-settings-tile-startup-suspension
+        title: Update Quick Settings Tile to await repository initialization
+        status: completed
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - repository-initialization-lock
+        run_id: run-wiz-v3-jetpackcompose-017
+        completed_at: 2026-05-24T11:27:57.735Z
+      - id: jvm-startup-initialization
+        title: Ensure JVM application triggers initialization on startup
+        status: completed
+        complexity: low
+        mode: autopilot
+        depends_on:
+          - repository-initialization-lock
+        run_id: run-wiz-v3-jetpackcompose-017
+        completed_at: 2026-05-24T11:27:57.735Z
 runs:
-  active:
-    - id: run-wiz-v3-jetpackcompose-010
-      intent: android-crash-startup-fix
-      scope: wide
-      started_at: 2026-05-15T19:21:00Z
-    - id: run-wiz-v3-jetpackcompose-003
-      intent: localization-and-icons
-      scope: wide
-      started_at: 2026-05-15T18:01:00Z
-    - id: run-wiz-v3-jetpackcompose-006
-      intent: deep-audit-polish
-      scope: wide
-      started_at: 2026-05-15T18:42:00Z
-    - id: run-wiz-v3-jetpackcompose-012
-      intent: fix-sync-and-persistence-bugs
-      scope: wide
-      started_at: 2026-05-15T19:37:00Z
+  active: []
   completed:
     - id: run-wiz-v3-jetpackcompose-001
       scope: wide
@@ -326,3 +385,47 @@ runs:
           mode: validate
       started: 2026-05-23T18:45:51.232Z
       completed: 2026-05-23T19:15:02.961Z
+    - id: run-wiz-v3-jetpackcompose-014
+      scope: single
+      work_items:
+        - id: filter-hidden-bulbs
+          intent: fix-hidden-bulb-leaks
+          mode: confirm
+      started: 2026-05-23T23:52:21.390Z
+      completed: 2026-05-23T23:55:08.936Z
+    - id: run-wiz-v3-jetpackcompose-015
+      scope: batch
+      work_items:
+        - id: quick-settings-group-support
+          intent: android-group-controls-revamp
+          mode: confirm
+        - id: glance-widget-group-support
+          intent: android-group-controls-revamp
+          mode: confirm
+      started: 2026-05-24T11:04:32.446Z
+      completed: 2026-05-24T11:09:55.800Z
+    - id: run-wiz-v3-jetpackcompose-016
+      scope: single
+      work_items:
+        - id: device-controls-group-support
+          intent: android-group-controls-revamp
+          mode: validate
+      started: 2026-05-24T11:10:59.198Z
+      completed: 2026-05-24T11:12:28.643Z
+    - id: run-wiz-v3-jetpackcompose-017
+      scope: wide
+      work_items:
+        - id: repository-initialization-lock
+          intent: fix-service-startup-stale-status
+          mode: confirm
+        - id: device-controls-startup-suspension
+          intent: fix-service-startup-stale-status
+          mode: confirm
+        - id: quick-settings-tile-startup-suspension
+          intent: fix-service-startup-stale-status
+          mode: confirm
+        - id: jvm-startup-initialization
+          intent: fix-service-startup-stale-status
+          mode: autopilot
+      started: 2026-05-24T11:21:05.164Z
+      completed: 2026-05-24T11:27:57.735Z
