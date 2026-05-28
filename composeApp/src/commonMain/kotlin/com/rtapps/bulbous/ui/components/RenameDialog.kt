@@ -36,16 +36,10 @@ fun RenameDialog(
     var name by remember { mutableStateOf(initialName) }
     var selectedIcon by remember { mutableStateOf(initialIconType) }
 
-    AlertDialog(
+    OneUiDialog(
         onDismissRequest = onDismiss,
-        title = { 
-            Text(
-                stringResource(Res.string.rename_bulb),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            ) 
-        },
-        text = {
+        title = stringResource(Res.string.rename_bulb),
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(
                     stringResource(Res.string.rename_bulb_description),
@@ -78,7 +72,6 @@ fun RenameDialog(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    val icons = BulbIconType.entries
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             IconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
@@ -100,21 +93,30 @@ fun RenameDialog(
                     haptic.clickFeedback()
                     onConfirm(name.trim(), selectedIcon) 
                 },
-                enabled = name.isNotBlank()
+                enabled = name.isNotBlank(),
+                modifier = Modifier.fillMaxSize()
             ) {
-                Text(stringResource(Res.string.rename), fontWeight = FontWeight.Bold)
+                Text(
+                    text = stringResource(Res.string.rename),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
             }
         },
         dismissButton = {
-            TextButton(onClick = { 
-                haptic.clickFeedback()
-                onDismiss() 
-            }) {
-                Text(stringResource(Res.string.cancel))
+            TextButton(
+                onClick = { 
+                    haptic.clickFeedback()
+                    onDismiss() 
+                },
+                modifier = Modifier.fillMaxSize()
+            ) {
+                Text(
+                    text = stringResource(Res.string.cancel),
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
-        },
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        }
     )
 }
 

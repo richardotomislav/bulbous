@@ -12,6 +12,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -105,6 +107,8 @@ fun BulbListScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
+            val collapsedFraction = scrollBehavior.state.collapsedFraction
+            val isCollapsed = collapsedFraction > 0.5f
             LargeTopAppBar(
                 title = {
                     Column(
@@ -112,29 +116,31 @@ fun BulbListScreen(
                             haptic.clickFeedback()
                             onManageClick() 
                         },
-                        horizontalAlignment = Alignment.CenterHorizontally
+                        horizontalAlignment = Alignment.Start
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 activeHomeName,
-                                style = MaterialTheme.typography.headlineLarge,
-                                fontWeight = FontWeight.Black,
-                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                style = if (isCollapsed) MaterialTheme.typography.titleMedium else MaterialTheme.typography.displayLarge,
+                                fontWeight = FontWeight.Bold
                             )
-                            Icon(
-                                Icons.Default.KeyboardArrowDown,
-                                contentDescription = null,
-                                modifier = Modifier.padding(start = 4.dp).size(28.dp),
-                                tint = MaterialTheme.colorScheme.primary
+                            if (!isCollapsed) {
+                                Icon(
+                                    Icons.Default.KeyboardArrowDown,
+                                    contentDescription = null,
+                                    modifier = Modifier.padding(start = 4.dp).size(24.dp),
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                        if (!isCollapsed) {
+                            Text(
+                                text = if (bulbs.isNotEmpty()) stringResource(Res.string.bulbs_active, bulbs.count { it.state }, bulbs.size) 
+                                       else stringResource(Res.string.manage_lights_hint),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Text(
-                            text = if (bulbs.isNotEmpty()) stringResource(Res.string.bulbs_active, bulbs.count { it.state }, bulbs.size) 
-                                   else stringResource(Res.string.manage_lights_hint),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-                        )
                     }
                 },
                 actions = {
@@ -327,6 +333,7 @@ fun BulbListScreen(
     // Rename dialog remains same...
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun GlobalControlsCard(
     bulbs: List<WizBulb>,
@@ -359,7 +366,7 @@ private fun GlobalControlsCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(32.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
@@ -408,7 +415,26 @@ private fun GlobalControlsCard(
                 },
                 valueRange = 10f..100f,
                 interactionSource = brightnessInteractionSource,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth(),
+                thumb = {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.surface)
+                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                    )
+                },
+                track = { sliderState ->
+                    SliderDefaults.Track(
+                        sliderState = sliderState,
+                        modifier = Modifier.height(4.dp),
+                        colors = SliderDefaults.colors(
+                            activeTrackColor = MaterialTheme.colorScheme.primary,
+                            inactiveTrackColor = if (isSystemInDarkTheme()) Color(0xFF3A3A3A) else Color(0xFFC7C7CB)
+                        )
+                    )
+                }
             )
 
         }

@@ -22,9 +22,8 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
 fun main() {
-    // Enable HiDPI support and hardware acceleration for smoother rendering on Windows
-    System.setProperty("skiko.rendering.mode", "OPENGL")
-    System.setProperty("sun.java2d.uiScale.enabled", "true")
+    // Configure Java2D/AWT to be DPI-aware on Windows to prevent blurry OS-level bitmap stretching
+    System.setProperty("sun.java2d.dpiaware", "true")
     
     application {
         // Create storage and viewModel with persistence

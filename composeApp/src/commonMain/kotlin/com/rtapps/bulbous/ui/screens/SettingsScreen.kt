@@ -2,6 +2,7 @@ package com.rtapps.bulbous.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -12,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
+import com.rtapps.bulbous.ui.components.OneUiAlertDialog
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
@@ -31,13 +34,15 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
+            val collapsedFraction = scrollBehavior.state.collapsedFraction
+            val isCollapsed = collapsedFraction > 0.5f
             LargeTopAppBar(
                 title = {
                     Text(
                         text = stringResource(Res.string.settings),
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        style = if (isCollapsed) MaterialTheme.typography.titleMedium else MaterialTheme.typography.displayLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = if (isCollapsed) 0.dp else 12.dp)
                     )
                 },
                 navigationIcon = {
@@ -67,18 +72,19 @@ fun SettingsScreen(
             // Content starts below the LargeTopAppBar area.
             // Scaffold innerPadding already handles the top offset.
 
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(Res.string.appearance),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
+            Text(
+                text = stringResource(Res.string.appearance),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
+            )
 
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            ) {
+                Column {
                     SettingsItem(
                         title = stringResource(Res.string.dark_theme),
                         subtitle = if (darkTheme) stringResource(Res.string.dark_mode_enabled) else stringResource(Res.string.light_mode_enabled),
@@ -91,7 +97,7 @@ fun SettingsScreen(
                         }
                     )
 
-                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
                     SettingsItem(
                         title = stringResource(Res.string.follow_system_theme),
@@ -106,24 +112,26 @@ fun SettingsScreen(
                 }
             }
 
+            Text(
+                text = stringResource(Res.string.about),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+            )
 
-            ElevatedCard(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Text(
-                        text = stringResource(Res.string.about),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
+                Column {
                     SettingsItem(
                         title = stringResource(Res.string.app_version),
                         subtitle = "1.0.0",
                         trailing = null
                     )
+
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
                     SettingsItem(
                         title = stringResource(Res.string.reset_settings),
@@ -141,23 +149,16 @@ fun SettingsScreen(
         }
 
         if (showResetDialog) {
-            AlertDialog(
+            OneUiAlertDialog(
                 onDismissRequest = { showResetDialog = false },
-                title = { Text(stringResource(Res.string.reset_settings)) },
-                text = { Text(stringResource(Res.string.reset_settings_confirm)) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showResetDialog = false
-                        themeViewModel.resetToDefault()
-                    }) {
-                        Text(stringResource(Res.string.reset))
-                    }
+                title = stringResource(Res.string.reset_settings),
+                message = stringResource(Res.string.reset_settings_confirm),
+                confirmText = stringResource(Res.string.reset),
+                onConfirm = {
+                    showResetDialog = false
+                    themeViewModel.resetToDefault()
                 },
-                dismissButton = {
-                    TextButton(onClick = { showResetDialog = false }) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                }
+                dismissText = stringResource(Res.string.cancel)
             )
         }
     }
@@ -169,7 +170,13 @@ private fun SettingsItem(
     subtitle: String? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
-    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(if (subtitle != null) 72.dp else 56.dp)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -178,12 +185,12 @@ private fun SettingsItem(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = title,
-                    style = MaterialTheme.typography.titleMedium
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
                 )
                 if (subtitle != null) {
                     Text(
                         text = subtitle,
-                        style = MaterialTheme.typography.bodyMedium,
+                        style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }

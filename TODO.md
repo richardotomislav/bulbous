@@ -8,6 +8,15 @@
 ## 🎯 Current Priorities
 
 ### High Priority
+- [x] **Redesign App with Samsung One UI 8.5 Style**
+  - [x] **Analyze resources and define plan**
+  - [x] **Redesign Theme and Visual Foundations**
+  - [x] **Redesign Dialogs with Frosted Glassmorphism**
+  - [x] **Redesign Bulb List Screen**
+  - [x] **Redesign Bulb Control Screen**
+  - [x] **Redesign Manage Bulbs Screen**
+  - [x] **Redesign Settings Screen**
+  - [x] **Redesign Onboarding and Scanning Screens**
 - [x] **Fix Background Service Startup and Stale Status**
   - [x] **Implement repository initialization lock**: Add isInitialized Flow and awaitInitialization() to BulbRepository.kt.
   - [x] **Update Device Controls**: Suspend publishers until repository initialization is complete.
@@ -23,8 +32,9 @@
   - [x] **Coroutine Leaks:** Implemented `close()` propagation across `BulbRepository`, `BulbPersistence`, and `BulbousProtocol` to ensure all scopes are canceled on shutdown.
   - [x] **Discovery Optimization:** Refactored discovery to use a 10s time-based loop instead of a fixed 500-iteration wait.
   - [x] **MeshNetworkManager.kt Risk:** Verified safety with serial dispatcher (meshDispatcher).
-- [x] **HiDPI Support (Implemented)**
-  - [x] Added `OPENGL` rendering mode and enabled `uiScale` for Desktop.
+- [x] **HiDPI Support (Implemented & Refined)**
+  - [x] Configured `sun.java2d.dpiaware=true` to properly scale on Windows multi-monitor setups (1440p/2K + 1080p).
+  - [x] Removed invalid `skiko.rendering.mode` typo.
   - [x] Enhanced tray icon resolution and rendering quality.
 - [x] **Implement Multi-Screen Discovery Onboarding**
   - [x] **Phase 1: Backend & Progress Reporting**
@@ -79,6 +89,8 @@
 ## 📝 Recent Changes
 
 ### Added
+- [x] **2026-05-24**: **Fix Windows HiDPI Scaling on Multi-Monitor Setups**
+  - Set `sun.java2d.dpiaware = "true"` in `main.kt` and removed invalid `skiko.rendering.mode` typo to ensure crisp per-monitor scaling.
 - [x] **2026-05-23**: **Fix Group Creation LazyColumn Crash**
   - Resolved IllegalArgumentException (duplicate keys) in ManageBulbsScreen.kt when creating virtual groups by introducing a filtered physicalBulbs list.
 - [x] **2026-05-03**: **Critical Codebase Sweep & Stability Audit**
@@ -117,4 +129,4 @@ For complete project documentation, see [AGENTS.md](./AGENTS.md)
 
 ---
 
-*Last updated: 2026-05-23*
+*Last updated: 2026-05-24*

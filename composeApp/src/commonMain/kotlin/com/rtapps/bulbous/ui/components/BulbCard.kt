@@ -5,6 +5,8 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -114,7 +116,7 @@ fun BulbCard(
             .alpha(cardAlpha)
             .shadow(
                 elevation = if (bulb.state) 12.dp else 0.dp,
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(16.dp),
                 ambientColor = animatedBulbColor.copy(alpha = glowAlpha * 2),
                 spotColor = animatedBulbColor.copy(alpha = glowAlpha * 2)
             )
@@ -122,7 +124,7 @@ fun BulbCard(
                 haptic.clickFeedback()
                 onClick()
             }),
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh 
                             else MaterialTheme.colorScheme.surfaceContainer
@@ -397,7 +399,9 @@ private fun getSignalColor(strength: SignalStrength): Color {
         SignalStrength.FAIR -> Color(0xFF9E9E9E)
         SignalStrength.WEAK -> Color(0xFFF44336)
     }
-}@Composable
+}
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
 private fun BulbBrightnessSlider(
     bulbDimming: Int,
     isOnline: Boolean,
@@ -443,12 +447,26 @@ private fun BulbBrightnessSlider(
             valueRange = 10f..100f,
             enabled = isOnline && isStateOn,
             interactionSource = interactionSource,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.primary,
-                activeTrackColor = MaterialTheme.colorScheme.primary,
-                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-            ),
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            thumb = {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.surface)
+                        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                )
+            },
+            track = { sliderState ->
+                SliderDefaults.Track(
+                    sliderState = sliderState,
+                    modifier = Modifier.height(4.dp),
+                    colors = SliderDefaults.colors(
+                        activeTrackColor = MaterialTheme.colorScheme.primary,
+                        inactiveTrackColor = if (isSystemInDarkTheme()) Color(0xFF3A3A3A) else Color(0xFFC7C7CB)
+                    )
+                )
+            }
         )
     }
 }

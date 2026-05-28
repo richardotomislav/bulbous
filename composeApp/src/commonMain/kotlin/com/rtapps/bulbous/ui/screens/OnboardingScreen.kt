@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.ui.screens
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material3.*
@@ -65,8 +66,8 @@ fun OnboardingScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
-                shape = MaterialTheme.shapes.medium
+                    .height(52.dp),
+                shape = CircleShape
             ) {
                 Text(
                     text = stringResource(Res.string.get_started),

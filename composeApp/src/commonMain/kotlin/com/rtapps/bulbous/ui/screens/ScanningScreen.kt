@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Search
@@ -120,7 +121,7 @@ fun ScanningScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .padding(12.dp)
             ) {
@@ -165,7 +166,7 @@ fun ScanningScreen(
                             items(bulbs, key = { it.mac }) { bulb ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(16.dp),
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                                 ) {
                                     Row(
@@ -205,7 +206,7 @@ fun ScanningScreen(
                                                 haptic.clickFeedback()
                                                 renamingBulb = bulb
                                             },
-                                            shape = RoundedCornerShape(8.dp)
+                                            shape = CircleShape
                                         ) {
                                             Text(stringResource(Res.string.rename))
                                         }
@@ -247,9 +248,9 @@ fun ScanningScreen(
                 },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(56.dp),
+                    .height(52.dp),
                 enabled = !isDiscovering || bulbs.isNotEmpty(), // Allow finishing if bulbs found or scan done
-                shape = MaterialTheme.shapes.medium
+                shape = CircleShape
             ) {
                 Text(
                     text = if (isDiscovering) stringResource(Res.string.finish) else stringResource(Res.string.continue_to_app),

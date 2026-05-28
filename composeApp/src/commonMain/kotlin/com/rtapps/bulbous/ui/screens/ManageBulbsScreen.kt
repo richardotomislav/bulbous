@@ -27,6 +27,10 @@ import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.ui.components.RenameDialog
+import com.rtapps.bulbous.ui.components.OneUiDialog
+import com.rtapps.bulbous.ui.components.OneUiAlertDialog
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.unit.sp
 import com.rtapps.bulbous.network.WifiManager
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import org.jetbrains.compose.resources.stringResource
@@ -77,13 +81,15 @@ fun ManageBulbsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
+            val collapsedFraction = scrollBehavior.state.collapsedFraction
+            val isCollapsed = collapsedFraction > 0.5f
             LargeTopAppBar(
                 title = { 
                     Text(
                         text = stringResource(Res.string.setup_bulbs),
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.fillMaxWidth(),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        style = if (isCollapsed) MaterialTheme.typography.titleMedium else MaterialTheme.typography.displayLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(start = if (isCollapsed) 0.dp else 12.dp)
                     ) 
                 },
                 navigationIcon = {
@@ -105,28 +111,11 @@ fun ManageBulbsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            TabRow(
+            OneUiSegmentedTabRow(
                 selectedTabIndex = activeTab,
-                containerColor = MaterialTheme.colorScheme.background,
-                contentColor = MaterialTheme.colorScheme.primary
-            ) {
-                Tab(
-                    selected = activeTab == 0,
-                    onClick = {
-                        haptic.clickFeedback()
-                        activeTab = 0
-                    },
-                    text = { Text(stringResource(Res.string.tab_manage)) }
-                )
-                Tab(
-                    selected = activeTab == 1,
-                    onClick = {
-                        haptic.clickFeedback()
-                        activeTab = 1
-                    },
-                    text = { Text(stringResource(Res.string.tab_add_bulbs)) }
-                )
-            }
+                tabs = listOf(stringResource(Res.string.tab_manage), stringResource(Res.string.tab_add_bulbs)),
+                onTabSelected = { activeTab = it }
+            )
 
             if (activeTab == 0) {
                 // Tab 0: Manage homes, groups, and all bulbs
@@ -347,7 +336,7 @@ fun ManageBulbsScreen(
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
+                            shape = RoundedCornerShape(16.dp),
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
                             Row(
@@ -360,7 +349,7 @@ fun ManageBulbsScreen(
                                     label = { Text(stringResource(Res.string.ip_address)) },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = CircleShape
                                 )
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Button(
@@ -370,7 +359,7 @@ fun ManageBulbsScreen(
                                         manualIp = ""
                                     },
                                     enabled = manualIp.isNotBlank() && !isDiscovering,
-                                    shape = RoundedCornerShape(8.dp)
+                                    shape = CircleShape
                                 ) {
                                     if (isDiscovering && manualIp.isBlank()) {
                                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -529,27 +518,18 @@ fun ManageBulbsScreen(
     }
 
     deletingHome?.let { home ->
-        AlertDialog(
+        val count = physicalBulbs.count { it.homeId == home.id }
+        val moveHint = if (count > 0) stringResource(Res.string.move_bulbs_hint, count, stringResource(Res.string.my_home)) else ""
+        OneUiAlertDialog(
             onDismissRequest = { deletingHome = null },
-            title = { Text(stringResource(Res.string.delete_home)) },
-            text = {
-                val count = physicalBulbs.count { it.homeId == home.id }
-                val moveHint = if (count > 0) stringResource(Res.string.move_bulbs_hint, count, stringResource(Res.string.my_home)) else ""
-                Text(stringResource(Res.string.delete_home_confirm, home.name, moveHint))
+            title = stringResource(Res.string.delete_home),
+            message = stringResource(Res.string.delete_home_confirm, home.name, moveHint),
+            confirmText = stringResource(Res.string.delete),
+            onConfirm = {
+                viewModel.deleteHome(home.id)
+                deletingHome = null
             },
-            confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteHome(home.id)
-                    deletingHome = null
-                }) {
-                    Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { deletingHome = null }) {
-                    Text(stringResource(Res.string.cancel))
-                }
-            }
+            dismissText = stringResource(Res.string.cancel)
         )
     }
 
@@ -617,25 +597,16 @@ fun ManageBulbsScreen(
     deletingGroupId?.let { groupId ->
         val group = settings.groups.find { it.id == groupId }
         if (group != null) {
-            AlertDialog(
+            OneUiAlertDialog(
                 onDismissRequest = { deletingGroupId = null },
-                title = { Text(stringResource(Res.string.delete_group)) },
-                text = {
-                    Text(stringResource(Res.string.delete_home_confirm, group.name, ""))
+                title = stringResource(Res.string.delete_group),
+                message = stringResource(Res.string.delete_home_confirm, group.name, ""),
+                confirmText = stringResource(Res.string.delete),
+                onConfirm = {
+                    viewModel.deleteGroup(groupId)
+                    deletingGroupId = null
                 },
-                confirmButton = {
-                    TextButton(onClick = {
-                        viewModel.deleteGroup(groupId)
-                        deletingGroupId = null
-                    }) {
-                        Text(stringResource(Res.string.delete), color = MaterialTheme.colorScheme.error)
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { deletingGroupId = null }) {
-                        Text(stringResource(Res.string.cancel))
-                    }
-                }
+                dismissText = stringResource(Res.string.cancel)
             )
         }
     }
@@ -1444,4 +1415,55 @@ fun ReorderDialog(
         shape = RoundedCornerShape(28.dp),
         containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
     )
+}
+
+@Composable
+private fun OneUiSegmentedTabRow(
+    selectedTabIndex: Int,
+    tabs: List<String>,
+    onTabSelected: (Int) -> Unit
+) {
+    val isDark = isSystemInDarkTheme()
+    val containerBg = if (isDark) Color(0xFF2A2A2A) else Color(0xFFEBEBEB)
+    val activePillBg = MaterialTheme.colorScheme.primary
+    
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .height(52.dp)
+            .clip(CircleShape)
+            .background(containerBg)
+            .padding(4.dp),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize()
+        ) {
+            tabs.forEachIndexed { index, title ->
+                val isSelected = selectedTabIndex == index
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(if (isSelected) activePillBg else Color.Transparent)
+                        .clickable {
+                            haptic.clickFeedback()
+                            onTabSelected(index)
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        ),
+                        color = if (isSelected) Color.White else if (isDark) Color.White.copy(alpha = 0.6f) else Color.Black.copy(alpha = 0.6f)
+                    )
+                }
+            }
+        }
+    }
 }

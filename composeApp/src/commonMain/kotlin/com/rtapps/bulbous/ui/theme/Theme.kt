@@ -11,71 +11,79 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-// ── Color Palette ──────────────────────────────────────────────────────
-// Dark-first design: deep charcoal backgrounds, amber/gold accents (warm light),
-// cyan secondary for contrast. Evokes smart-home ambience.
+// ── One UI 8.5 Color Palette ──────────────────────────────────────────────────────
+// Strict dual-theme system. Accent colors are clearly separated.
 
-private val WizAmber = Color(0xFFFFC107)
-private val WizAmberLight = Color(0xFFFFD54F)
-private val WizAmberDark = Color(0xFFFFA000)
-private val WizCyan = Color(0xFF26C6DA)
-private val WizCyanDark = Color(0xFF0097A7)
+val OneUiAccentBlue = Color(0xFF3478F6)
+val OneUiAccentBlueAlt = Color(0xFF2196F3)
+val OneUiAccentTeal = Color(0xFF00BCD4)
+val OneUiAccentGreen = Color(0xFF1DB954)
+val OneUiAccentRed = Color(0xFFE8534B)
+val OneUiAccentOrange = Color(0xFFFF6D00)
 
-private val SurfaceDark = Color(0xFF121218)
-private val SurfaceContainerDark = Color(0xFF1C1C24)
-private val SurfaceContainerHighDark = Color(0xFF262630)
-private val OnSurfaceDark = Color(0xFFE6E1E5)
-private val OnSurfaceVariantDark = Color(0xFFCAC4D0)
+private val BackgroundDark = Color(0xFF0D0D0D)
+private val SurfaceDark = Color(0xFF1C1C1C)
+private val SurfaceElevatedDark = Color(0xFF2A2A2A)
+private val OnSurfaceDark = Color(0xFFFFFFFF)
+private val OnSurfaceSecondaryDark = Color(0x8CFFFFFF) // rgba(255,255,255,0.55)
+private val SeparatorDark = Color(0x14FFFFFF) // rgba(255,255,255,0.08)
+private val SeparatorDottedDark = Color(0x33FFFFFF) // rgba(255,255,255,0.20)
 
-private val SurfaceLight = Color(0xFFF8F8FC)
-private val SurfaceContainerLight = Color(0xFFEFEFF4)
-private val OnSurfaceLight = Color(0xFF1C1B1F)
+private val BackgroundLight = Color(0xFFF2F2F7)
+private val SurfaceLight = Color(0xFFFFFFFF)
+private val SurfaceElevatedLight = Color(0xFFF0F0F0)
+private val OnSurfaceLight = Color(0xFF000000)
+private val OnSurfaceSecondaryLight = Color(0x73000000) // rgba(0,0,0,0.45)
+private val SeparatorLight = Color(0x14000000) // rgba(0,0,0,0.08)
+private val SeparatorDottedLight = Color(0x2E000000) // rgba(0,0,0,0.18)
 
 private val DarkColorScheme = darkColorScheme(
-    primary = WizAmber,
-    onPrimary = Color(0xFF1C1300),
-    primaryContainer = WizAmberDark,
-    onPrimaryContainer = Color(0xFFFFE082),
-    secondary = WizCyan,
-    onSecondary = Color(0xFF003236),
-    secondaryContainer = WizCyanDark,
-    onSecondaryContainer = Color(0xFFB2EBF2),
-    tertiary = Color(0xFFCE93D8),
-    onTertiary = Color(0xFF1B0021),
-    background = SurfaceDark,
+    primary = OneUiAccentBlue,
+    onPrimary = Color.White,
+    primaryContainer = SurfaceDark,
+    onPrimaryContainer = Color.White,
+    secondary = OneUiAccentTeal,
+    onSecondary = Color.White,
+    secondaryContainer = OneUiAccentBlueAlt,
+    onSecondaryContainer = Color.White,
+    tertiary = OneUiAccentGreen,
+    onTertiary = Color.White,
+    background = BackgroundDark,
     onBackground = OnSurfaceDark,
     surface = SurfaceDark,
     onSurface = OnSurfaceDark,
-    surfaceVariant = SurfaceContainerDark,
-    onSurfaceVariant = OnSurfaceVariantDark,
-    surfaceContainer = SurfaceContainerDark,
-    surfaceContainerHigh = SurfaceContainerHighDark,
-    outline = Color(0xFF49454F),
-    outlineVariant = Color(0xFF322F35),
-    error = Color(0xFFFFB4AB),
-    onError = Color(0xFF690005),
+    surfaceVariant = SurfaceElevatedDark,
+    onSurfaceVariant = OnSurfaceSecondaryDark,
+    surfaceContainer = SurfaceDark,
+    surfaceContainerHigh = SurfaceElevatedDark,
+    outline = SeparatorDark,
+    outlineVariant = SeparatorDottedDark,
+    error = OneUiAccentRed,
+    onError = Color.White
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = WizAmberDark,
+    primary = OneUiAccentBlue,
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFFFECB3),
-    onPrimaryContainer = Color(0xFF261A00),
-    secondary = WizCyanDark,
+    primaryContainer = SurfaceLight,
+    onPrimaryContainer = Color.Black,
+    secondary = OneUiAccentTeal,
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFB2EBF2),
-    onSecondaryContainer = Color(0xFF002022),
-    background = SurfaceLight,
+    secondaryContainer = OneUiAccentBlueAlt,
+    onSecondaryContainer = Color.Black,
+    tertiary = OneUiAccentGreen,
+    onTertiary = Color.White,
+    background = BackgroundLight,
     onBackground = OnSurfaceLight,
     surface = SurfaceLight,
     onSurface = OnSurfaceLight,
-    surfaceVariant = Color(0xFFE7E0EC),
-    onSurfaceVariant = Color(0xFF49454F),
-    surfaceContainer = SurfaceContainerLight,
-    outline = Color(0xFF79747E),
-    outlineVariant = Color(0xFFCAC4D0),
-    error = Color(0xFFBA1A1A),
-    onError = Color.White,
+    surfaceVariant = SurfaceElevatedLight,
+    onSurfaceVariant = OnSurfaceSecondaryLight,
+    surfaceContainer = SurfaceLight,
+    outline = SeparatorLight,
+    outlineVariant = SeparatorDottedLight,
+    error = OneUiAccentRed,
+    onError = Color.White
 )
 
 private val WizTypography = Typography(

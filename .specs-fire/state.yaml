@@ -13,7 +13,7 @@ workspace:
 intents:
   - id: remove-github-ci
     title: Remove GitHub CI Workflow
-    status: in_progress
+    status: completed
     work_items:
       - id: remove-ci-workflow
         title: Remove CI Workflow
@@ -23,6 +23,18 @@ intents:
         depends_on: []
         run_id: run-wiz-v3-jetpackcompose-018
         completed_at: 2026-05-24T11:38:10.283Z
+  - id: fix-windows-hidpi-scaling
+    title: Fix Windows HiDPI Scaling
+    status: in_progress
+    work_items:
+      - id: fix-windows-hidpi-properties
+        title: Update Windows DPI properties in main entry point
+        status: completed
+        complexity: low
+        mode: autopilot
+        depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-019
+        completed_at: 2026-05-24T12:10:18.882Z
   - id: fix-networking-startup
     title: Fix Bulb Networking and Startup Connectivity
     status: completed
@@ -282,6 +294,60 @@ intents:
           - repository-initialization-lock
         run_id: run-wiz-v3-jetpackcompose-017
         completed_at: 2026-05-24T11:27:57.735Z
+  - id: one-ui-redesign
+    title: Redesign App with Samsung One UI 8.5 Style
+    status: in_progress
+    work_items:
+      - id: redesign-theme-foundations
+        title: Redesign Theme and Visual Foundations
+        status: pending
+        complexity: low
+        mode: autopilot
+        depends_on: []
+      - id: redesign-dialogs-glassmorphism
+        title: Redesign Dialogs with Frosted Glassmorphism
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - redesign-theme-foundations
+      - id: redesign-bulb-list-screen
+        title: Redesign Bulb List Screen
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - redesign-theme-foundations
+      - id: redesign-bulb-control-screen
+        title: Redesign Bulb Control Screen
+        status: pending
+        complexity: high
+        mode: validate
+        depends_on:
+          - redesign-theme-foundations
+      - id: redesign-manage-bulbs-screen
+        title: Redesign Manage Bulbs Screen
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - redesign-theme-foundations
+          - redesign-dialogs-glassmorphism
+      - id: redesign-settings-screen
+        title: Redesign Settings Screen
+        status: pending
+        complexity: low
+        mode: autopilot
+        depends_on:
+          - redesign-theme-foundations
+          - redesign-dialogs-glassmorphism
+      - id: redesign-onboarding-scanning
+        title: Redesign Onboarding and Scanning Screens
+        status: pending
+        complexity: low
+        mode: autopilot
+        depends_on:
+          - redesign-theme-foundations
 runs:
   active: []
   completed:
@@ -449,3 +515,11 @@ runs:
           mode: autopilot
       started: 2026-05-24T11:36:23.941Z
       completed: 2026-05-24T11:38:10.283Z
+    - id: run-wiz-v3-jetpackcompose-019
+      scope: wide
+      work_items:
+        - id: fix-windows-hidpi-properties
+          intent: fix-windows-hidpi-scaling
+          mode: autopilot
+      started: 2026-05-24T12:09:03.960Z
+      completed: 2026-05-24T12:10:18.882Z
