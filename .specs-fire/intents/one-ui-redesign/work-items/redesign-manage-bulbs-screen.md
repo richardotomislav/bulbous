@@ -4,9 +4,13 @@ title: Redesign Manage Bulbs Screen
 intent: one-ui-redesign
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [redesign-theme-foundations, redesign-dialogs-glassmorphism]
+status: completed
+depends_on:
+  - redesign-theme-foundations
+  - redesign-dialogs-glassmorphism
 created: 2026-05-28T16:20:00Z
+run_id: run-wiz-v3-jetpackcompose-021
+completed_at: 2026-05-29T01:01:03.699Z
 ---
 
 # Work Item: Redesign Manage Bulbs Screen

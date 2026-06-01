@@ -39,6 +39,7 @@ fun ScanningScreen(
     val logs by viewModel.discoveryLogs.collectAsState()
     val currentIp by viewModel.currentScanningIp.collectAsState()
     val bulbs by viewModel.discoveredSetupBulbs.collectAsState()
+    val settings by viewModel.repository.settings.collectAsState()
 
     val listState = rememberLazyListState()
 
@@ -121,7 +122,7 @@ fun ScanningScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(MaterialTheme.shapes.large)
                     .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
                     .padding(12.dp)
             ) {
@@ -166,7 +167,7 @@ fun ScanningScreen(
                             items(bulbs, key = { it.mac }) { bulb ->
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = MaterialTheme.shapes.large,
                                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                                 ) {
                                     Row(
@@ -219,6 +220,7 @@ fun ScanningScreen(
                             RenameDialog(
                                 initialName = bulb.alias.ifBlank { bulb.displayName },
                                 initialIconType = bulb.iconType,
+                                isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
                                 onConfirm = { newName, iconType ->
                                     viewModel.renameSetupBulb(bulb.mac, newName, iconType)
                                     renamingBulb = null

@@ -847,6 +847,32 @@ class BulbViewModel(initialRepository: BulbRepository? = null) : ViewModel() {
             }
         }
     }
+    fun setGlassmorphismEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                val updated = current.copy(isGlassmorphismEnabled = enabled)
+                repository.updateSettings(updated)
+                log.i("BulbViewModel", "Glassmorphism enabled set to: $enabled")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to update glassmorphism setting", null, e)
+            }
+        }
+    }
+    fun setHapticFeedbackEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            try {
+                val current = repository.settings.value
+                val updated = current.copy(isHapticFeedbackEnabled = enabled)
+                repository.updateSettings(updated)
+                log.i("BulbViewModel", "Haptic feedback enabled set to: $enabled")
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                log.e("BulbViewModel", "Failed to update haptic feedback setting", null, e)
+            }
+        }
+    }
 }
 
 

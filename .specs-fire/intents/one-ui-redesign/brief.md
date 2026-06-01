@@ -1,8 +1,9 @@
 ---
 id: one-ui-redesign
 title: Redesign App with Samsung One UI 8.5 Style
-status: in_progress
+status: completed
 created: 2026-05-28T16:15:00Z
+completed_at: 2026-05-29T01:09:27.551Z
 ---
 
 # Intent: Redesign App with Samsung One UI 8.5 Style

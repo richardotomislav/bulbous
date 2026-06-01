@@ -16,6 +16,7 @@ import android.os.VibratorManager
  */
 @SuppressLint("MissingPermission")
 actual object HapticFeedback {
+    actual var isEnabled: Boolean = true
     
     private val vibrator: Vibrator by lazy {
         val context = BulbousApplication.instance
@@ -29,7 +30,7 @@ actual object HapticFeedback {
     }
     
     private fun canVibrate(): Boolean {
-        return vibrator.hasVibrator()
+        return isEnabled && vibrator.hasVibrator()
     }
     
     actual fun lightFeedback() {

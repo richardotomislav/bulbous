@@ -9,6 +9,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -29,6 +30,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -63,6 +65,7 @@ fun BulbControlScreen(
         return
     }
 
+    val settings by viewModel.repository.settings.collectAsState()
     val currentBulb = bulb!!
     val isNightLightActive = WizScene.isNightLight(currentBulb.sceneId)
     val isDimToWarmActive = WizScene.isDimToWarm(currentBulb.sceneId)
@@ -134,8 +137,7 @@ fun BulbControlScreen(
         topBar = {
             LargeTopAppBar(
                 title = {
-                    val collapsedFraction = scrollBehavior.state.collapsedFraction
-                    val isCollapsed = collapsedFraction > 0.5f
+                    val isCollapsed = LocalTextStyle.current.fontSize.let { it.isSp && it.value < 24f }
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -172,7 +174,7 @@ fun BulbControlScreen(
                             }
                             Text(
                                 text = currentBulb.displayName,
-                                style = if (isCollapsed) MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold) else MaterialTheme.typography.displayLarge.copy(fontWeight = FontWeight.Bold),
+                                style = LocalTextStyle.current.copy(fontWeight = FontWeight.Bold),
                                 maxLines = 1
                             )
                         }
@@ -196,12 +198,16 @@ fun BulbControlScreen(
                     }
                 },
                 actions = {
-                    val isCollapsed = scrollBehavior.state.collapsedFraction > 0.5f
-                    if (isCollapsed) {
-                        IconButton(onClick = { 
-                            haptic.mediumFeedback()
-                            viewModel.toggle(currentBulb.mac) 
-                        }) {
+                    val collapsedFraction = scrollBehavior.state.collapsedFraction
+                    val powerAlpha = ((collapsedFraction - 0.5f) * 2f).coerceIn(0f, 1f)
+                    if (powerAlpha > 0f) {
+                        IconButton(
+                            modifier = Modifier.graphicsLayer { alpha = powerAlpha },
+                            onClick = { 
+                                haptic.mediumFeedback()
+                                viewModel.toggle(currentBulb.mac) 
+                            }
+                        ) {
                             Icon(
                                 Icons.Default.PowerSettingsNew,
                                 contentDescription = stringResource(if (currentBulb.state) Res.string.turn_off else Res.string.turn_on),
@@ -405,40 +411,146 @@ fun BulbControlScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Spacer(modifier = Modifier.height(24.dp))
+            // Scenes Section
+            SectionHeader(stringResource(Res.string.scene), Icons.Default.ColorLens)
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            ) {
+                Box(modifier = Modifier.padding(16.dp)) {
+                    SceneSelectionList(
+                        currentSceneId = currentBulb.sceneId,
+                        onSceneSelected = { sceneId ->
+                            viewModel.setScene(currentBulb.mac, sceneId)
+                        },
+                        enabled = currentBulb.state
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(24.dp))
 
             // Special Modes Section
             SectionHeader(stringResource(Res.string.modes), Icons.Default.SettingsSuggest)
             Spacer(modifier = Modifier.height(12.dp))
-            NightLightToggleCard(
-                isNightLightActive = isNightLightActive,
-                onNightLightToggle = { isEnabled ->
-                    if (isEnabled) {
-                        viewModel.setScene(currentBulb.mac, WizScene.NIGHT_LIGHT_ID)
-                    } else {
-                        // Return to normal mode (CCT 4000K)
-                        viewModel.setTemperature(currentBulb.mac, 4000)
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                )
+            ) {
+                Column {
+                    // Night Light Row
+                    Row(
+                        modifier = Modifier.padding(20.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = if (isNightLightActive) Icons.Default.Nightlight else Icons.Default.NightsStay,
+                                contentDescription = null,
+                                tint = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(Res.string.night_light),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(Res.string.minimal_energy_mode),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        
+                        Switch(
+                            checked = isNightLightActive,
+                            onCheckedChange = { newValue ->
+                                haptic.clickFeedback()
+                                if (newValue) {
+                                    viewModel.setScene(currentBulb.mac, WizScene.NIGHT_LIGHT_ID)
+                                } else {
+                                    viewModel.setTemperature(currentBulb.mac, 4000)
+                                }
+                            },
+                            enabled = currentBulb.state,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
+                                uncheckedBorderColor = Color.Transparent
+                            )
+                        )
                     }
-                },
-                enabled = currentBulb.state
-            )
 
-            Spacer(modifier = Modifier.height(12.dp))
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        color = MaterialTheme.colorScheme.outline
+                    )
 
-            DimToWarmToggleCard(
-                isDimToWarmActive = isDimToWarmActive,
-                onDimToWarmToggle = { isEnabled ->
-                    if (isEnabled) {
-                        viewModel.setScene(currentBulb.mac, WizScene.DIM_TO_WARM_ID)
-                    } else {
-                        // Return to normal mode (CCT 4000K)
-                        viewModel.setTemperature(currentBulb.mac, 4000)
+                    // Dim to Warm Row
+                    Row(
+                        modifier = Modifier.padding(20.dp).fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                imageVector = Icons.Default.WbTwilight,
+                                contentDescription = null,
+                                tint = if (isDimToWarmActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(28.dp)
+                            )
+                            Spacer(modifier = Modifier.width(16.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(Res.string.dim_to_warm),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = stringResource(Res.string.dim_to_warm_short_description),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        
+                        Switch(
+                            checked = isDimToWarmActive,
+                            onCheckedChange = { newValue ->
+                                haptic.clickFeedback()
+                                if (newValue) {
+                                    viewModel.setScene(currentBulb.mac, WizScene.DIM_TO_WARM_ID)
+                                } else {
+                                    viewModel.setTemperature(currentBulb.mac, 4000)
+                                }
+                            },
+                            enabled = currentBulb.state,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.tertiary,
+                                uncheckedThumbColor = Color.White,
+                                uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
+                                uncheckedBorderColor = Color.Transparent
+                            )
+                        )
                     }
-                },
-                enabled = currentBulb.state
-            )
+                }
+            }
 
             Spacer(modifier = Modifier.height(40.dp))
         }
@@ -449,6 +561,7 @@ fun BulbControlScreen(
         if (mac == currentBulb.mac) {
             RenameDialog(
                 initialName = currentBulb.displayName,
+                isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
                 onConfirm = { newName, newIcon ->
                     viewModel.setBulbDetails(newName, newIcon)
                 },
@@ -730,6 +843,7 @@ private fun HapticControlSlider(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorControlCard(
     bulb: WizBulb,
@@ -784,138 +898,58 @@ private fun ColorControlCard(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            ColorWheel(
-                selectedColor = currentColor,
-                onColorSelected = onColorSelected,
-                enabled = enabled,
-                modifier = Modifier.fillMaxWidth().aspectRatio(1f).padding(horizontal = 16.dp)
+            val presetColors = listOf(
+                Triple(255, 82, 82),    // Red
+                Triple(255, 152, 0),   // Orange
+                Triple(255, 235, 59),  // Yellow
+                Triple(76, 175, 80),   // Green
+                Triple(0, 188, 212),   // Teal
+                Triple(33, 150, 243),  // Blue
+                Triple(63, 81, 181),   // Indigo
+                Triple(156, 39, 176),  // Purple
+                Triple(233, 30, 99),   // Pink
+                Triple(0, 229, 255),   // Cyan
+                Triple(174, 234, 0),   // Lime
+                Triple(255, 193, 7)    // Amber
             )
-        }
-    }
-}
 
-@Composable
-private fun NightLightToggleCard(
-    isNightLightActive: Boolean,
-    onNightLightToggle: (Boolean) -> Unit,
-    enabled: Boolean,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isNightLightActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f) 
-                            else MaterialTheme.colorScheme.surfaceContainer
-        ),
-        border = if (isNightLightActive) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)) else null
-    ) {
-        Row(
-            modifier = Modifier.padding(20.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = if (isNightLightActive) Icons.Default.Nightlight else Icons.Default.NightsStay,
-                    contentDescription = null,
-                    tint = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = stringResource(Res.string.night_light),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(Res.string.minimal_energy_mode),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            androidx.compose.foundation.layout.ContextualFlowRow(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                itemCount = presetColors.size,
+                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+                maxItemsInEachRow = 6
+            ) { index ->
+                val (r, g, b) = presetColors[index]
+                val color = Color(r / 255f, g / 255f, b / 255f)
+                val isSelected = bulb.r == r && bulb.g == g && bulb.b == b
+
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(if (enabled) color else color.copy(alpha = 0.3f))
+                        .clickable(enabled = enabled) {
+                            haptic.clickFeedback()
+                            onColorSelected(r, g, b)
+                        }
+                        .border(
+                            width = if (isSelected) 3.dp else 0.dp,
+                            color = if (isSelected) MaterialTheme.colorScheme.onSurface else Color.Transparent,
+                            shape = CircleShape
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (isSelected) {
+                        Icon(
+                            imageVector = Icons.Default.Check,
+                            contentDescription = null,
+                            tint = if (r * 0.299 + g * 0.587 + b * 0.114 > 186) Color.Black else Color.White,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
             }
-            
-            Switch(
-                checked = isNightLightActive,
-                onCheckedChange = { newValue ->
-                    haptic.clickFeedback()
-                    onNightLightToggle(newValue)
-                },
-                interactionSource = interactionSource,
-                enabled = enabled,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.primary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
-            )
-        }
-    }
-}
-
-@Composable
-private fun DimToWarmToggleCard(
-    isDimToWarmActive: Boolean,
-    onDimToWarmToggle: (Boolean) -> Unit,
-    enabled: Boolean,
-    interactionSource: MutableInteractionSource = remember { MutableInteractionSource() }
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isDimToWarmActive) MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.3f) 
-                            else MaterialTheme.colorScheme.surfaceContainer
-        ),
-        border = if (isDimToWarmActive) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.tertiary.copy(alpha = 0.5f)) else null
-    ) {
-        Row(
-            modifier = Modifier.padding(20.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = Icons.Default.WbTwilight,
-                    contentDescription = null,
-                    tint = if (isDimToWarmActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(28.dp)
-                )
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
-                    Text(
-                        text = stringResource(Res.string.dim_to_warm),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(Res.string.dim_to_warm_short_description),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-            
-            Switch(
-                checked = isDimToWarmActive,
-                onCheckedChange = { newValue ->
-                    haptic.clickFeedback()
-                    onDimToWarmToggle(newValue)
-                },
-                interactionSource = interactionSource,
-                enabled = enabled,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.tertiary,
-                    checkedTrackColor = MaterialTheme.colorScheme.tertiaryContainer,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHigh
-                )
-            )
         }
     }
 }

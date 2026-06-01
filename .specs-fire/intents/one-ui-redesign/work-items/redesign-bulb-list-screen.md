@@ -4,9 +4,12 @@ title: Redesign Bulb List Screen
 intent: one-ui-redesign
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [redesign-theme-foundations]
+status: completed
+depends_on:
+  - redesign-theme-foundations
 created: 2026-05-28T16:18:00Z
+run_id: run-wiz-v3-jetpackcompose-021
+completed_at: 2026-05-29T00:54:20.747Z
 ---
 
 # Work Item: Redesign Bulb List Screen

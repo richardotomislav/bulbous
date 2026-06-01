@@ -12,6 +12,7 @@ import kotlinx.coroutines.launch
  * On Desktop: no-op (vibration not applicable)
  */
 expect object HapticFeedback {
+    var isEnabled: Boolean
     
     /**
      * Provides a light haptic feedback (short, subtle vibration).

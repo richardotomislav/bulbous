@@ -107,10 +107,9 @@ fun BulbListScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            val collapsedFraction = scrollBehavior.state.collapsedFraction
-            val isCollapsed = collapsedFraction > 0.5f
-            LargeTopAppBar(
+            MediumTopAppBar(
                 title = {
+                    val isCollapsed = LocalTextStyle.current.fontSize.let { it.isSp && it.value < 24f }
                     Column(
                         modifier = Modifier.fillMaxWidth().clickable { 
                             haptic.clickFeedback()
@@ -121,7 +120,6 @@ fun BulbListScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 activeHomeName,
-                                style = if (isCollapsed) MaterialTheme.typography.titleMedium else MaterialTheme.typography.displayLarge,
                                 fontWeight = FontWeight.Bold
                             )
                             if (!isCollapsed) {
@@ -199,8 +197,8 @@ fun BulbListScreen(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = Color.Transparent,
+                colors = TopAppBarDefaults.mediumTopAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
                     scrolledContainerColor = MaterialTheme.colorScheme.surface
                 )
             )
@@ -229,6 +227,7 @@ fun BulbListScreen(
                 RenameDialog(
                     initialName = bulb.displayName,
                     initialIconType = bulb.iconType,
+                    isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
                     onConfirm = { newName, newIcon ->
                         viewModel.setBulbDetails(newName, newIcon)
                     },
@@ -276,22 +275,40 @@ fun BulbListScreen(
                         }
                         
                         val rows = groupBulbs.chunked(2)
-                        items(rows.size) { rowIndex ->
-                            val rowGroups = rows[rowIndex]
-                            Row(
+                        item {
+                            Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                )
                             ) {
-                                rowGroups.forEach { group ->
-                                    GroupCardCompact(
-                                        group = group,
-                                        onClick = { onBulbClick(group) },
-                                        onToggle = { viewModel.toggle(group.mac) },
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                if (rowGroups.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
+                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                    rows.forEachIndexed { rowIndex, rowGroups ->
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceEvenly
+                                        ) {
+                                            rowGroups.forEachIndexed { colIndex, group ->
+                                                GroupCardCompact(
+                                                    group = group,
+                                                    grouped = true,
+                                                    onClick = { onBulbClick(group) },
+                                                    onToggle = { viewModel.toggle(group.mac) },
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                                if (colIndex < rowGroups.size - 1) {
+                                                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                }
+                                            }
+                                            if (rowGroups.size == 1) {
+                                                Spacer(modifier = Modifier.weight(1f))
+                                            }
+                                        }
+                                        if (rowIndex < rows.size - 1) {
+                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -307,19 +324,35 @@ fun BulbListScreen(
                             )
                         }
 
-                        items(
-                            items = physicalBulbs,
-                            key = { it.mac }
-                        ) { bulb ->
-                            BulbCard(
-                                bulb = bulb,
-                                onToggle = { viewModel.toggle(bulb.mac) },
-                                onClick = { onBulbClick(bulb) },
-                                onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
-                                onRename = { mac -> viewModel.requestRename(mac) },
-                                onToggleHidden = { mac -> viewModel.toggleBulbHidden(mac) },
-                                onForget = { mac -> viewModel.removeBulbFromMain(mac) }
-                            )
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                )
+                            ) {
+                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                    physicalBulbs.forEachIndexed { index, bulb ->
+                                        BulbCard(
+                                            bulb = bulb,
+                                            grouped = true,
+                                            onToggle = { viewModel.toggle(bulb.mac) },
+                                            onClick = { onBulbClick(bulb) },
+                                            onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
+                                            onRename = { mac -> viewModel.requestRename(mac) },
+                                            onToggleHidden = { mac -> viewModel.toggleBulbHidden(mac) },
+                                            onForget = { mac -> viewModel.removeBulbFromMain(mac) }
+                                        )
+                                        if (index < physicalBulbs.size - 1) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     

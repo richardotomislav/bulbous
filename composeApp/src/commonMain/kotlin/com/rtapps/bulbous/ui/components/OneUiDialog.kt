@@ -21,12 +21,16 @@ fun OneUiDialog(
     title: String,
     content: @Composable () -> Unit,
     confirmButton: @Composable () -> Unit,
-    dismissButton: (@Composable () -> Unit)? = null
+    dismissButton: (@Composable () -> Unit)? = null,
+    isGlassmorphismEnabled: Boolean = true
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
         val isDark = isSystemInDarkTheme()
-        // Glass container: semi-transparent surface overlay with 24dp rounding
-        val backgroundColor = if (isDark) Color(0xCC1C1C1C) else Color(0xBFFAFAF5)
+        val backgroundColor = if (isGlassmorphismEnabled) {
+            if (isDark) Color(0xCC1C1C1C) else Color(0xBFF0EBF5)
+        } else {
+            MaterialTheme.colorScheme.surface
+        }
         val borderColor = if (isDark) Color(0x1FFFFFFF) else Color(0x14000000)
         
         Card(
@@ -103,11 +107,13 @@ fun OneUiAlertDialog(
     message: String,
     confirmText: String,
     onConfirm: () -> Unit,
-    dismissText: String? = null
+    dismissText: String? = null,
+    isGlassmorphismEnabled: Boolean = true
 ) {
     OneUiDialog(
         onDismissRequest = onDismissRequest,
         title = title,
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
         content = {
             Text(
                 text = message,

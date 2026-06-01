@@ -25,7 +25,7 @@ intents:
         completed_at: 2026-05-24T11:38:10.283Z
   - id: fix-windows-hidpi-scaling
     title: Fix Windows HiDPI Scaling
-    status: in_progress
+    status: completed
     work_items:
       - id: fix-windows-hidpi-properties
         title: Update Windows DPI properties in main entry point
@@ -38,11 +38,73 @@ intents:
   - id: fix-networking-startup
     title: Fix Bulb Networking and Startup Connectivity
     status: completed
-    work_items: []
+    work_items:
+      - id: repository-discovery-fallback
+        title: Repository Discovery Fallback
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-001
+        completed_at: 2026-05-15T17:44:03.725Z
+      - id: viewmodel-startup-discovery
+        title: ViewModel Startup Discovery
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-001
+        completed_at: 2026-05-15T17:44:03.725Z
+      - id: protocol-windows-multi-nic-check
+        title: Protocol Windows Multi-NIC Check
+        status: completed
+        complexity: medium
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-001
+        completed_at: 2026-05-15T17:44:03.725Z
   - id: implement-app-icon
     title: Implement Official App Icon
     status: completed
-    work_items: []
+    work_items:
+      - id: prepare-icon-assets
+        title: Prepare Icon Assets
+        status: completed
+        complexity: low
+        mode: confirm
+        run_id: run-wiz-v3-jetpackcompose-002
+        completed_at: 2026-05-15T17:52:53.658Z
+      - id: android-icon-implementation
+        title: Android Icon Implementation
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-002
+        completed_at: 2026-05-15T17:52:53.658Z
+      - id: desktop-icon-implementation
+        title: Desktop Icon Implementation
+        status: completed
+        complexity: medium
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-002
+        completed_at: 2026-05-15T17:52:53.658Z
+  - id: android-crash-startup-fix
+    title: Fix Android Crash on Startup
+    status: completed
+    work_items:
+      - id: fix-invalid-vector-colors
+        title: Fix Invalid Vector Color Values
+        status: completed
+        complexity: low
+        mode: autopilot
+        run_id: run-wiz-v3-jetpackcompose-011
+        completed_at: 2026-05-15T19:22:55.780Z
+      - id: verify-android-fix
+        title: Verify Android Startup Fix
+        status: completed
+        complexity: low
+        mode: confirm
+        depends_on:
+          - fix-invalid-vector-colors
+        run_id: run-wiz-v3-jetpackcompose-011
+        completed_at: 2026-05-15T19:24:46.396Z
   - id: localization-and-icons
     title: UI Localization and Feature Polish
     status: completed
@@ -296,58 +358,72 @@ intents:
         completed_at: 2026-05-24T11:27:57.735Z
   - id: one-ui-redesign
     title: Redesign App with Samsung One UI 8.5 Style
-    status: in_progress
+    status: completed
     work_items:
       - id: redesign-theme-foundations
         title: Redesign Theme and Visual Foundations
-        status: pending
+        status: completed
         complexity: low
         mode: autopilot
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-020
+        completed_at: 2026-05-28T20:21:05.769Z
       - id: redesign-dialogs-glassmorphism
         title: Redesign Dialogs with Frosted Glassmorphism
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - redesign-theme-foundations
+        run_id: run-wiz-v3-jetpackcompose-021
+        completed_at: 2026-05-29T01:01:03.699Z
       - id: redesign-bulb-list-screen
         title: Redesign Bulb List Screen
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - redesign-theme-foundations
+        run_id: run-wiz-v3-jetpackcompose-021
+        completed_at: 2026-05-29T01:01:03.699Z
       - id: redesign-bulb-control-screen
         title: Redesign Bulb Control Screen
-        status: pending
+        status: completed
         complexity: high
         mode: validate
         depends_on:
           - redesign-theme-foundations
+        run_id: run-wiz-v3-jetpackcompose-022
+        completed_at: 2026-05-29T01:09:27.533Z
       - id: redesign-manage-bulbs-screen
         title: Redesign Manage Bulbs Screen
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - redesign-theme-foundations
           - redesign-dialogs-glassmorphism
+        run_id: run-wiz-v3-jetpackcompose-021
+        completed_at: 2026-05-29T01:01:03.699Z
       - id: redesign-settings-screen
         title: Redesign Settings Screen
-        status: pending
+        status: completed
         complexity: low
         mode: autopilot
         depends_on:
           - redesign-theme-foundations
           - redesign-dialogs-glassmorphism
+        run_id: run-wiz-v3-jetpackcompose-022
+        completed_at: 2026-05-29T01:09:27.533Z
       - id: redesign-onboarding-scanning
         title: Redesign Onboarding and Scanning Screens
-        status: pending
+        status: completed
         complexity: low
         mode: autopilot
         depends_on:
           - redesign-theme-foundations
+        run_id: run-wiz-v3-jetpackcompose-020
+        completed_at: 2026-05-28T20:21:05.769Z
 runs:
   active: []
   completed:
@@ -379,6 +455,14 @@ runs:
           mode: autopilot
       started: 2026-05-15T17:49:02.031Z
       completed: 2026-05-15T17:52:53.658Z
+    - id: run-wiz-v3-jetpackcompose-003
+      scope: wide
+      work_items:
+        - id: bulb-icon-system-implementation
+          intent: localization-and-icons
+          mode: confirm
+      started: 2026-05-15T18:01:00.000Z
+      completed: 2026-05-15T18:59:00.000Z
     - id: run-wiz-v3-jetpackcompose-004
       scope: wide
       work_items:
@@ -523,3 +607,39 @@ runs:
           mode: autopilot
       started: 2026-05-24T12:09:03.960Z
       completed: 2026-05-24T12:10:18.882Z
+    - id: run-wiz-v3-jetpackcompose-020
+      scope: batch
+      work_items:
+        - id: redesign-theme-foundations
+          intent: one-ui-redesign
+          mode: autopilot
+        - id: redesign-onboarding-scanning
+          intent: one-ui-redesign
+          mode: autopilot
+      started: 2026-05-28T20:15:59.583Z
+      completed: 2026-05-28T20:21:05.769Z
+    - id: run-wiz-v3-jetpackcompose-021
+      scope: batch
+      work_items:
+        - id: redesign-dialogs-glassmorphism
+          intent: one-ui-redesign
+          mode: confirm
+        - id: redesign-bulb-list-screen
+          intent: one-ui-redesign
+          mode: confirm
+        - id: redesign-manage-bulbs-screen
+          intent: one-ui-redesign
+          mode: confirm
+      started: 2026-05-28T20:21:52.178Z
+      completed: 2026-05-29T01:01:03.699Z
+    - id: run-wiz-v3-jetpackcompose-022
+      scope: wide
+      work_items:
+        - id: redesign-settings-screen
+          intent: one-ui-redesign
+          mode: autopilot
+        - id: redesign-bulb-control-screen
+          intent: one-ui-redesign
+          mode: validate
+      started: 2026-05-29T01:05:58.185Z
+      completed: 2026-05-29T01:09:27.533Z

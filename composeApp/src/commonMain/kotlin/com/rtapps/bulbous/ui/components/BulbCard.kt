@@ -73,6 +73,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun BulbCard(
     bulb: WizBulb,
+    grouped: Boolean = false,
     onToggle: () -> Unit,
     onClick: () -> Unit,
     onBrightnessChange: (Int) -> Unit,
@@ -110,27 +111,79 @@ fun BulbCard(
         label = "cardAlpha"
     )
 
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .alpha(cardAlpha)
-            .shadow(
-                elevation = if (bulb.state) 12.dp else 0.dp,
-                shape = RoundedCornerShape(16.dp),
-                ambientColor = animatedBulbColor.copy(alpha = glowAlpha * 2),
-                spotColor = animatedBulbColor.copy(alpha = glowAlpha * 2)
+    val baseModifier = modifier
+        .fillMaxWidth()
+        .alpha(cardAlpha)
+        .clickable(onClick = {
+            haptic.clickFeedback()
+            onClick()
+        })
+
+    if (grouped) {
+        Box(
+            modifier = baseModifier.background(
+                if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh 
+                else Color.Transparent
             )
-            .clickable(onClick = {
-                haptic.clickFeedback()
-                onClick()
-            }),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh 
-                            else MaterialTheme.colorScheme.surfaceContainer
-        )
-    ) {
-        Box {
+        ) {
+            BulbCardContent(
+                bulb = bulb,
+                animatedBulbColor = animatedBulbColor,
+                glowAlpha = glowAlpha,
+                showMenu = showMenu,
+                onShowMenuChange = { showMenu = it },
+                onToggle = onToggle,
+                onRename = onRename,
+                onToggleHidden = onToggleHidden,
+                onForget = onForget,
+                onBrightnessChange = onBrightnessChange
+            )
+        }
+    } else {
+        Card(
+            modifier = baseModifier
+                .shadow(
+                    elevation = if (bulb.state) 12.dp else 0.dp,
+                    shape = RoundedCornerShape(16.dp),
+                    ambientColor = animatedBulbColor.copy(alpha = glowAlpha * 2),
+                    spotColor = animatedBulbColor.copy(alpha = glowAlpha * 2)
+                ),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh 
+                                else MaterialTheme.colorScheme.surfaceContainer
+            )
+        ) {
+            BulbCardContent(
+                bulb = bulb,
+                animatedBulbColor = animatedBulbColor,
+                glowAlpha = glowAlpha,
+                showMenu = showMenu,
+                onShowMenuChange = { showMenu = it },
+                onToggle = onToggle,
+                onRename = onRename,
+                onToggleHidden = onToggleHidden,
+                onForget = onForget,
+                onBrightnessChange = onBrightnessChange
+            )
+        }
+    }
+}
+
+@Composable
+private fun BulbCardContent(
+    bulb: WizBulb,
+    animatedBulbColor: Color,
+    glowAlpha: Float,
+    showMenu: Boolean,
+    onShowMenuChange: (Boolean) -> Unit,
+    onToggle: () -> Unit,
+    onRename: (String) -> Unit,
+    onToggleHidden: (String) -> Unit,
+    onForget: (String) -> Unit,
+    onBrightnessChange: (Int) -> Unit
+) {
+    Box {
             // Subtle glow overlay when ON
             if (bulb.state) {
                 Box(
@@ -188,7 +241,7 @@ fun BulbCard(
                             )
                             
                             IconButton(
-                                onClick = { showMenu = true },
+                                onClick = { onShowMenuChange(true) },
                                 modifier = Modifier.size(32.dp)
                             ) {
                                 Icon(
@@ -201,12 +254,12 @@ fun BulbCard(
                             
                             DropdownMenu(
                                 expanded = showMenu,
-                                onDismissRequest = { showMenu = false }
+                                onDismissRequest = { onShowMenuChange(false) }
                             ) {
                                 DropdownMenuItem(
                                     text = { Text(stringResource(Res.string.rename)) },
                                     onClick = {
-                                        showMenu = false
+                                        onShowMenuChange(false)
                                         onRename(bulb.mac)
                                         haptic.lightFeedback()
                                     },
@@ -215,7 +268,7 @@ fun BulbCard(
                                 DropdownMenuItem(
                                     text = { Text(if (bulb.isHidden) stringResource(Res.string.unhide_bulb) else stringResource(Res.string.hide_bulb)) },
                                     onClick = {
-                                        showMenu = false
+                                        onShowMenuChange(false)
                                         onToggleHidden(bulb.mac)
                                         haptic.lightFeedback()
                                     },
@@ -230,7 +283,7 @@ fun BulbCard(
                                 DropdownMenuItem(
                                     text = { Text(stringResource(Res.string.forget_bulb)) },
                                     onClick = {
-                                        showMenu = false
+                                        onShowMenuChange(false)
                                         onForget(bulb.mac)
                                         haptic.mediumFeedback()
                                     },
@@ -319,7 +372,6 @@ fun BulbCard(
             }
         }
     }
-}
 
 /**
  * Returns a localized description of the bulb's current state.
@@ -474,6 +526,7 @@ private fun BulbBrightnessSlider(
 @Composable
 fun GroupCardCompact(
     group: WizBulb,
+    grouped: Boolean = false,
     onClick: () -> Unit,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
@@ -488,23 +541,47 @@ fun GroupCardCompact(
         label = "groupColor"
     )
 
-    Card(
-        modifier = modifier
-            .height(72.dp)
-            .clickable { 
-                haptic.clickFeedback()
-                onClick() 
-            },
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (group.state) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                            else MaterialTheme.colorScheme.surfaceContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
+    val baseModifier = modifier
+        .height(72.dp)
+        .clickable { 
+            haptic.clickFeedback()
+            onClick() 
+        }
+
+    if (grouped) {
+        Box(
+            modifier = baseModifier.background(
+                if (group.state) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                else Color.Transparent
+            )
         ) {
+            GroupCardCompactContent(group, groupColor, animatedColor, onToggle)
+        }
+    } else {
+        Card(
+            modifier = baseModifier,
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (group.state) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
+                                else MaterialTheme.colorScheme.surfaceContainer
+            )
+        ) {
+            GroupCardCompactContent(group, groupColor, animatedColor, onToggle)
+        }
+    }
+}
+
+@Composable
+private fun GroupCardCompactContent(
+    group: WizBulb,
+    groupColor: Color,
+    animatedColor: Color,
+    onToggle: () -> Unit
+) {
+    Row(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
             Box(
                 modifier = Modifier
                     .size(40.dp)
@@ -556,6 +633,4 @@ fun GroupCardCompact(
                 )
             }
         }
-    }
 }
-

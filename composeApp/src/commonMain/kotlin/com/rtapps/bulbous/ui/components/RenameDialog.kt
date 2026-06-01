@@ -30,6 +30,7 @@ import bulbous.composeapp.generated.resources.*
 fun RenameDialog(
     initialName: String,
     initialIconType: BulbIconType = BulbIconType.STANDARD,
+    isGlassmorphismEnabled: Boolean = true,
     onConfirm: (String, BulbIconType) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -39,6 +40,7 @@ fun RenameDialog(
     OneUiDialog(
         onDismissRequest = onDismiss,
         title = stringResource(Res.string.rename_bulb),
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Text(

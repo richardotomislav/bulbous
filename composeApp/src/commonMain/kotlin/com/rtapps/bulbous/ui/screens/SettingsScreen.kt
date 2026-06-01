@@ -14,6 +14,8 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.isSystemInDarkTheme
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import com.rtapps.bulbous.ui.components.OneUiAlertDialog
 import org.jetbrains.compose.resources.stringResource
@@ -23,6 +25,10 @@ import bulbous.composeapp.generated.resources.*
 @Composable
 fun SettingsScreen(
     themeViewModel: ThemeViewModel,
+    isGlassmorphismEnabled: Boolean,
+    onGlassmorphismEnabledChange: (Boolean) -> Unit,
+    isHapticFeedbackEnabled: Boolean,
+    onHapticFeedbackEnabledChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
     val darkTheme by themeViewModel.darkTheme.collectAsState()
@@ -34,13 +40,11 @@ fun SettingsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            val collapsedFraction = scrollBehavior.state.collapsedFraction
-            val isCollapsed = collapsedFraction > 0.5f
             LargeTopAppBar(
                 title = {
+                    val isCollapsed = LocalTextStyle.current.fontSize.let { it.isSp && it.value < 24f }
                     Text(
                         text = stringResource(Res.string.settings),
-                        style = if (isCollapsed) MaterialTheme.typography.titleMedium else MaterialTheme.typography.displayLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = if (isCollapsed) 0.dp else 12.dp)
                     )
@@ -92,7 +96,14 @@ fun SettingsScreen(
                             Switch(
                                 checked = darkTheme,
                                 onCheckedChange = { themeViewModel.toggleTheme() },
-                                enabled = !followSystem
+                                enabled = !followSystem,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
+                                    uncheckedBorderColor = Color.Transparent
+                                )
                             )
                         }
                     )
@@ -105,7 +116,54 @@ fun SettingsScreen(
                         trailing = {
                             Switch(
                                 checked = followSystem,
-                                onCheckedChange = { themeViewModel.setFollowSystem(it) }
+                                onCheckedChange = { themeViewModel.setFollowSystem(it) },
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
+                                    uncheckedBorderColor = Color.Transparent
+                                )
+                            )
+                        }
+                    )
+
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+
+                    SettingsItem(
+                        title = stringResource(Res.string.glassmorphism),
+                        subtitle = stringResource(Res.string.glassmorphism_description),
+                        trailing = {
+                            Switch(
+                                checked = isGlassmorphismEnabled,
+                                onCheckedChange = onGlassmorphismEnabledChange,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
+                                    uncheckedBorderColor = Color.Transparent
+                                )
+                            )
+                        }
+                    )
+
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+
+                    SettingsItem(
+                        title = stringResource(Res.string.haptic_feedback),
+                        subtitle = stringResource(Res.string.haptic_feedback_description),
+                        trailing = {
+                            Switch(
+                                checked = isHapticFeedbackEnabled,
+                                onCheckedChange = onHapticFeedbackEnabledChange,
+                                colors = SwitchDefaults.colors(
+                                    checkedThumbColor = Color.White,
+                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                    uncheckedThumbColor = Color.White,
+                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
+                                    uncheckedBorderColor = Color.Transparent
+                                )
                             )
                         }
                     )

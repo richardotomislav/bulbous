@@ -7,6 +7,7 @@ package com.rtapps.bulbous.util
  * This allows the shared code to call haptic feedback without platform checks.
  */
 actual object HapticFeedback {
+    actual var isEnabled: Boolean = true
     
     actual fun lightFeedback() {
         // No vibration on desktop

@@ -15,7 +15,9 @@ data class AppSettings(
     val activeHomeId: String = "default",
     val autoSwitchHome: Boolean = false,
     val homes: List<WizHome> = listOf(WizHome.DEFAULT),
-    val groups: List<BulbGroup> = emptyList()
+    val groups: List<BulbGroup> = emptyList(),
+    val isGlassmorphismEnabled: Boolean = true,
+    val isHapticFeedbackEnabled: Boolean = true
 )
 
 

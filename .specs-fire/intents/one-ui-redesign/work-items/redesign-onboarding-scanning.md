@@ -4,9 +4,12 @@ title: Redesign Onboarding and Scanning Screens
 intent: one-ui-redesign
 complexity: low
 mode: autopilot
-status: pending
-depends_on: [redesign-theme-foundations]
+status: completed
+depends_on:
+  - redesign-theme-foundations
 created: 2026-05-28T16:22:00Z
+run_id: run-wiz-v3-jetpackcompose-020
+completed_at: 2026-05-28T20:21:05.769Z
 ---
 
 # Work Item: Redesign Onboarding and Scanning Screens

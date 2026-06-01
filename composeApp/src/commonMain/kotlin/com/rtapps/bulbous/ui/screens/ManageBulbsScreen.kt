@@ -81,13 +81,11 @@ fun ManageBulbsScreen(
     Scaffold(
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
-            val collapsedFraction = scrollBehavior.state.collapsedFraction
-            val isCollapsed = collapsedFraction > 0.5f
-            LargeTopAppBar(
+            MediumTopAppBar(
                 title = { 
+                    val isCollapsed = LocalTextStyle.current.fontSize.let { it.isSp && it.value < 24f }
                     Text(
                         text = stringResource(Res.string.setup_bulbs),
-                        style = if (isCollapsed) MaterialTheme.typography.titleMedium else MaterialTheme.typography.displayLarge,
                         fontWeight = FontWeight.Bold,
                         modifier = Modifier.padding(start = if (isCollapsed) 0.dp else 12.dp)
                     ) 
@@ -98,7 +96,7 @@ fun ManageBulbsScreen(
                     }
                 },
                 scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
+                colors = TopAppBarDefaults.mediumTopAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                     scrolledContainerColor = MaterialTheme.colorScheme.surface
                 )
@@ -142,7 +140,7 @@ fun ManageBulbsScreen(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(vertical = 16.dp)
                 ) {
                     item {
@@ -195,31 +193,48 @@ fun ManageBulbsScreen(
                         }
                     }
 
-                    items(homes, key = { it.id }) { home ->
-                        val isActive = home.id == activeHomeId
-                        val bulbCount = physicalBulbs.count { it.homeId == home.id }
-                        val onlineCount = physicalBulbs.count { it.homeId == home.id && it.isOnline }
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                        ) {
+                            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                homes.forEachIndexed { index, home ->
+                                    val isActive = home.id == activeHomeId
+                                    val bulbCount = physicalBulbs.count { it.homeId == home.id }
+                                    val onlineCount = physicalBulbs.count { it.homeId == home.id && it.isOnline }
 
-                        HomeCard(
-                            home = home,
-                            isActive = isActive,
-                            bulbCount = bulbCount,
-                            onlineCount = onlineCount,
-                            onSelect = {
-                                haptic.clickFeedback()
-                                viewModel.setActiveHome(home.id)
-                            },
-                            onEdit = {
-                                haptic.lightFeedback()
-                                editingHome = home
-                            },
-                            onDelete = if (home.id != "default") {
-                                {
-                                    haptic.mediumFeedback()
-                                    deletingHome = home
+                                    HomeCard(
+                                        home = home,
+                                        isActive = isActive,
+                                        bulbCount = bulbCount,
+                                        onlineCount = onlineCount,
+                                        grouped = true,
+                                        onSelect = {
+                                            haptic.clickFeedback()
+                                            viewModel.setActiveHome(home.id)
+                                        },
+                                        onEdit = {
+                                            haptic.lightFeedback()
+                                            editingHome = home
+                                        },
+                                        onDelete = if (home.id != "default") {
+                                            {
+                                                haptic.mediumFeedback()
+                                                deletingHome = home
+                                            }
+                                        } else null
+                                    )
+                                    if (index < homes.size - 1) {
+                                        HorizontalDivider(
+                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                        )
+                                    }
                                 }
-                            } else null
-                        )
+                            }
+                        }
                     }
 
                     item {
@@ -252,14 +267,31 @@ fun ManageBulbsScreen(
                             )
                         }
                     } else {
-                        items(homeGroups, key = { it.id }) { group ->
-                            GroupCard(
-                                group = group,
-                                onDelete = {
-                                    haptic.mediumFeedback()
-                                    deletingGroupId = group.id
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                    homeGroups.forEachIndexed { index, group ->
+                                        GroupCard(
+                                            group = group,
+                                            grouped = true,
+                                            onDelete = {
+                                                haptic.mediumFeedback()
+                                                deletingGroupId = group.id
+                                            }
+                                        )
+                                        if (index < homeGroups.size - 1) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                        }
+                                    }
                                 }
-                            )
+                            }
                         }
                     }
 
@@ -293,28 +325,45 @@ fun ManageBulbsScreen(
                         }
                     } else {
 
-                        items(sortedHomeBulbs, key = { it.mac }) { bulb ->
-                            val homeName = homes.find { it.id == bulb.homeId }?.name ?: stringResource(Res.string.unknown)
-                            ManagedBulbCard(
-                                bulb = bulb,
-                                homeName = homeName,
-                                onRename = {
-                                    haptic.lightFeedback()
-                                    viewModel.requestRename(bulb.mac)
-                                },
-                                onToggleHidden = {
-                                    haptic.lightFeedback()
-                                    viewModel.toggleBulbHidden(bulb.mac)
-                                },
-                                onForget = {
-                                    haptic.mediumFeedback()
-                                    viewModel.removeBulbFromMain(bulb.mac)
-                                },
-                                onMoveHome = {
-                                    haptic.lightFeedback()
-                                    movingBulb = bulb
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                    sortedHomeBulbs.forEachIndexed { index, bulb ->
+                                        val homeName = homes.find { it.id == bulb.homeId }?.name ?: stringResource(Res.string.unknown)
+                                        ManagedBulbCard(
+                                            bulb = bulb,
+                                            homeName = homeName,
+                                            grouped = true,
+                                            onRename = {
+                                                haptic.lightFeedback()
+                                                viewModel.requestRename(bulb.mac)
+                                            },
+                                            onToggleHidden = {
+                                                haptic.lightFeedback()
+                                                viewModel.toggleBulbHidden(bulb.mac)
+                                            },
+                                            onForget = {
+                                                haptic.mediumFeedback()
+                                                viewModel.removeBulbFromMain(bulb.mac)
+                                            },
+                                            onMoveHome = {
+                                                haptic.lightFeedback()
+                                                movingBulb = bulb
+                                            }
+                                        )
+                                        if (index < sortedHomeBulbs.size - 1) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                        }
+                                    }
                                 }
-                            )
+                            }
                         }
                     }
 
@@ -405,12 +454,29 @@ fun ManageBulbsScreen(
                             )
                         }
                     } else {
-                        items(discoveredBulbs, key = { it.mac }) { bulb ->
-                            SetupBulbItem(
-                                bulb = bulb,
-                                onAction = { pendingAddBulb = bulb },
-                                onFlash = { viewModel.flashBulb(bulb.ip) }
-                            )
+                        item {
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(16.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                            ) {
+                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                    discoveredBulbs.forEachIndexed { index, bulb ->
+                                        SetupBulbItem(
+                                            bulb = bulb,
+                                            grouped = true,
+                                            onAction = { pendingAddBulb = bulb },
+                                            onFlash = { viewModel.flashBulb(bulb.ip) }
+                                        )
+                                        if (index < discoveredBulbs.size - 1) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
@@ -429,6 +495,7 @@ fun ManageBulbsScreen(
             RenameDialog(
                 initialName = bulb.displayName,
                 initialIconType = bulb.iconType,
+                isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
                 onConfirm = { newName, newIcon ->
                     viewModel.setBulbDetails(newName, newIcon)
                 },
@@ -493,6 +560,7 @@ fun ManageBulbsScreen(
             initialName = "",
             initialBssid = "",
             initialSsid = "",
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
             onConfirm = { name, bssid, ssid ->
                 viewModel.createHome(name, bssid, ssid)
                 showCreateHomeDialog = false
@@ -507,6 +575,7 @@ fun ManageBulbsScreen(
             initialName = home.name,
             initialBssid = home.bssid ?: "",
             initialSsid = home.ssid ?: "",
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
             onConfirm = { name, bssid, ssid ->
                 viewModel.renameHome(home.id, name)
                 viewModel.updateHomeBssid(home.id, bssid)
@@ -525,6 +594,7 @@ fun ManageBulbsScreen(
             title = stringResource(Res.string.delete_home),
             message = stringResource(Res.string.delete_home_confirm, home.name, moveHint),
             confirmText = stringResource(Res.string.delete),
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
             onConfirm = {
                 viewModel.deleteHome(home.id)
                 deletingHome = null
@@ -586,6 +656,7 @@ fun ManageBulbsScreen(
         val homeBulbs = physicalBulbs.filter { it.homeId == activeHomeId }
         GroupDialog(
             bulbs = homeBulbs,
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
             onConfirm = { name, macs, icon ->
                 viewModel.createGroup(name, macs, icon)
                 showCreateGroupDialog = false
@@ -602,6 +673,7 @@ fun ManageBulbsScreen(
                 title = stringResource(Res.string.delete_group),
                 message = stringResource(Res.string.delete_home_confirm, group.name, ""),
                 confirmText = stringResource(Res.string.delete),
+                isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
                 onConfirm = {
                     viewModel.deleteGroup(groupId)
                     deletingGroupId = null
@@ -632,83 +704,109 @@ private fun HomeCard(
     isActive: Boolean,
     bulbCount: Int,
     onlineCount: Int,
+    grouped: Boolean = false,
     onSelect: () -> Unit,
     onEdit: () -> Unit,
     onDelete: (() -> Unit)?
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSelect),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isActive)
-                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-            else
-                MaterialTheme.colorScheme.surfaceContainer
-        ),
-        border = if (isActive) androidx.compose.foundation.BorderStroke(
-            1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
-        ) else null
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(8.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (isActive) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
-                    )
+    val baseModifier = Modifier
+        .fillMaxWidth()
+        .clickable(onClick = onSelect)
+
+    if (grouped) {
+        Box(
+            modifier = baseModifier.background(
+                if (isActive) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                else Color.Transparent
             )
-            Spacer(modifier = Modifier.width(12.dp))
+        ) {
+            HomeCardContent(home, isActive, bulbCount, onlineCount, onEdit, onDelete)
+        }
+    } else {
+        Card(
+            modifier = baseModifier,
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = if (isActive)
+                    MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                else
+                    MaterialTheme.colorScheme.surfaceContainer
+            ),
+            border = if (isActive) androidx.compose.foundation.BorderStroke(
+                1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+            ) else null
+        ) {
+            HomeCardContent(home, isActive, bulbCount, onlineCount, onEdit, onDelete)
+        }
+    }
+}
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = home.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
+@Composable
+private fun HomeCardContent(
+    home: WizHome,
+    isActive: Boolean,
+    bulbCount: Int,
+    onlineCount: Int,
+    onEdit: () -> Unit,
+    onDelete: (() -> Unit)?
+) {
+    Row(
+        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(
+                    if (isActive) MaterialTheme.colorScheme.primary
+                    else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                 )
-                Text(
-                    text = stringResource(Res.string.bulbs_active, onlineCount, bulbCount),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                if (home.bssid != null || home.ssid != null) {
-                    Text(
-                        text = stringResource(Res.string.auto_switch_format, listOfNotNull(home.ssid, home.bssid).joinToString(" / ")),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
+        )
+        Spacer(modifier = Modifier.width(12.dp))
 
-            if (isActive) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = home.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(Res.string.bulbs_active, onlineCount, bulbCount),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (home.bssid != null || home.ssid != null) {
                 Text(
-                    text = stringResource(Res.string.home_active_status),
+                    text = stringResource(Res.string.auto_switch_format, listOfNotNull(home.ssid, home.bssid).joinToString(" / ")),
                     style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(end = 8.dp)
+                    color = MaterialTheme.colorScheme.primary
                 )
             }
+        }
 
-            IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-                Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.rename), modifier = Modifier.size(18.dp))
-            }
+        if (isActive) {
+            Text(
+                text = stringResource(Res.string.home_active_status),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.primary,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.padding(end = 8.dp)
+            )
+        }
 
-            onDelete?.let {
-                IconButton(onClick = it, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        Icons.Default.Delete,
-                        contentDescription = stringResource(Res.string.delete),
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
+            Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.rename), modifier = Modifier.size(18.dp))
+        }
+
+        onDelete?.let {
+            IconButton(onClick = it, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = stringResource(Res.string.delete),
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(18.dp)
+                )
             }
         }
     }
@@ -718,114 +816,135 @@ private fun HomeCard(
 private fun ManagedBulbCard(
     bulb: WizBulb,
     homeName: String,
+    grouped: Boolean = false,
     onRename: () -> Unit,
     onToggleHidden: () -> Unit,
     onForget: () -> Unit,
     onMoveHome: () -> Unit
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .alpha(if (bulb.isHidden) 0.6f else 1f),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(10.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (bulb.isOnline) Color(0xFF4CAF50)
-                        else Color(0xFF9E9E9E)
-                    )
+    val baseModifier = Modifier
+        .fillMaxWidth()
+        .alpha(if (bulb.isHidden) 0.6f else 1f)
+
+    if (grouped) {
+        Box(modifier = baseModifier) {
+            ManagedBulbCardContent(bulb, homeName, onRename, onToggleHidden, onForget, onMoveHome)
+        }
+    } else {
+        Card(
+            modifier = baseModifier,
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
-            Spacer(modifier = Modifier.width(12.dp))
+        ) {
+            ManagedBulbCardContent(bulb, homeName, onRename, onToggleHidden, onForget, onMoveHome)
+        }
+    }
+}
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = bulb.displayName,
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
+@Composable
+private fun ManagedBulbCardContent(
+    bulb: WizBulb,
+    homeName: String,
+    onRename: () -> Unit,
+    onToggleHidden: () -> Unit,
+    onForget: () -> Unit,
+    onMoveHome: () -> Unit
+) {
+    Row(
+        modifier = Modifier.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(
+                    if (bulb.isOnline) Color(0xFF4CAF50)
+                    else Color(0xFF9E9E9E)
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = if (bulb.isOnline) bulb.ip else stringResource(Res.string.bulb_offline),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Text(
-                        text = " • ",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Icon(
-                        Icons.Default.Home,
-                        contentDescription = null,
-                        modifier = Modifier.size(12.dp),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.width(2.dp))
-                    Text(
-                        text = homeName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+        )
+        Spacer(modifier = Modifier.width(12.dp))
 
-            IconButton(
-                onClick = onRename,
-                modifier = Modifier.size(36.dp)
-            ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = bulb.displayName,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = if (bulb.isOnline) bulb.ip else stringResource(Res.string.bulb_offline),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Text(
+                    text = " • ",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 Icon(
-                    Icons.Default.Edit,
-                    contentDescription = stringResource(Res.string.rename_bulb),
-                    modifier = Modifier.size(20.dp),
+                    Icons.Default.Home,
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-            }
-
-            IconButton(
-                onClick = onToggleHidden,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    if (bulb.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                    contentDescription = if (bulb.isHidden) stringResource(Res.string.unhide_bulb) else stringResource(Res.string.hide_bulb),
-                    modifier = Modifier.size(20.dp),
-                    tint = if (bulb.isHidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                Spacer(modifier = Modifier.width(2.dp))
+                Text(
+                    text = homeName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+        }
 
-            IconButton(
-                onClick = onMoveHome,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    Icons.Default.SwapHoriz,
-                    contentDescription = stringResource(Res.string.move_to_home),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
+        IconButton(
+            onClick = onRename,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                Icons.Default.Edit,
+                contentDescription = stringResource(Res.string.rename_bulb),
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
 
-            IconButton(
-                onClick = onForget,
-                modifier = Modifier.size(36.dp)
-            ) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = stringResource(Res.string.forget_bulb),
-                    modifier = Modifier.size(20.dp),
-                    tint = MaterialTheme.colorScheme.error
-                )
-            }
+        IconButton(
+            onClick = onToggleHidden,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                if (bulb.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+                contentDescription = if (bulb.isHidden) stringResource(Res.string.unhide_bulb) else stringResource(Res.string.hide_bulb),
+                modifier = Modifier.size(20.dp),
+                tint = if (bulb.isHidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        IconButton(
+            onClick = onMoveHome,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                Icons.Default.SwapHoriz,
+                contentDescription = stringResource(Res.string.move_to_home),
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+
+        IconButton(
+            onClick = onForget,
+            modifier = Modifier.size(36.dp)
+        ) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = stringResource(Res.string.forget_bulb),
+                modifier = Modifier.size(20.dp),
+                tint = MaterialTheme.colorScheme.error
+            )
         }
     }
 }
@@ -836,6 +955,7 @@ private fun HomeDialog(
     initialName: String,
     initialBssid: String,
     initialSsid: String,
+    isGlassmorphismEnabled: Boolean = true,
     onConfirm: (String, String?, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -844,10 +964,11 @@ private fun HomeDialog(
     var ssid by remember { mutableStateOf(initialSsid) }
     val wifiManager = remember { WifiManager() }
 
-    AlertDialog(
+    OneUiDialog(
         onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
+        title = title,
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 OutlinedTextField(
                     value = name,
@@ -915,14 +1036,15 @@ private fun HomeDialog(
                         onConfirm(name.trim(), bssid.trim().ifBlank { null }, ssid.trim().ifBlank { null }) 
                     }
                 },
+                modifier = Modifier.fillMaxSize(),
                 enabled = name.isNotBlank()
             ) {
-                Text(stringResource(Res.string.save))
+                Text(stringResource(Res.string.save), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(Res.string.cancel))
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxSize()) {
+                Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     )
@@ -931,48 +1053,63 @@ private fun HomeDialog(
 @Composable
 private fun GroupCard(
     group: com.rtapps.bulbous.model.BulbGroup,
+    grouped: Boolean = false,
     onDelete: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        )
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                Icons.Default.Folder,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(24.dp)
+    if (grouped) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            GroupCardContent(group, onDelete)
+        }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
-            Spacer(modifier = Modifier.width(12.dp))
+        ) {
+            GroupCardContent(group, onDelete)
+        }
+    }
+}
 
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = group.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = stringResource(Res.string.group_bulb_count, group.bulbMacs.size),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
+@Composable
+private fun GroupCardContent(
+    group: com.rtapps.bulbous.model.BulbGroup,
+    onDelete: () -> Unit
+) {
+    Row(
+        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            Icons.Default.Folder,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.primary,
+            modifier = Modifier.size(24.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
 
-            IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    Icons.Default.Delete,
-                    contentDescription = stringResource(Res.string.delete),
-                    tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(18.dp)
-                )
-            }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = group.name,
+                style = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                text = stringResource(Res.string.group_bulb_count, group.bulbMacs.size),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
+            Icon(
+                Icons.Default.Delete,
+                contentDescription = stringResource(Res.string.delete),
+                tint = MaterialTheme.colorScheme.error,
+                modifier = Modifier.size(18.dp)
+            )
         }
     }
 }
@@ -980,6 +1117,7 @@ private fun GroupCard(
 @Composable
 private fun GroupDialog(
     bulbs: List<WizBulb>,
+    isGlassmorphismEnabled: Boolean = true,
     onConfirm: (String, List<String>, BulbIconType) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -987,16 +1125,11 @@ private fun GroupDialog(
     val selectedBulbMacs = remember { mutableStateListOf<String>() }
     var selectedIcon by remember { mutableStateOf(BulbIconType.CEILING) }
 
-    AlertDialog(
+    OneUiDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(Res.string.new_group),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
+        title = stringResource(Res.string.new_group),
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedTextField(
                     value = name,
@@ -1091,21 +1224,20 @@ private fun GroupDialog(
                     haptic.clickFeedback()
                     onConfirm(name.trim(), selectedBulbMacs.toList(), selectedIcon)
                 },
+                modifier = Modifier.fillMaxSize(),
                 enabled = name.isNotBlank() && selectedBulbMacs.isNotEmpty()
             ) {
-                Text(stringResource(Res.string.save), fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.save), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
         },
         dismissButton = {
             TextButton(onClick = {
                 haptic.clickFeedback()
                 onDismiss()
-            }) {
-                Text(stringResource(Res.string.cancel))
+            }, modifier = Modifier.fillMaxSize()) {
+                Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        }
     )
 }
 
@@ -1156,55 +1288,71 @@ private fun getGroupIconPainter(iconType: BulbIconType) = when (iconType) {
 @Composable
 private fun SetupBulbItem(
     bulb: WizBulb,
+    grouped: Boolean = false,
     onAction: () -> Unit,
     onFlash: () -> Unit
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
+    if (grouped) {
+        Box(modifier = Modifier.fillMaxWidth()) {
+            SetupBulbItemContent(bulb, onAction, onFlash)
+        }
+    } else {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(12.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
-                    style = MaterialTheme.typography.bodyLarge,
-                    fontWeight = FontWeight.Medium
-                )
-                Text(
-                    text = "${bulb.ip} • ${bulb.mac}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            SetupBulbItemContent(bulb, onAction, onFlash)
+        }
+    }
+}
+
+@Composable
+private fun SetupBulbItemContent(
+    bulb: WizBulb,
+    onAction: () -> Unit,
+    onFlash: () -> Unit
+) {
+    Row(
+        modifier = Modifier.padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = "${bulb.ip} • ${bulb.mac}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        
+        IconButton(
+            onClick = { 
+                haptic.clickFeedback()
+                onFlash()
             }
-            
-            IconButton(
-                onClick = { 
-                    haptic.clickFeedback()
-                    onFlash()
-                }
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Lightbulb,
-                    contentDescription = stringResource(Res.string.flash_bulb),
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-            
-            Spacer(modifier = Modifier.width(8.dp))
-            
-            Button(
-                onClick = { 
-                    haptic.clickFeedback()
-                    onAction() 
-                },
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Text(stringResource(Res.string.add))
-            }
+        ) {
+            Icon(
+                imageVector = Icons.Default.Lightbulb,
+                contentDescription = stringResource(Res.string.flash_bulb),
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
+        
+        Spacer(modifier = Modifier.width(8.dp))
+        
+        Button(
+            onClick = { 
+                haptic.clickFeedback()
+                onAction() 
+            },
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Text(stringResource(Res.string.add))
         }
     }
 }
@@ -1213,6 +1361,7 @@ private fun SetupBulbItem(
 fun AddBulbDialog(
     initialName: String,
     initialIconType: BulbIconType = BulbIconType.STANDARD,
+    isGlassmorphismEnabled: Boolean = true,
     onConfirm: (String, BulbIconType) -> Unit,
     onFlash: () -> Unit,
     onDismiss: () -> Unit
@@ -1220,16 +1369,11 @@ fun AddBulbDialog(
     var name by remember { mutableStateOf(initialName) }
     var selectedIcon by remember { mutableStateOf(initialIconType) }
 
-    AlertDialog(
+    OneUiDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(Res.string.add_bulb),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
+        title = stringResource(Res.string.add_bulb),
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
+        content = {
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(
                     onClick = {
@@ -1284,21 +1428,20 @@ fun AddBulbDialog(
                     haptic.clickFeedback()
                     onConfirm(name.trim(), selectedIcon)
                 },
+                modifier = Modifier.fillMaxSize(),
                 enabled = name.isNotBlank()
             ) {
-                Text(stringResource(Res.string.add), fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.add), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
         },
         dismissButton = {
             TextButton(onClick = {
                 haptic.clickFeedback()
                 onDismiss()
-            }) {
-                Text(stringResource(Res.string.cancel))
+            }, modifier = Modifier.fillMaxSize()) {
+                Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        }
     )
 }
 
@@ -1399,21 +1542,20 @@ fun ReorderDialog(
                 onClick = {
                     haptic.clickFeedback()
                     onConfirm(mutableItems.map { it.mac })
-                }
+                },
+                modifier = Modifier.fillMaxSize()
             ) {
-                Text(stringResource(Res.string.save_order), fontWeight = FontWeight.Bold)
+                Text(stringResource(Res.string.save_order), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
         },
         dismissButton = {
             TextButton(onClick = {
                 haptic.clickFeedback()
                 onDismiss()
-            }) {
-                Text(stringResource(Res.string.cancel))
+            }, modifier = Modifier.fillMaxSize()) {
+                Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-        },
-        shape = RoundedCornerShape(28.dp),
-        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        }
     )
 }
 

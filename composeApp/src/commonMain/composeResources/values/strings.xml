@@ -70,6 +70,10 @@
     <string name="light_mode_enabled">Light mode enabled</string>
     <string name="follow_system_theme">Follow System Theme</string>
     <string name="follow_system_theme_description">Use system dark/light mode preference</string>
+    <string name="glassmorphism">Glassmorphism</string>
+    <string name="glassmorphism_description">Enable frosted glass effects on dialogs and panels</string>
+    <string name="haptic_feedback">Haptic Feedback</string>
+    <string name="haptic_feedback_description">Tactile vibration on slider adjustments and button presses</string>
     <string name="app_version">App Version</string>
     <string name="reset_settings">Reset Settings</string>
     <string name="reset_settings_description">Restore all settings to default</string>

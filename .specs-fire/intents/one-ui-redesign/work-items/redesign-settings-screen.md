@@ -4,9 +4,13 @@ title: Redesign Settings Screen
 intent: one-ui-redesign
 complexity: low
 mode: autopilot
-status: pending
-depends_on: [redesign-theme-foundations, redesign-dialogs-glassmorphism]
+status: completed
+depends_on:
+  - redesign-theme-foundations
+  - redesign-dialogs-glassmorphism
 created: 2026-05-28T16:21:00Z
+run_id: run-wiz-v3-jetpackcompose-022
+completed_at: 2026-05-29T01:07:46.222Z
 ---
 
 # Work Item: Redesign Settings Screen

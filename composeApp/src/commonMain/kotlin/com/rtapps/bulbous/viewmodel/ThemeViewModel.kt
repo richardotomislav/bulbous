@@ -72,10 +72,11 @@ class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewMod
 
     private fun saveSettings() {
         viewModelScope.launch {
+            val currentSettings = persistence?.loadSettings()?.getOrNull() ?: AppSettings()
             persistence?.saveSettings(
-                AppSettings(
+                currentSettings.copy(
                     darkTheme = _darkTheme.value,
-                    followSystem = _followSystem.value,
+                    followSystem = _followSystem.value
                 )
             )
         }
