@@ -33,11 +33,15 @@ import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import com.rtapps.bulbous.BulbousApplication
 import com.rtapps.bulbous.R
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.physical
+import com.rtapps.bulbous.repository.BulbActionsFacade
+import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.widget.RefreshAction
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 import androidx.compose.ui.unit.Dp
 import androidx.glance.LocalSize
@@ -68,18 +72,17 @@ private val AmberColor = ColorProvider(Color(0xFFFFC107))
  * Glance-based home screen widget for WiZ bulb control.
  * Adaptive layout: Switches between List and Grid based on size.
  */
-class BulbousWidget : GlanceAppWidget() {
+class BulbousWidget : GlanceAppWidget(), KoinComponent {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val app = BulbousApplication.instance
-        val repository = app.repository
+    private val facade: BulbActionsFacade by inject()
+    // isScanning isn't part of the facade's toggle/filter surface.
+    private val repository: BulbRepository by inject()
 
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val bulbs = facade.visibleEntitiesNow()
         provideContent {
-            val settings = repository.settings.value
-            val activeHomeId = settings.activeHomeId
-            val bulbs = repository.bulbs.value.filter { it.homeId == activeHomeId && !it.isHidden }
             val isScanning = repository.isScanning.value
             val size = LocalSize.current
 
@@ -139,7 +142,7 @@ private fun BulbousWidgetContent(
     val isShort = height < 120.dp
     
     val sortedBulbs = bulbs.sortedWith(
-        compareBy<WizBulb> { !it.mac.startsWith("group_") }
+        compareBy<WizBulb> { !it.isGroup }
             .thenBy { it.displayName }
     )
 
@@ -169,7 +172,7 @@ private fun BulbousWidgetContent(
             )
             Spacer(modifier = GlanceModifier.defaultWeight())
             if (!isNarrow) {
-                val physicalBulbs = bulbs.filter { !it.mac.startsWith("group_") }
+                val physicalBulbs = bulbs.physical()
                 val onCount = physicalBulbs.count { it.state }
                 Text(
                     text = "$onCount/${physicalBulbs.size} ON",
@@ -247,7 +250,7 @@ private fun ErrorWidgetContent(context: Context) {
 @Composable
 private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
     val rowBg = if (bulb.state) CardBgActive else CardBgInactive
-    val isGroup = bulb.mac.startsWith("group_")
+    val isGroup = bulb.isGroup
     val displayName = if (isGroup && isCompact) "${bulb.displayName} (Group)" else bulb.displayName
 
     Row(
@@ -318,7 +321,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
 @Composable
 private fun BulbTile(context: Context, bulb: WizBulb) {
     val tileBg = if (bulb.state) CardBgActive else CardBgInactive
-    val isGroup = bulb.mac.startsWith("group_")
+    val isGroup = bulb.isGroup
     val displayName = if (isGroup) "${bulb.displayName} (Group)" else bulb.displayName
 
     Box(

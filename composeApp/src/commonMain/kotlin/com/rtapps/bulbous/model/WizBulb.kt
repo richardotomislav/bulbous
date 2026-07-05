@@ -74,7 +74,22 @@ data class WizBulb(
             if (cctRange.size > 2) cctRange[2] else cctRange.last()
         } else 6500
 
+    /**
+     * Whether this entity is a virtual group bulb rather than a physical device.
+     * Groups are keyed by a synthetic MAC of the form "group_[timestamp]" (see [BulbGroup.id]).
+     * Single source of truth for the "is this a group" check — do not re-derive via
+     * `mac.startsWith(...)` at call sites.
+     */
+    val isGroup: Boolean
+        get() = mac.startsWith(GROUP_MAC_PREFIX)
+
     companion object {
+        /**
+         * Prefix used for synthetic group MAC addresses (e.g. "group_1699999999999").
+         * Single definition — group construction and [isGroup] both reference this constant.
+         */
+        const val GROUP_MAC_PREFIX = "group_"
+
         /**
          * Validates a MAC address string.
          * Format: AA:BB:CC:DD:EE:FF or AABBCCDDEEFF (case-insensitive)
@@ -101,6 +116,12 @@ data class WizBulb(
         }
     }
 }
+
+/** Physical (non-group) bulbs only. */
+fun List<WizBulb>.physical(): List<WizBulb> = filter { !it.isGroup }
+
+/** Virtual group bulbs only. */
+fun List<WizBulb>.groups(): List<WizBulb> = filter { it.isGroup }
 
 enum class SignalStrength {
     EXCELLENT, GOOD, FAIR, WEAK

@@ -40,6 +40,8 @@ import com.rtapps.bulbous.util.exportLogs
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
+import com.rtapps.bulbous.model.groups
+import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.ui.components.BulbCard
 import com.rtapps.bulbous.ui.components.GroupCardCompact
 import com.rtapps.bulbous.ui.components.RenameDialog
@@ -78,8 +80,8 @@ fun BulbListScreen(
             )
         }
     }
-    val groupBulbs = remember(bulbs) { bulbs.filter { it.mac.startsWith("group_") } }
-    val physicalBulbs = remember(bulbs) { bulbs.filter { !it.mac.startsWith("group_") } }
+    val groupBulbs = remember(bulbs) { bulbs.groups() }
+    val physicalBulbs = remember(bulbs) { bulbs.physical() }
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     val isInitializing by viewModel.isInitializing.collectAsState()
     val error by viewModel.lastError.collectAsState()

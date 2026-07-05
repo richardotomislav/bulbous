@@ -4,9 +4,13 @@ title: Decompose BulbRepository god class
 intent: architecture-detox
 complexity: high
 mode: validate
-status: pending
-depends_on: [bulb-entity-model-cleanup]
+status: completed
+depends_on:
+  - bulb-entity-model-cleanup
 created: 2026-07-05T12:00:00Z
+completed: 2026-07-06T00:00:00Z
+run_id: run-wiz-v3-jetpackcompose-024
+completed_at: 2026-07-05T22:40:33.602Z
 ---
 
 # Work Item: Decompose BulbRepository god class
@@ -19,15 +23,15 @@ See design doc: `repository-decomposition-design.md` (same folder).
 
 ## Acceptance Criteria
 
-- [ ] New `repository/HomeAutoSwitcher.kt`: owns the 20s Wi-Fi BSSID polling loop (currently BulbRepository.kt:959-1001 in init{}); started/stopped by repository; exception backoff added (no tight-loop on repeated failures).
-- [ ] New `repository/GroupCommandFanout.kt` (or private helper): generic `suspend fun applyToGroupOrBulb(mac, members, action)` replacing the 7 near-identical `if (isGroup) { coroutineScope { members.map{async}.awaitAll() } }` blocks in toggleBulb/setBrightness/setTemperature/setColor/setScene/turnOn/turnOff (BulbRepository.kt:380-674).
-- [ ] Generic `withOptimisticUpdate(mac, optimistic: (WizBulb)->WizBulb, action: suspend ()->Result<T>)` helper replacing the 5+ copy-pasted optimistic/rollback scaffolds; single mutex acquisition per logical operation (read-old + optimistic write under ONE lock; rollback under one lock) — eliminates the TOCTOU windows from split lock scopes.
-- [ ] Post-control refresh has ONE owner: keep repository-level `scheduleResponsivePoll` (300ms, BulbRepository.kt:809), DELETE `BulbViewModel.schedulePostControlRefresh` (1500ms, BulbViewModel.kt:640) and its `pendingRefreshJobs` map — removes redundant network chatter and the unsynchronized map access.
-- [ ] The repeated `catch (e: Exception) { if (e is CancellationException) throw e; ... }` scaffold collapsed into a `runCatchingCancellable {}` inline helper used throughout.
-- [ ] Stale mesh comments deleted (BulbRepository.kt:759, :957; ThemeViewModel.kt:31).
-- [ ] Magic numbers `Semaphore(32)` (BulbousProtocol.kt:462) and `Semaphore(10)` (HttpLogServer) moved to named constants in `BulbousConstants.kt`.
-- [ ] BulbRepository.kt under ~550 lines after extraction; public API surface unchanged except deletions noted above (ViewModel compiles with only the schedulePostControlRefresh removal).
-- [ ] All harness tests green (extend them to cover HomeAutoSwitcher trigger logic with a fake WifiManager); both platforms compile; manual smoke: toggle/brightness/group control still behave optimistically.
+- [x] New `repository/HomeAutoSwitcher.kt`: owns the 20s Wi-Fi BSSID polling loop (currently BulbRepository.kt:959-1001 in init{}); started/stopped by repository; exception backoff added (no tight-loop on repeated failures).
+- [x] New `repository/GroupCommandFanout.kt` (or private helper): generic `suspend fun applyToGroupOrBulb(mac, members, action)` replacing the 7 near-identical `if (isGroup) { coroutineScope { members.map{async}.awaitAll() } }` blocks in toggleBulb/setBrightness/setTemperature/setColor/setScene/turnOn/turnOff (BulbRepository.kt:380-674). — implemented as a private helper on `BulbRepository` (not a separate file — ~35 lines, shares `runCatchingCancellable`).
+- [x] Generic `withOptimisticUpdate(mac, optimistic: (WizBulb)->WizBulb, action: suspend ()->Result<T>)` helper replacing the 5+ copy-pasted optimistic/rollback scaffolds; single mutex acquisition per logical operation (read-old + optimistic write under ONE lock; rollback under one lock) — eliminates the TOCTOU windows from split lock scopes.
+- [x] Post-control refresh has ONE owner: keep repository-level `scheduleResponsivePoll` (300ms, BulbRepository.kt:809), DELETE `BulbViewModel.schedulePostControlRefresh` (1500ms, BulbViewModel.kt:640) and its `pendingRefreshJobs` map — removes redundant network chatter and the unsynchronized map access.
+- [x] The repeated `catch (e: Exception) { if (e is CancellationException) throw e; ... }` scaffold collapsed into a `runCatchingCancellable {}` inline helper used throughout.
+- [x] Stale mesh comments deleted (BulbRepository.kt:759, :957; ThemeViewModel.kt:31).
+- [x] Magic numbers `Semaphore(32)` (BulbousProtocol.kt:462) and `Semaphore(10)` (HttpLogServer) moved to named constants in `BulbousConstants.kt`.
+- [x] BulbRepository.kt under ~550 lines after extraction (1102 → 548); public API surface unchanged except deletions noted above (ViewModel compiles with only the schedulePostControlRefresh removal). Reaching 548 required 4 additional collaborators beyond the two named above — see design doc's "Implementation Notes".
+- [x] All harness tests green (extended to cover HomeAutoSwitcher trigger logic with a fake Wi-Fi lambda pair instead of a `WifiManager` mock); both platforms compile; manual smoke not run (no device/emulator in this environment) — verified via unit tests instead (optimistic update + rollback + group fanout aggregation all covered).
 
 ## Technical Notes
 

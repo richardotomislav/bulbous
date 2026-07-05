@@ -1,5 +1,6 @@
 package com.rtapps.bulbous.util
 
+import com.rtapps.bulbous.model.WizConstants
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -18,7 +19,7 @@ actual class HttpLogServer actual constructor() {
     private var serverJob: Job? = null
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var serverSocket: ServerSocket? = null
-    private val connectionSemaphore = Semaphore(10)
+    private val connectionSemaphore = Semaphore(WizConstants.LOG_SERVER_MAX_CONNECTIONS)
 
     actual fun start(port: Int) {
         if (serverJob != null && serverJob?.isActive == true) return

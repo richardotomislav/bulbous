@@ -5,7 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import com.rtapps.bulbous.util.AppLogger
-import com.rtapps.bulbous.BulbousApplication
+import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -15,21 +15,24 @@ import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * Widget auto-refresh mechanism.
  * Listens for bulb state changes and triggers widget updates automatically.
- * 
+ *
  * This ensures that all widget instances are updated when:
  * - Bulb state changes (on/off, brightness, etc.)
  * - Bulbs are discovered or removed
  * - Bulb IP addresses change
  */
-class WidgetUpdater(context: Context) {
+class WidgetUpdater(context: Context) : KoinComponent {
     // Store only the application context to avoid memory leaks
     private val appContext: Context = context.applicationContext
     private var scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var isListening = false
+    private val repository: BulbRepository by inject()
 
     /**
      * Start listening for bulb state changes and auto-refresh widgets.
@@ -38,9 +41,7 @@ class WidgetUpdater(context: Context) {
     fun startListening() {
         if (isListening) return
         isListening = true
-        
-        val repository = BulbousApplication.instance.repository
-        
+
         scope.launch {
             // Listen to both bulb changes and scanning state changes
             merge(repository.bulbs, repository.isScanning)

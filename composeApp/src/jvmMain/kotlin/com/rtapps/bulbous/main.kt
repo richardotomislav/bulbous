@@ -11,35 +11,42 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowState
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberTrayState
-import com.rtapps.bulbous.viewmodel.BulbViewModel
-import com.rtapps.bulbous.repository.core.BulbStorage
+import com.rtapps.bulbous.di.appModule
+import com.rtapps.bulbous.di.initializeApp
+import com.rtapps.bulbous.di.platformModule
+import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
-import com.rtapps.bulbous.protocol.BulbousProtocol
-import com.rtapps.bulbous.repository.BulbRepository
-import com.rtapps.bulbous.repository.core.BulbStoragePersistenceAdapter
+import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.get
+import org.koin.core.context.startKoin
 import bulbous.composeapp.generated.resources.*
+
+private object DesktopApp : KoinComponent
 
 fun main() {
     // Configure Java2D/AWT to be DPI-aware on Windows to prevent blurry OS-level bitmap stretching
     System.setProperty("sun.java2d.dpiaware", "true")
-    
+
+    // Start Koin before any UI/window is created so the whole process resolves the SAME
+    // BulbRepository singleton (no local construction here anymore).
+    startKoin {
+        modules(platformModule, appModule)
+    }
+
     application {
-        // Create storage and viewModel with persistence
-        val storage = remember { BulbStorage() }
-        
-        // Note: File logging is disabled by default for AppLogger instances created internally.
-        // To enable: pass logToFile=true to AppLogger constructor.
-        // Logs go to ~/WiZController/wiz_controller.log on desktop
-        val repository = remember { BulbRepository(BulbousProtocol(), BulbStoragePersistenceAdapter(storage)) }
-        val viewModel = remember { BulbViewModel(repository) }
-        
+        val repository = remember { DesktopApp.get<BulbRepository>() }
+        val viewModel = remember { DesktopApp.get<BulbViewModel>() }
+
+        // Shared bootstrap sequence (loadPersistedBulbs -> refreshAllBulbs -> discoverBulbs),
+        // matching Android's order exactly — see di/AppModule.kt.
         androidx.compose.runtime.LaunchedEffect(repository) {
-            repository.loadPersistedBulbs()
+            initializeApp(repository)
         }
-        
+
         // Start local HTTP log server and manage repository lifecycle.
         // The server is unauthenticated and exposes full app logs on the LAN, so it stays
         // off by default; opt in with -DenableLogServer=true.
@@ -55,7 +62,7 @@ fun main() {
                 repository.close()
             }
         }
-        
+
         val trayState = rememberTrayState()
 
         // Window visibility â€” closing the window hides it to tray, doesn't exit

@@ -22,4 +22,18 @@
     <string name="select_bulbs">Select bulbs</string>
     <string name="no_bulbs_in_home">No bulbs available in this home.</string>
     <string name="delete_group">Delete Group</string>
+    <string name="tile_loading">Loading...</string>
+    <string name="tile_dialog_title">Control WiZ Devices</string>
+    <string name="tile_dialog_all_bulbs_on">All Bulbs (On)</string>
+    <string name="tile_dialog_all_bulbs_off">All Bulbs (Off)</string>
+    <string name="tile_dialog_group_item">Group: %1$s (%2$s)</string>
+    <string name="tile_dialog_bulb_item">Bulb: %1$s (%2$s)</string>
+    <string name="tile_dialog_cancel">Cancel</string>
+    <string name="tile_action_failed">Action failed</string>
+    <string name="state_on">On</string>
+    <string name="state_off">Off</string>
+    <string name="controls_bulb_group_subtitle">Bulb Group</string>
+    <string name="controls_group_on_subtitle">Group | On (%1$d%%)</string>
+    <string name="controls_group_off_subtitle">Group | Off</string>
+    <string name="controls_bulb_on_subtitle">On | %1$d%%</string>
 </resources>

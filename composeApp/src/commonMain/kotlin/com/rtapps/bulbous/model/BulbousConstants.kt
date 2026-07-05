@@ -42,6 +42,10 @@ object WizConstants {
     // Rate limiting constants
     const val RATE_LIMIT_TOKENS = 5
     const val RATE_LIMIT_REFILL_MS = 1000L
+
+    // Concurrency limits: bound parallel socket/connection fan-out to avoid IO thread exhaustion
+    const val SUBNET_SCAN_CONCURRENCY = 32
+    const val LOG_SERVER_MAX_CONNECTIONS = 10
     
     // Default values
     const val DEFAULT_DIMMING = 100

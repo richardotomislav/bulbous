@@ -10,6 +10,10 @@ import java.io.File
  * File-based implementation of BulbStorage for desktop using JSON.
  * Stores bulbs in a JSON file in the user's home directory.
  * More reliable than java.util.prefs.Preferences on Windows.
+ *
+ * JVM-only by source-set location (`jvmMain`), not by the `expect`/`actual` mechanism —
+ * this is a plain class with no `commonMain` `expect` counterpart, so it intentionally
+ * does not use the `.jvm.kt` filename suffix reserved for `actual` implementations.
  */
 class FileBulbStorage {
 

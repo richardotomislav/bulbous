@@ -2,14 +2,15 @@ package com.rtapps.bulbous.network
 
 import android.content.Context
 import android.net.wifi.WifiManager as AndroidWifiManager
-import com.rtapps.bulbous.BulbousApplication
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * Android implementation of WifiManager.
  * Note: Requires ACCESS_FINE_LOCATION and GPS enabled to return BSSID on Android 10+.
  */
-actual class WifiManager {
-    private val context: Context = BulbousApplication.instance
+actual class WifiManager : KoinComponent {
+    private val context: Context by inject()
     private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as AndroidWifiManager
 
     actual fun getCurrentBSSID(): String? {

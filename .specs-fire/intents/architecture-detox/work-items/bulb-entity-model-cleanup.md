@@ -4,9 +4,12 @@ title: Bulb entity model cleanup — isGroup + Wiz/Bulbous naming
 intent: architecture-detox
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [introduce-koin-single-repository]
+status: completed
+depends_on:
+  - introduce-koin-single-repository
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-024
+completed_at: 2026-07-05T18:03:48.390Z
 ---
 
 # Work Item: Bulb entity model cleanup — isGroup + Wiz/Bulbous naming

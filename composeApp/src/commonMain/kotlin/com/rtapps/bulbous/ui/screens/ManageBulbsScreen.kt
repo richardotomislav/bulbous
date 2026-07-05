@@ -25,6 +25,7 @@ import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.model.BulbIconType
+import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.OneUiDialog
@@ -52,7 +53,7 @@ fun ManageBulbsScreen(
     onBack: () -> Unit
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
-    val physicalBulbs = remember(bulbs) { bulbs.filter { !it.mac.startsWith("group_") } }
+    val physicalBulbs = remember(bulbs) { bulbs.physical() }
     val settings by viewModel.repository.settings.collectAsState()
     val activeHomeId = settings.activeHomeId
     val homes = settings.homes
@@ -531,7 +532,7 @@ fun ManageBulbsScreen(
             val combined = (homeGroups.map { WizBulb(ip = "", mac = it.id, alias = it.name, iconType = it.iconType) } + homeBulbs)
             if (customOrder.isEmpty()) {
                 combined.sortedWith(
-                    compareByDescending<WizBulb> { it.mac.startsWith("group_") }
+                    compareByDescending<WizBulb> { it.isGroup }
                         .thenBy { it.displayName }
                 )
             } else {

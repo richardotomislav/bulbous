@@ -4,8 +4,11 @@ import android.app.AlertDialog
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
-import com.rtapps.bulbous.BulbousApplication
 import com.rtapps.bulbous.R
+import com.rtapps.bulbous.model.groups
+import com.rtapps.bulbous.model.physical
+import com.rtapps.bulbous.repository.BulbActionsFacade
+import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -13,6 +16,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * Quick Settings TileService for toggling ALL WiZ bulbs.
@@ -21,27 +26,33 @@ import kotlinx.coroutines.withContext
  *
  * API Level: 24+ (TileService)
  */
-class BulbousTileService : TileService() {
+class BulbousTileService : TileService(), KoinComponent {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val repository get() = BulbousApplication.instance.repository
+    private val facade: BulbActionsFacade by inject()
+    // Only used for isInitialized (tile "Loading..." state) and discoverBulbs() (empty-state
+    // rediscovery) — neither is part of the facade's toggle/filter surface.
+    private val repository: BulbRepository by inject()
     private var listeningJob: Job? = null
 
     override fun onStartListening() {
         super.onStartListening()
-        
+
         // Start listening for state changes while tile is visible
         listeningJob?.cancel()
         listeningJob = serviceScope.launch {
-            repository.awaitInitialization()
-            repository.bulbs.collect {
+            facade.awaitReady()
+            facade.visibleEntities().collect { entities ->
                 withContext(Dispatchers.Main) {
-                    updateTileState()
+                    updateTileState(entities)
                 }
             }
         }
-        
-        updateTileState()
+
+        serviceScope.launch {
+            val entities = if (repository.isInitialized.value) facade.visibleEntitiesNow() else emptyList()
+            withContext(Dispatchers.Main) { updateTileState(entities) }
+        }
     }
 
     override fun onStopListening() {
@@ -55,32 +66,31 @@ class BulbousTileService : TileService() {
 
         serviceScope.launch(Dispatchers.Main) {
             withContext(Dispatchers.IO) {
-                repository.awaitInitialization()
+                facade.awaitReady()
             }
 
-            val activeHomeId = repository.settings.value.activeHomeId
-            val allEntities = repository.bulbs.value.filter { it.homeId == activeHomeId && !it.isHidden }
-            
-            val groups = allEntities.filter { it.mac.startsWith("group_") }
-            val physicalBulbs = allEntities.filter { !it.mac.startsWith("group_") }
-            
+            val allEntities = withContext(Dispatchers.IO) { facade.visibleEntitiesNow() }
+
+            val groups = allEntities.groups()
+            val physicalBulbs = allEntities.physical()
+
             if (isLocked) {
                 // Locked screen fallback: toggle all physical bulbs directly
                 withContext(Dispatchers.IO) {
-                    repository.toggleAll()
+                    facade.toggleAllVisible()
                 }
-                updateTileState()
+                refreshTileState()
                 return@launch
             }
-            
+
             val totalControllableEntities = groups.size + physicalBulbs.size
             if (totalControllableEntities == 1) {
                 // Only 1 entity exists: toggle it directly without showing dialog
                 val singleEntity = groups.firstOrNull() ?: physicalBulbs.first()
                 withContext(Dispatchers.IO) {
-                    repository.toggleBulb(singleEntity.mac)
+                    facade.toggleEntity(singleEntity.mac)
                 }
-                updateTileState()
+                refreshTileState()
             } else if (totalControllableEntities > 1) {
                 // Multiple entities: show dialog
                 showControlDialog(groups, physicalBulbs)
@@ -89,55 +99,57 @@ class BulbousTileService : TileService() {
                 withContext(Dispatchers.IO) {
                     repository.discoverBulbs()
                 }
-                updateTileState()
+                refreshTileState()
             }
         }
     }
 
     private fun showControlDialog(groups: List<com.rtapps.bulbous.model.WizBulb>, bulbs: List<com.rtapps.bulbous.model.WizBulb>) {
         val builder = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-        builder.setTitle("Control WiZ Devices")
-        
+        builder.setTitle(getString(R.string.tile_dialog_title))
+
         val items = mutableListOf<String>()
         val actions = mutableListOf<suspend () -> Result<Unit>>()
-        
+
         // All Bulbs option
         val allOn = bulbs.any { it.state }
-        items.add("All Bulbs (${if (allOn) "On" else "Off"})")
-        actions.add { repository.toggleAll() }
-        
+        items.add(getString(if (allOn) R.string.tile_dialog_all_bulbs_on else R.string.tile_dialog_all_bulbs_off))
+        actions.add { facade.toggleAllVisible() }
+
         // Groups
         for (group in groups) {
-            items.add("Group: ${group.alias} (${if (group.state) "On" else "Off"})")
-            actions.add { repository.toggleBulb(group.mac) }
+            val stateLabel = getString(if (group.state) R.string.state_on else R.string.state_off)
+            items.add(getString(R.string.tile_dialog_group_item, group.alias, stateLabel))
+            actions.add { facade.toggleEntity(group.mac) }
         }
-        
+
         // Individual Bulbs
         for (bulb in bulbs) {
-            items.add("Bulb: ${bulb.alias} (${if (bulb.state) "On" else "Off"})")
-            actions.add { repository.toggleBulb(bulb.mac) }
+            val stateLabel = getString(if (bulb.state) R.string.state_on else R.string.state_off)
+            items.add(getString(R.string.tile_dialog_bulb_item, bulb.alias, stateLabel))
+            actions.add { facade.toggleEntity(bulb.mac) }
         }
-        
+
         builder.setItems(items.toTypedArray()) { dialog, which ->
             serviceScope.launch {
                 try {
                     val result = actions[which]()
                     if (result.isFailure) {
-                        updateTileWithFailure(result.exceptionOrNull()?.message ?: "Action failed")
+                        updateTileWithFailure(result.exceptionOrNull()?.message ?: getString(R.string.tile_action_failed))
                     }
-                    updateTileState()
+                    refreshTileState()
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
-                    updateTileWithFailure(e.message ?: "Action failed")
+                    updateTileWithFailure(e.message ?: getString(R.string.tile_action_failed))
                 }
             }
             dialog.dismiss()
         }
-        
-        builder.setNegativeButton("Cancel") { dialog, _ ->
+
+        builder.setNegativeButton(getString(R.string.tile_dialog_cancel)) { dialog, _ ->
             dialog.dismiss()
         }
-        
+
         val dialog = builder.create()
         showDialog(dialog)
     }
@@ -150,22 +162,30 @@ class BulbousTileService : TileService() {
         }
     }
 
-    private fun updateTileState() {
+    /** Suspends to fetch a fresh snapshot from the facade, then updates the tile on the main thread. */
+    private suspend fun refreshTileState() {
+        val entities = if (repository.isInitialized.value) {
+            withContext(Dispatchers.IO) { facade.visibleEntitiesNow() }
+        } else {
+            emptyList()
+        }
+        withContext(Dispatchers.Main) { updateTileState(entities) }
+    }
+
+    private fun updateTileState(allEntities: List<com.rtapps.bulbous.model.WizBulb>) {
         val tile = qsTile ?: return
-        
+
         if (!repository.isInitialized.value) {
             tile.label = getString(R.string.tile_label)
             tile.state = Tile.STATE_INACTIVE
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = "Loading..."
+                tile.subtitle = getString(R.string.tile_loading)
             }
             tile.updateTile()
             return
         }
 
-        val activeHomeId = repository.settings.value.activeHomeId
-        val allEntities = repository.bulbs.value.filter { it.homeId == activeHomeId && !it.isHidden }
-        val physicalBulbs = allEntities.filter { !it.mac.startsWith("group_") }
+        val physicalBulbs = allEntities.physical()
 
         tile.label = getString(R.string.tile_label)
 

@@ -28,13 +28,10 @@ class BulbousProtocol(
     private val rateLimiter: RateLimiter = RateLimiter.DEFAULT,
     private val socketPool: UdpSocketPool = UdpSocketPool()
 ) : BulbousProtocolCore, WizBulbControl, WizDiscovery {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        isLenient = true
-    }
+    private val json = WizMessageCodec.json
 
     private val logger = AppLogger("BulbousProtocol")
-    
+
     private var nextRequestId = 1
     private val idMutex = kotlinx.coroutines.sync.Mutex()
 
@@ -44,32 +41,8 @@ class BulbousProtocol(
         id
     }
 
-    private fun parseBulbState(ip: String, mac: String, result: JsonObject, systemConfig: JsonObject? = null): WizBulb {
-        val cctRange = systemConfig?.get("cctRange")?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
-            ?: result["cctRange"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
-        val moduleName = systemConfig?.get("moduleName")?.jsonPrimitive?.contentOrNull
-
-        val hasRgb = if (result.containsKey("r") || result.containsKey("g") || result.containsKey("b")) true else null
-        val hasTemp = if (result.containsKey("temp") || cctRange != null) true else null
-
-        return WizBulb(
-            ip = ip,
-            mac = mac,
-            state = result["state"]?.jsonPrimitive?.boolean ?: false,
-            dimming = result["dimming"]?.jsonPrimitive?.int ?: 100,
-            sceneId = result["sceneId"]?.jsonPrimitive?.int ?: 0,
-            temp = result["temp"]?.jsonPrimitive?.int,
-            r = result["r"]?.jsonPrimitive?.int,
-            g = result["g"]?.jsonPrimitive?.int,
-            b = result["b"]?.jsonPrimitive?.int,
-            rssi = result["rssi"]?.jsonPrimitive?.int ?: 0,
-            speed = result["speed"]?.jsonPrimitive?.int,
-            cctRange = cctRange,
-            moduleName = moduleName,
-            hasRgb = hasRgb,
-            hasTemp = hasTemp
-        )
-    }
+    private fun parseBulbState(ip: String, mac: String, result: JsonObject, systemConfig: JsonObject? = null): WizBulb =
+        WizMessageCodec.parseBulbState(ip, mac, result, systemConfig)
 
     override suspend fun sendCommand(ip: String, method: String, params: JsonObject?): Result<WizResponse> {
         val requestId = getNextId()
@@ -112,8 +85,8 @@ class BulbousProtocol(
                                 if (packet != null) {
                                     if (packet.address == ip) {
                                         try {
-                                            val parsed = json.decodeFromString(WizResponse.serializer(), packet.data.decodeToString())
-                                            if (parsed.id == requestId) {
+                                            val parsed = WizMessageCodec.decodeResponse(packet.data.decodeToString())
+                                            if (WizMessageCodec.isMatchingResponse(parsed, requestId)) {
                                                 return Result.success(parsed)
                                             } else {
                                                 logger.d("Protocol", "Ignored response with mismatched ID", mapOf("ip" to ip, "expected" to requestId, "received" to (parsed.id ?: "null")))
@@ -197,8 +170,8 @@ class BulbousProtocol(
                 if (packet != null) {
                     if (packet.address == ip) {
                         return try {
-                            val parsed = json.decodeFromString(WizResponse.serializer(), packet.data.decodeToString())
-                            if (parsed.id == requestId) {
+                            val parsed = WizMessageCodec.decodeResponse(packet.data.decodeToString())
+                            if (WizMessageCodec.isMatchingResponse(parsed, requestId)) {
                                 Result.success(parsed)
                             } else {
                                 logger.d("Protocol", "Ignored response with mismatched ID", mapOf("ip" to ip, "expected" to requestId, "received" to (parsed.id ?: "null")))
@@ -235,43 +208,36 @@ class BulbousProtocol(
             val localIp = getLocalIpAddress() ?: WizConstants.DEFAULT_LOCAL_IP
             val requestId = getNextId()
             
-            val getPilotRequest = buildJsonObject {
-                put("method", "getPilot")
-                put("id", requestId)
-                put("params", buildJsonObject {})
-            }
-            val registrationRequest = buildJsonObject {
-                put("method", "registration")
-                put("id", requestId)
-                put("params", buildJsonObject {
-                    put("phoneIp", localIp)
-                    put("phoneMac", "AAAAAAAAAAAA")
-                    put("register", false)
-                })
-            }
-            
+            val getPilotRequest = WizMessageCodec.buildGetPilotRequest(requestId)
+            val registrationRequest = WizMessageCodec.buildRegistrationRequest(
+                id = requestId,
+                phoneIp = localIp,
+                phoneMac = "AAAAAAAAAAAA",
+                register = false
+            )
+
             val getPilotPayload = json.encodeToString(getPilotRequest).toByteArray()
             val registrationPayload = json.encodeToString(registrationRequest).toByteArray()
-            
+
             logger.i("Discovery", "Sending broadcast", mapOf("id" to requestId))
             discoverySocket.broadcast(WizConstants.COMMAND_PORT, getPilotPayload)
             discoverySocket.broadcast(WizConstants.COMMAND_PORT, registrationPayload)
-            
+
             val bulbs = mutableMapOf<String, WizBulb>()
             val startTime = com.rtapps.bulbous.util.currentTimeMillis()
-            
+
             while (com.rtapps.bulbous.util.currentTimeMillis() - startTime < WizConstants.DISCOVERY_TOTAL_TIMEOUT_MS) {
                 val remaining = WizConstants.DISCOVERY_TOTAL_TIMEOUT_MS - (com.rtapps.bulbous.util.currentTimeMillis() - startTime)
                 if (remaining <= 0) break
-                
+
                 val receiveResult = discoverySocket.receive(minOf(remaining, WizConstants.DISCOVERY_TIMEOUT_MS))
                 if (receiveResult.isSuccess) {
                     val packet = receiveResult.getOrThrow()
                     if (packet != null) {
                         try {
-                            val parsed = json.decodeFromString(WizResponse.serializer(), packet.data.decodeToString())
-                            if (parsed.id == requestId && (parsed.method == "getPilot" || parsed.method == "registration") && parsed.result != null) {
-                                val mac = parsed.result["mac"]?.jsonPrimitive?.content
+                            val parsed = WizMessageCodec.decodeResponse(packet.data.decodeToString())
+                            if (WizMessageCodec.isDiscoveryReply(parsed, requestId)) {
+                                val mac = WizMessageCodec.extractMac(parsed.result!!)
                                 if (mac != null && !bulbs.containsKey(mac)) {
                                     bulbs[mac] = parseBulbState(packet.address, mac, parsed.result)
                                     logger.d("Discovery", "Discovered bulb", mapOf("mac" to mac, "ip" to packet.address))
@@ -305,41 +271,34 @@ class BulbousProtocol(
             val localIp = getLocalIpAddress() ?: WizConstants.DEFAULT_LOCAL_IP
             val requestId = getNextId()
             
-            val getPilotRequest = buildJsonObject {
-                put("method", "getPilot")
-                put("id", requestId)
-                put("params", buildJsonObject {})
-            }
-            val registrationRequest = buildJsonObject {
-                put("method", "registration")
-                put("id", requestId)
-                put("params", buildJsonObject {
-                    put("phoneIp", localIp)
-                    put("phoneMac", "AAAAAAAAAAAA")
-                    put("register", false)
-                })
-            }
-            
+            val getPilotRequest = WizMessageCodec.buildGetPilotRequest(requestId)
+            val registrationRequest = WizMessageCodec.buildRegistrationRequest(
+                id = requestId,
+                phoneIp = localIp,
+                phoneMac = "AAAAAAAAAAAA",
+                register = false
+            )
+
             val getPilotPayload = json.encodeToString(getPilotRequest).toByteArray()
             val registrationPayload = json.encodeToString(registrationRequest).toByteArray()
-            
+
             discoverySocket.broadcast(WizConstants.COMMAND_PORT, getPilotPayload)
             discoverySocket.broadcast(WizConstants.COMMAND_PORT, registrationPayload)
-            
+
             val startTime = com.rtapps.bulbous.util.currentTimeMillis()
-            
+
             while (com.rtapps.bulbous.util.currentTimeMillis() - startTime < WizConstants.DISCOVERY_TOTAL_TIMEOUT_MS) {
                 val remaining = WizConstants.DISCOVERY_TOTAL_TIMEOUT_MS - (com.rtapps.bulbous.util.currentTimeMillis() - startTime)
                 if (remaining <= 0) break
-                
+
                 val receiveResult = discoverySocket.receive(minOf(remaining, WizConstants.DISCOVERY_TIMEOUT_MS))
                 if (receiveResult.isSuccess) {
                     val packet = receiveResult.getOrThrow()
                     if (packet != null) {
                         try {
-                            val parsed = json.decodeFromString(WizResponse.serializer(), packet.data.decodeToString())
-                            if (parsed.id == requestId && (parsed.method == "getPilot" || parsed.method == "registration") && parsed.result != null) {
-                                val responseMac = parsed.result["mac"]?.jsonPrimitive?.content
+                            val parsed = WizMessageCodec.decodeResponse(packet.data.decodeToString())
+                            if (WizMessageCodec.isDiscoveryReply(parsed, requestId)) {
+                                val responseMac = WizMessageCodec.extractMac(parsed.result!!)
                                 if (responseMac == mac) {
                                     return Result.success(parseBulbState(packet.address, mac, parsed.result))
                                 }
@@ -398,51 +357,37 @@ class BulbousProtocol(
     }
 
     override suspend fun turnOn(ip: String, dimming: Int): Result<Boolean> {
-        val params = buildJsonObject {
-            put("state", true)
-            put("dimming", dimming)
-        }
+        val params = WizMessageCodec.buildSetPilotStateParams(state = true, dimming = dimming)
         return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
     }
 
     override suspend fun turnOff(ip: String): Result<Boolean> {
-        val params = buildJsonObject { put("state", false) }
+        val params = WizMessageCodec.buildSetPilotStateParams(state = false)
         return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
     }
 
     override suspend fun setBrightness(ip: String, dimming: Int): Result<Boolean> {
-        val params = buildJsonObject { put("dimming", dimming) }
+        val params = WizMessageCodec.buildSetPilotBrightnessParams(dimming)
         return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
     }
 
     override suspend fun setTemperature(ip: String, temp: Int, dimming: Int): Result<Boolean> {
-        val params = buildJsonObject {
-            put("temp", temp)
-            put("dimming", dimming)
-        }
+        val params = WizMessageCodec.buildSetPilotTemperatureParams(temp, dimming)
         return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
     }
 
     override suspend fun setColor(ip: String, r: Int, g: Int, b: Int, dimming: Int): Result<Boolean> {
-        val params = buildJsonObject {
-            put("r", r)
-            put("g", g)
-            put("b", b)
-            put("dimming", dimming)
-        }
+        val params = WizMessageCodec.buildSetPilotColorParams(r, g, b, dimming)
         return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
     }
 
     override suspend fun setScene(ip: String, sceneId: Int): Result<Boolean> {
-        val params = buildJsonObject { put("sceneId", sceneId) }
+        val params = WizMessageCodec.buildSetPilotSceneParams(sceneId)
         return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
     }
 
     override suspend fun pulse(ip: String, delta: Int, duration: Int): Result<Boolean> {
-        val params = buildJsonObject {
-            put("delta", delta)
-            put("duration", duration)
-        }
+        val params = WizMessageCodec.buildPulseParams(delta, duration)
         return sendCommand(ip, "pulse", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
     }
 
@@ -453,13 +398,9 @@ class BulbousProtocol(
 
     override suspend fun scanSubnet(subnet: String, onProgress: (String, WizBulb?) -> Unit): List<WizBulb> = coroutineScope {
         val requestId = getNextId()
-        val request = buildJsonObject {
-            put("method", "getPilot")
-            put("id", requestId)
-            put("params", buildJsonObject {})
-        }
+        val request = WizMessageCodec.buildGetPilotRequest(requestId)
         val payload = json.encodeToString(request).toByteArray()
-        val semaphore = Semaphore(32) // Limit concurrent socket operations to avoid IO thread exhaustion
+        val semaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY) // Limit concurrent socket operations to avoid IO thread exhaustion
         
         val deferreds = (1..254).map { i ->
             async(Dispatchers.IO) {
@@ -481,9 +422,9 @@ class BulbousProtocol(
                                     if (packet != null) {
                                         if (packet.address == ip) {
                                             try {
-                                                val parsed = json.decodeFromString(WizResponse.serializer(), packet.data.decodeToString())
-                                                if (parsed.id == requestId && (parsed.method == "getPilot" || parsed.method == "registration") && parsed.result != null) {
-                                                    val mac = parsed.result["mac"]?.jsonPrimitive?.content
+                                                val parsed = WizMessageCodec.decodeResponse(packet.data.decodeToString())
+                                                if (WizMessageCodec.isDiscoveryReply(parsed, requestId)) {
+                                                    val mac = WizMessageCodec.extractMac(parsed.result!!)
                                                     if (mac != null && discoveredBulbs.none { it.mac == mac }) {
                                                         val bulb = parseBulbState(ip, mac, parsed.result)
                                                         discoveredBulbs.add(bulb)

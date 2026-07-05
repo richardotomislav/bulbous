@@ -1,5 +1,6 @@
 package com.rtapps.bulbous.controls
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.os.Build
@@ -14,21 +15,21 @@ import android.service.controls.templates.RangeTemplate
 import android.service.controls.templates.ToggleRangeTemplate
 import androidx.annotation.RequiresApi
 import com.rtapps.bulbous.MainActivity
-import com.rtapps.bulbous.BulbousApplication
 import com.rtapps.bulbous.R
 import com.rtapps.bulbous.model.WizConstants
+import com.rtapps.bulbous.repository.BulbActionsFacade
+import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.flow
-import android.annotation.SuppressLint
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
-import kotlinx.coroutines.flow.onCompletion
+import kotlinx.coroutines.jdk9.asPublisher
 import kotlinx.coroutines.launch
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 import java.util.concurrent.Flow as JFlow
 
 /**
@@ -39,32 +40,39 @@ import java.util.concurrent.Flow as JFlow
  */
 @SuppressLint("NewApi")
 @RequiresApi(Build.VERSION_CODES.R)
-class BulbousControlsService : ControlsProviderService() {
+class BulbousControlsService : ControlsProviderService(), KoinComponent {
 
     private val serviceScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val repository get() = BulbousApplication.instance.repository
+    private val facade: BulbActionsFacade by inject()
+    // setBrightness (FloatAction, slider drag) isn't part of the facade's toggle/filter surface —
+    // the facade intentionally only owns toggle + visibility filtering (see BulbActionsFacade doc).
+    private val repository: BulbRepository by inject()
 
     /**
      * Called when the system wants to enumerate all available controls.
      * Returns stateless Control objects for each discovered bulb.
      * Uses live Flow to ensure bulb list is up-to-date.
+     *
+     * Converted to `java.util.concurrent.Flow.Publisher` via kotlinx-coroutines-jdk9's
+     * [asPublisher] — replaces a ~40-line hand-rolled adapter that leaked a fresh
+     * `CoroutineScope` per subscription without ever cancelling it on unsubscribe.
+     * `asPublisher` runs on [serviceScope] and cancels its per-subscription collection job when
+     * the platform calls `Subscription.cancel()`, so no scope is ever leaked here.
      */
     @RequiresApi(Build.VERSION_CODES.R)
     override fun createPublisherForAllAvailable(): JFlow.Publisher<Control> {
-        return FlowAdapters.toFlowPublisher(
-            flow {
-                repository.awaitInitialization()
-                // Emit current bulbs and complete (excluding hidden ones)
-                repository.bulbs.value.filter { !it.isHidden }.forEach { bulb ->
-                    val subtitle = if (bulb.mac.startsWith("group_")) "Bulb Group" else bulb.ip
-                    emit(Control.StatelessBuilder(bulb.mac, getPendingIntent())
-                        .setTitle(bulb.displayName)
-                        .setSubtitle(subtitle)
-                        .setDeviceType(DeviceTypes.TYPE_LIGHT)
-                        .build())
-                }
+        return controlsFlow {
+            facade.awaitReady()
+            // Emit current bulbs and complete (excluding hidden ones)
+            facade.visibleEntitiesNow().forEach { bulb ->
+                val subtitle = if (bulb.isGroup) getString(R.string.controls_bulb_group_subtitle) else bulb.ip
+                emit(Control.StatelessBuilder(bulb.mac, getPendingIntent())
+                    .setTitle(bulb.displayName)
+                    .setSubtitle(subtitle)
+                    .setDeviceType(DeviceTypes.TYPE_LIGHT)
+                    .build())
             }
-        )
+        }
     }
 
     /**
@@ -73,46 +81,44 @@ class BulbousControlsService : ControlsProviderService() {
      */
     @RequiresApi(Build.VERSION_CODES.R)
     override fun createPublisherFor(controlIds: MutableList<String>): JFlow.Publisher<Control> {
-        return FlowAdapters.toFlowPublisher(
-            flow {
-                repository.awaitInitialization()
-                // Watch bulb state changes and re-emit controls when they change
-                repository.bulbs.collect { bulbs ->
-                    controlIds.forEach { mac ->
-                        val bulb = bulbs.find { it.mac == mac }
-                        if (bulb != null) {
-                            val isGroup = bulb.mac.startsWith("group_")
-                            val subtitle = if (isGroup) {
-                                if (bulb.state) "Group | On (${bulb.dimming}%)" else "Group | Off"
-                            } else {
-                                if (bulb.state) "On | ${bulb.dimming}%" else getString(R.string.bulb_off)
-                            }
-                            val control = Control.StatefulBuilder(bulb.mac, getPendingIntent())
-                                .setTitle(bulb.displayName)
-                                .setSubtitle(subtitle)
-                                .setDeviceType(DeviceTypes.TYPE_LIGHT)
-                                .setStatus(Control.STATUS_OK)
-                                .setControlTemplate(
-                                    ToggleRangeTemplate(
-                                        "toggle_range_${bulb.mac}",
-                                        ControlButton(bulb.state, bulb.state.toString()),
-                                        RangeTemplate(
-                                            "range_${bulb.mac}",
-                                            WizConstants.MIN_DIMMING.toFloat(),
-                                            WizConstants.MAX_DIMMING.toFloat(),
-                                            bulb.dimming.toFloat(),
-                                            1f,
-                                            "%,.0f%%"
-                                        )
+        return controlsFlow {
+            facade.awaitReady()
+            // Watch bulb state changes and re-emit controls when they change
+            facade.visibleEntities().collect { bulbs ->
+                controlIds.forEach { mac ->
+                    val bulb = bulbs.find { it.mac == mac }
+                    if (bulb != null) {
+                        val isGroup = bulb.isGroup
+                        val subtitle = if (isGroup) {
+                            if (bulb.state) getString(R.string.controls_group_on_subtitle, bulb.dimming) else getString(R.string.controls_group_off_subtitle)
+                        } else {
+                            if (bulb.state) getString(R.string.controls_bulb_on_subtitle, bulb.dimming) else getString(R.string.bulb_off)
+                        }
+                        val control = Control.StatefulBuilder(bulb.mac, getPendingIntent())
+                            .setTitle(bulb.displayName)
+                            .setSubtitle(subtitle)
+                            .setDeviceType(DeviceTypes.TYPE_LIGHT)
+                            .setStatus(Control.STATUS_OK)
+                            .setControlTemplate(
+                                ToggleRangeTemplate(
+                                    "toggle_range_${bulb.mac}",
+                                    ControlButton(bulb.state, bulb.state.toString()),
+                                    RangeTemplate(
+                                        "range_${bulb.mac}",
+                                        WizConstants.MIN_DIMMING.toFloat(),
+                                        WizConstants.MAX_DIMMING.toFloat(),
+                                        bulb.dimming.toFloat(),
+                                        1f,
+                                        "%,.0f%%"
                                     )
                                 )
-                                .build()
-                            emit(control)
-                        }
+                            )
+                            .build()
+                        emit(control)
                     }
                 }
             }
-        )
+        }
     }
 
     /**
@@ -127,14 +133,14 @@ class BulbousControlsService : ControlsProviderService() {
             try {
                 val result = when (action) {
                     is BooleanAction -> {
-                        repository.toggleBulb(controlId)
+                        facade.toggleEntity(controlId)
                     }
                     is FloatAction -> {
                         repository.setBrightness(controlId, action.newValue.toInt())
                     }
                     else -> Result.failure(IllegalArgumentException("Unsupported action"))
                 }
-                
+
                 if (result.isSuccess) {
                     consumer.accept(ControlAction.RESPONSE_OK)
                 } else {
@@ -146,6 +152,16 @@ class BulbousControlsService : ControlsProviderService() {
             }
         }
     }
+
+    /**
+     * Builds a `java.util.concurrent.Flow.Publisher` from a Kotlin [Flow] using
+     * kotlinx-coroutines-jdk9's [asPublisher], collected on [serviceScope] so cancellation of the
+     * returned `Subscription` cancels the underlying collection job (no leaked scope per
+     * subscription, unlike the previous hand-rolled `FlowAdapters` object).
+     */
+    @RequiresApi(Build.VERSION_CODES.R)
+    private fun controlsFlow(block: suspend FlowCollector<Control>.() -> Unit): JFlow.Publisher<Control> =
+        flow(block).asPublisher(serviceScope.coroutineContext)
 
     private fun getPendingIntent(): PendingIntent {
         val intent = Intent(this, MainActivity::class.java).apply {
@@ -162,54 +178,5 @@ class BulbousControlsService : ControlsProviderService() {
         serviceScope.cancel()
     }
 }
-
-/**
- * Adapter to convert Kotlin Flow to Java Flow.Publisher (Reactive Streams).
- * Ensures proper lifecycle management and backpressure support.
- */
-@RequiresApi(Build.VERSION_CODES.R)
-object FlowAdapters {
-    fun <T> toFlowPublisher(flow: kotlinx.coroutines.flow.Flow<T>): JFlow.Publisher<T> {
-        return JFlow.Publisher { subscriber ->
-            if (subscriber == null) return@Publisher
-            
-            val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-            
-            subscriber.onSubscribe(object : JFlow.Subscription {
-                private var job: Job? = null
-                
-                @Synchronized
-                override fun request(n: Long) {
-                    if (n <= 0) {
-                        subscriber.onError(IllegalArgumentException("Non-positive request"))
-                        return
-                    }
-                    
-                    if (job == null) {
-                        job = scope.launch {
-                            try {
-                                flow.collect { value ->
-                                    subscriber.onNext(value)
-                                }
-                                subscriber.onComplete()
-                            } catch (e: Exception) {
-                                if (e !is kotlinx.coroutines.CancellationException) {
-                                    subscriber.onError(e)
-                                }
-                            }
-                        }
-                    }
-                }
-                
-                @Synchronized
-                override fun cancel() {
-                    job?.cancel()
-                    scope.cancel()
-                }
-            })
-        }
-    }
-}
-
 
 

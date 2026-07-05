@@ -450,46 +450,58 @@ intents:
     work_items:
       - id: protocol-test-harness
         title: Add commonTest harness for protocol and repository
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-024
+        completed_at: 2026-07-05T23:03:15.166Z
       - id: introduce-koin-single-repository
         title: Introduce Koin DI and single BulbRepository instance
-        status: pending
+        status: completed
         complexity: high
         mode: validate
         depends_on:
           - protocol-test-harness
+        run_id: run-wiz-v3-jetpackcompose-024
+        completed_at: 2026-07-05T23:03:15.166Z
       - id: bulb-entity-model-cleanup
         title: Bulb entity model cleanup — isGroup + Wiz/Bulbous naming
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - introduce-koin-single-repository
+        run_id: run-wiz-v3-jetpackcompose-024
+        completed_at: 2026-07-05T23:03:15.166Z
       - id: repository-decomposition
         title: Decompose BulbRepository god class
-        status: pending
+        status: completed
         complexity: high
         mode: validate
         depends_on:
           - bulb-entity-model-cleanup
+        run_id: run-wiz-v3-jetpackcompose-024
+        completed_at: 2026-07-05T23:03:15.166Z
       - id: viewmodel-slimdown
         title: Slim down BulbViewModel god object
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - repository-decomposition
+        run_id: run-wiz-v3-jetpackcompose-024
+        completed_at: 2026-07-05T23:03:15.166Z
       - id: android-integration-facade
         title: Shared BulbActionsFacade for tile, controls, widget
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - introduce-koin-single-repository
           - bulb-entity-model-cleanup
+        run_id: run-wiz-v3-jetpackcompose-024
+        completed_at: 2026-07-05T23:03:15.166Z
       - id: gate-debug-log-server
         title: Gate HttpLogServer behind debug flag and dedupe its HTML
         status: completed
@@ -818,3 +830,26 @@ runs:
           mode: autopilot
       started: 2026-07-05T15:42:39.983Z
       completed: 2026-07-05T16:07:32.852Z
+    - id: run-wiz-v3-jetpackcompose-024
+      scope: batch
+      work_items:
+        - id: protocol-test-harness
+          intent: architecture-detox
+          mode: confirm
+        - id: introduce-koin-single-repository
+          intent: architecture-detox
+          mode: validate
+        - id: bulb-entity-model-cleanup
+          intent: architecture-detox
+          mode: confirm
+        - id: repository-decomposition
+          intent: architecture-detox
+          mode: validate
+        - id: viewmodel-slimdown
+          intent: architecture-detox
+          mode: confirm
+        - id: android-integration-facade
+          intent: architecture-detox
+          mode: confirm
+      started: 2026-07-05T16:09:19.616Z
+      completed: 2026-07-05T23:03:15.166Z

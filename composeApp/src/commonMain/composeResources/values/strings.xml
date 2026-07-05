@@ -197,6 +197,7 @@
     <string name="error_add_bulb_failed">Failed to add bulb: %s</string>
     <string name="error_remove_bulb_failed">Failed to remove bulb: %s</string>
     <string name="error_add_bulb_ip_failed">Failed to add bulb by IP: %s</string>
+    <string name="error_flash_bulb_failed">Failed to flash bulb: %s</string>
     <string name="deep_scan_starting">Starting deep scan...</string>
     <string name="error_deep_scan_failed">Deep scan failed: %s</string>
     <string name="tray_tooltip_format">%1$s — %2$d bulbs found</string>

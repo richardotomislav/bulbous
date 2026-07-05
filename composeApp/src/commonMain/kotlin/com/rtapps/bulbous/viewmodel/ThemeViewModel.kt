@@ -28,7 +28,6 @@ class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewMod
             persistence?.loadSettings()?.onSuccess { settings ->
                 _darkTheme.value = settings.darkTheme
                 _followSystem.value = settings.followSystem
-                // Mesh setting removed
             }
         }
     }

@@ -1,8 +1,9 @@
 ---
 id: architecture-detox
 title: Architecture Detox — Koin DI, Repository Decomposition, Dedup
-status: in_progress
+status: completed
 created: 2026-07-05T12:00:00Z
+completed_at: 2026-07-05T23:03:15.212Z
 ---
 
 # Intent: Architecture Detox — Koin DI, Repository Decomposition, Dedup

@@ -1,0 +1,128 @@
+package com.rtapps.bulbous.repository
+
+import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.model.WizResponse
+import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
+import com.rtapps.bulbous.protocol.core.WizBulbControl
+import com.rtapps.bulbous.protocol.core.WizDiscovery
+import kotlinx.serialization.json.JsonObject
+
+/**
+ * Hand-rolled fake combining [BulbousProtocolCore], [WizBulbControl] and [WizDiscovery] —
+ * the three interfaces [com.rtapps.bulbous.repository.BulbRepository] takes in its primary
+ * constructor. No mocking library, per project testing standards.
+ *
+ * Behavior is controlled via simple mutable fields/maps so tests can script success/failure
+ * per call without a real UDP socket.
+ */
+class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
+
+    /** When true, every control operation (turnOn/turnOff/setBrightness/etc.) fails. */
+    var failControlCalls: Boolean = false
+
+    /** IPs for which control operations fail, independent of [failControlCalls] — lets tests script partial group failures. */
+    val failControlForIp: MutableSet<String> = mutableSetOf()
+
+    /** When true, [discover] returns a failure. */
+    var failDiscover: Boolean = false
+
+    /** Bulbs to return from [discover]. */
+    var discoveredBulbs: List<WizBulb> = emptyList()
+
+    /** Bulbs keyed by mac available for [discoverByMac]. */
+    val discoverableByMac: MutableMap<String, WizBulb> = mutableMapOf()
+
+    /** Bulbs keyed by mac to return from [refreshBulb]; if absent, refresh fails. */
+    val refreshableByMac: MutableMap<String, WizBulb> = mutableMapOf()
+
+    var resetRateLimiterCallCount: Int = 0
+        private set
+    var closeCallCount: Int = 0
+        private set
+
+    val turnOnCalls: MutableList<Pair<String, Int>> = mutableListOf()
+    val turnOffCalls: MutableList<String> = mutableListOf()
+    val setBrightnessCalls: MutableList<Pair<String, Int>> = mutableListOf()
+    val setTemperatureCalls: MutableList<Triple<String, Int, Int>> = mutableListOf()
+    val setColorCalls: MutableList<List<Int>> = mutableListOf()
+    val setSceneCalls: MutableList<Pair<String, Int>> = mutableListOf()
+
+    override suspend fun sendCommand(ip: String, method: String, params: JsonObject?): Result<WizResponse> =
+        Result.failure(WizError.NetworkError("not implemented in fake"))
+
+    override suspend fun sendCommandSingleShot(ip: String, method: String, params: JsonObject?): Result<WizResponse> =
+        Result.failure(WizError.NetworkError("not implemented in fake"))
+
+    override suspend fun discover(): Result<List<WizBulb>> =
+        if (failDiscover) Result.failure(WizError.DiscoveryError("discover failed")) else Result.success(discoveredBulbs)
+
+    override suspend fun discoverByMac(mac: String): Result<WizBulb> =
+        discoverableByMac[mac]?.let { Result.success(it) }
+            ?: Result.failure(WizError.DiscoveryError("Bulb with MAC $mac not found via broadcast discovery"))
+
+    override suspend fun refreshBulb(ip: String, mac: String): Result<WizBulb> =
+        refreshableByMac[mac]?.let { Result.success(it) }
+            ?: Result.failure(WizError.ProtocolError("refresh failed for $mac"))
+
+    override suspend fun getPilot(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
+    override suspend fun getSystemConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
+    override suspend fun getDevInfo(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
+    override suspend fun getUserConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
+    override suspend fun getModelConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
+
+    override fun resetRateLimiter() {
+        resetRateLimiterCallCount++
+    }
+
+    override fun close() {
+        closeCallCount++
+    }
+
+    override suspend fun turnOn(ip: String, dimming: Int): Result<Boolean> {
+        turnOnCalls.add(ip to dimming)
+        return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("turnOn failed")) else Result.success(true)
+    }
+
+    override suspend fun turnOff(ip: String): Result<Boolean> {
+        turnOffCalls.add(ip)
+        return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("turnOff failed")) else Result.success(true)
+    }
+
+    override suspend fun setBrightness(ip: String, dimming: Int): Result<Boolean> {
+        setBrightnessCalls.add(ip to dimming)
+        return if (failControlCalls) Result.failure(WizError.NetworkError("setBrightness failed")) else Result.success(true)
+    }
+
+    override suspend fun setTemperature(ip: String, temp: Int, dimming: Int): Result<Boolean> {
+        setTemperatureCalls.add(Triple(ip, temp, dimming))
+        return if (failControlCalls) Result.failure(WizError.NetworkError("setTemperature failed")) else Result.success(true)
+    }
+
+    override suspend fun setColor(ip: String, r: Int, g: Int, b: Int, dimming: Int): Result<Boolean> {
+        setColorCalls.add(listOf(r, g, b, dimming))
+        return if (failControlCalls) Result.failure(WizError.NetworkError("setColor failed")) else Result.success(true)
+    }
+
+    override suspend fun setScene(ip: String, sceneId: Int): Result<Boolean> {
+        setSceneCalls.add(ip to sceneId)
+        return if (failControlCalls) Result.failure(WizError.NetworkError("setScene failed")) else Result.success(true)
+    }
+
+    override suspend fun pulse(ip: String, delta: Int, duration: Int): Result<Boolean> =
+        if (failControlCalls) Result.failure(WizError.NetworkError("pulse failed")) else Result.success(true)
+
+    override suspend fun reboot(ip: String): Result<Boolean> =
+        if (failControlCalls) Result.failure(WizError.NetworkError("reboot failed")) else Result.success(true)
+
+    override suspend fun reset(ip: String): Result<Boolean> =
+        if (failControlCalls) Result.failure(WizError.NetworkError("reset failed")) else Result.success(true)
+
+    override suspend fun scanSubnet(subnet: String): List<WizBulb> = emptyList()
+
+    override suspend fun scanSubnet(subnet: String, onProgress: (String, WizBulb?) -> Unit): List<WizBulb> = emptyList()
+
+    override suspend fun registerForHeartbeats(ip: String, mac: String): Result<Boolean> = Result.success(true)
+
+    override suspend fun unregisterFromHeartbeats(ip: String, mac: String): Result<Boolean> = Result.success(true)
+}

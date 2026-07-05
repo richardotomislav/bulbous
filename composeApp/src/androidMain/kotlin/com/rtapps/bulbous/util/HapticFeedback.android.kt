@@ -1,25 +1,28 @@
 package com.rtapps.bulbous.util
 
-import com.rtapps.bulbous.BulbousApplication
 import android.annotation.SuppressLint
 import android.content.Context
 import android.os.Build
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import org.koin.core.component.KoinComponent
+import org.koin.core.component.inject
 
 /**
  * Android implementation of haptic feedback using Vibrator system service.
- * 
+ *
  * Uses VibratorManager (API 31+) with fallback to legacy Vibrator.
  * Requires android.permission.VIBRATE in manifest.
  */
 @SuppressLint("MissingPermission")
-actual object HapticFeedback {
+actual object HapticFeedback : KoinComponent {
     actual var isEnabled: Boolean = true
-    
+
+    private val appContext: Context by inject()
+
     private val vibrator: Vibrator by lazy {
-        val context = BulbousApplication.instance
+        val context = appContext
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val vibratorManager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
             vibratorManager.defaultVibrator

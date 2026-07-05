@@ -1,0 +1,461 @@
+package com.rtapps.bulbous.repository
+
+import com.rtapps.bulbous.model.AppSettings
+import com.rtapps.bulbous.model.WizBulb
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+
+/**
+ * Tests for [BulbRepository] state transitions: persistence round-trip, optimistic
+ * toggle + rollback, group fanout, and hidden-bulb filtering in [BulbRepository.toggleAll].
+ *
+ * Uses hand-rolled fakes ([FakeBulbousProtocol], [FakeBulbPersistence]) injected via
+ * [BulbRepository]'s existing 3-interface + persistence + scope constructor — no mocking
+ * library, per project testing standards.
+ *
+ * The repository's `init` block starts an infinite Wi-Fi home-detection loop
+ * (`while (true) { ... ; delay(20000) }`) and a debounced persistence writer on the injected
+ * `repositoryScope`, plus the derived `bulbs` StateFlow's `stateIn(repositoryScope, Eagerly, ...)`
+ * collector. Two things matter for this to work under `kotlinx-coroutines-test`:
+ *
+ * 1. `repositoryScope` uses a [StandardTestDispatcher] that shares this test's `testScheduler`
+ *    (NOT `UnconfinedTestDispatcher`) — [runCurrent] is called after every state-mutating
+ *    repository call to flush the `stateIn` collector's pending emission, without ever
+ *    advancing virtual time far enough to fire the home-detection loop's `delay(20000)`.
+ * 2. `repositoryScope` MUST be cancelled before `runTest`'s block returns, in a `finally` block
+ *    (see [runRepositoryTest]) — NOT just as the last statement of the test body. `runTest`
+ *    implicitly calls `advanceUntilIdle()` on completion; since `repositoryScope` shares the
+ *    same `testScheduler`, any assertion failure that skips a trailing "close the scope" call
+ *    leaves the infinite home-detection loop registered on that scheduler, and
+ *    `advanceUntilIdle()` spins forever re-triggering its `delay(20000)` (confirmed via thread
+ *    dump: `TestCoroutineScheduler.advanceUntilIdleOr` pegged at high CPU, `elapsed` growing
+ *    unbounded, stuck at the failing test's `runTest` call).
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class BulbRepositoryTest {
+
+    private class Fixture(
+        val repository: BulbRepository,
+        val protocol: FakeBulbousProtocol,
+        val persistence: FakeBulbPersistence,
+        val scope: CoroutineScope
+    )
+
+    private fun TestScope.newFixture(
+        protocol: FakeBulbousProtocol = FakeBulbousProtocol(),
+        persistence: FakeBulbPersistence = FakeBulbPersistence()
+    ): Fixture {
+        val repositoryScope = CoroutineScope(StandardTestDispatcher(testScheduler) + SupervisorJob())
+        val repository = BulbRepository(
+            protocolCore = protocol,
+            bulbControl = protocol,
+            discovery = protocol,
+            persistence = persistence,
+            repositoryScope = repositoryScope
+        )
+        // Let the eager `stateIn` collector (and other init-block launches) reach their first
+        // suspension point before the test body starts asserting against `repository.bulbs`.
+        runCurrent()
+        return Fixture(repository, protocol, persistence, repositoryScope)
+    }
+
+    /**
+     * Runs [block] with a fresh [Fixture], guaranteeing `fixture.scope.cancel()` happens even if
+     * an assertion inside [block] throws — required so `runTest`'s implicit `advanceUntilIdle()`
+     * never has to drain the repository's infinite home-detection loop. See class doc.
+     */
+    private fun runRepositoryTest(
+        protocol: FakeBulbousProtocol = FakeBulbousProtocol(),
+        persistence: FakeBulbPersistence = FakeBulbPersistence(),
+        block: suspend TestScope.(Fixture) -> Unit
+    ) = runTest {
+        val fixture = newFixture(protocol, persistence)
+        try {
+            block(fixture)
+        } finally {
+            fixture.scope.cancel()
+        }
+    }
+
+    private fun testBulb(
+        mac: String = "AABBCCDDEEFF",
+        ip: String = "192.168.1.10",
+        state: Boolean = false,
+        dimming: Int = 100,
+        isHidden: Boolean = false,
+        homeId: String = "default"
+    ) = WizBulb(ip = ip, mac = mac, state = state, dimming = dimming, isHidden = isHidden, homeId = homeId)
+
+    // ── loadPersistedBulbs ───────────────────────────────────────────
+
+    @Test
+    fun `loadPersistedBulbs restores bulbs from persistence`() {
+        val persistence = FakeBulbPersistence()
+        val bulb = testBulb(mac = "AA:BB:CC:DD:EE:FF", state = true, dimming = 42)
+        persistence.seedBulbs(listOf(bulb))
+        runRepositoryTest(persistence = persistence) { fixture ->
+            fixture.repository.loadPersistedBulbs()
+            runCurrent()
+
+            val loaded = fixture.repository.bulbs.value
+            assertEquals(1, loaded.size)
+            assertEquals("AA:BB:CC:DD:EE:FF", loaded[0].mac)
+            assertEquals(true, loaded[0].state)
+            assertEquals(42, loaded[0].dimming)
+        }
+    }
+
+    @Test
+    fun `loadPersistedBulbs marks isInitialized true after completion`() = runRepositoryTest { fixture ->
+        assertFalse(fixture.repository.isInitialized.value)
+        fixture.repository.loadPersistedBulbs()
+        runCurrent()
+        assertTrue(fixture.repository.isInitialized.value)
+    }
+
+    @Test
+    fun `loadPersistedBulbs restores settings alongside bulbs`() {
+        val persistence = FakeBulbPersistence()
+        persistence.seedSettings(AppSettings(activeHomeId = "home-2"))
+        runRepositoryTest(persistence = persistence) { fixture ->
+            fixture.repository.loadPersistedBulbs()
+            runCurrent()
+
+            assertEquals("home-2", fixture.repository.settings.value.activeHomeId)
+        }
+    }
+
+    // ── toggleBulb optimistic update + rollback ─────────────────────
+
+    @Test
+    fun `toggleBulb applies optimistic update immediately before protocol responds`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(state = false)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        val result = fixture.repository.toggleBulb(bulb.mac)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertEquals(true, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.state)
+        assertEquals(listOf(bulb.ip to bulb.dimming), fixture.protocol.turnOnCalls)
+    }
+
+    @Test
+    fun `toggleBulb rolls back optimistic state on network failure`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(state = false)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        fixture.protocol.failControlCalls = true
+
+        val result = fixture.repository.toggleBulb(bulb.mac)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertEquals(false, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.state)
+    }
+
+    @Test
+    fun `toggleBulb rolls back to on state when turning off fails`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(state = true)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        fixture.protocol.failControlCalls = true
+
+        val result = fixture.repository.toggleBulb(bulb.mac)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertEquals(true, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.state)
+        assertEquals(listOf(bulb.ip), fixture.protocol.turnOffCalls)
+    }
+
+    @Test
+    fun `toggleBulb returns failure for unknown mac`() = runRepositoryTest { fixture ->
+        val result = fixture.repository.toggleBulb("unknown-mac")
+        runCurrent()
+
+        assertTrue(result.isFailure)
+    }
+
+    // ── group toggle fanout ──────────────────────────────────────────
+
+    @Test
+    fun `toggleBulb on group fans out to member bulbs`() {
+        val protocol = FakeBulbousProtocol()
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
+        // addBulb fires a proactive background refresh; seed the fake so it succeeds and the
+        // bulb stays marked online (a failed refresh would flip isOnline to false, which the
+        // group-fanout filter checks).
+        protocol.refreshableByMac[bulbA.mac] = bulbA
+        protocol.refreshableByMac[bulbB.mac] = bulbB
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulbA)
+            fixture.repository.addBulb(bulbB)
+            runCurrent()
+
+            fixture.repository.createGroup(name = "Living Room", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            runCurrent()
+            val groupId = fixture.repository.settings.value.groups.first().id
+
+            val result = fixture.repository.toggleBulb(groupId)
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            assertTrue(fixture.protocol.turnOnCalls.map { it.first }.containsAll(listOf(bulbA.ip, bulbB.ip)))
+        }
+    }
+
+    @Test
+    fun `group toggle skips offline members`() = runRepositoryTest { fixture ->
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        fixture.repository.addBulb(bulbA)
+        runCurrent()
+        // Force bulb offline
+        fixture.repository.updateBulb(bulbA.mac) { it.copy(isOnline = false) }
+        runCurrent()
+
+        fixture.repository.createGroup(name = "Solo", bulbMacs = listOf(bulbA.mac))
+        runCurrent()
+        val groupId = fixture.repository.settings.value.groups.first().id
+
+        val result = fixture.repository.toggleBulb(groupId)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertTrue(fixture.protocol.turnOnCalls.isEmpty())
+    }
+
+    @Test
+    fun `group toggle fails when group id not found`() = runRepositoryTest { fixture ->
+        val result = fixture.repository.toggleBulb("group_does_not_exist")
+        runCurrent()
+
+        assertTrue(result.isFailure)
+    }
+
+    // ── applyToGroupOrBulb aggregation semantics ──────────────────────
+    // (success if AT LEAST ONE member succeeds; failure only if EVERY member fails)
+
+    @Test
+    fun `group control succeeds when only some members fail`() {
+        val protocol = FakeBulbousProtocol()
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
+        protocol.refreshableByMac[bulbA.mac] = bulbA
+        protocol.refreshableByMac[bulbB.mac] = bulbB
+        // Only bulbB's control calls fail; bulbA should still succeed.
+        protocol.failControlForIp.add(bulbB.ip)
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulbA)
+            fixture.repository.addBulb(bulbB)
+            runCurrent()
+
+            fixture.repository.createGroup(name = "Mixed", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            runCurrent()
+            val groupId = fixture.repository.settings.value.groups.first().id
+
+            val result = fixture.repository.toggleBulb(groupId)
+            runCurrent()
+
+            assertTrue(result.isSuccess, "Group op should succeed when at least one member succeeds")
+            assertTrue(fixture.protocol.turnOnCalls.any { it.first == bulbA.ip })
+            assertTrue(fixture.protocol.turnOnCalls.any { it.first == bulbB.ip })
+        }
+    }
+
+    @Test
+    fun `group control fails only when every member fails`() {
+        val protocol = FakeBulbousProtocol()
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
+        protocol.refreshableByMac[bulbA.mac] = bulbA
+        protocol.refreshableByMac[bulbB.mac] = bulbB
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulbA)
+            fixture.repository.addBulb(bulbB)
+            runCurrent()
+
+            fixture.repository.createGroup(name = "AllFail", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            runCurrent()
+            val groupId = fixture.repository.settings.value.groups.first().id
+
+            // Fail every member AFTER group creation/addBulb (which also issue control-adjacent calls).
+            fixture.protocol.failControlCalls = true
+
+            val result = fixture.repository.toggleBulb(groupId)
+            runCurrent()
+
+            assertTrue(result.isFailure, "Group op should fail only when every member fails")
+        }
+    }
+
+    @Test
+    fun `group setBrightness fanout resolves members once and applies to all online physical members`() {
+        val protocol = FakeBulbousProtocol()
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", dimming = 50)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", dimming = 50)
+        protocol.refreshableByMac[bulbA.mac] = bulbA
+        protocol.refreshableByMac[bulbB.mac] = bulbB
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulbA)
+            fixture.repository.addBulb(bulbB)
+            runCurrent()
+
+            fixture.repository.createGroup(name = "Brightness", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            runCurrent()
+            val groupId = fixture.repository.settings.value.groups.first().id
+
+            val result = fixture.repository.setBrightness(groupId, 80)
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            assertTrue(fixture.protocol.setBrightnessCalls.contains(bulbA.ip to 80))
+            assertTrue(fixture.protocol.setBrightnessCalls.contains(bulbB.ip to 80))
+            assertEquals(80, fixture.repository.bulbs.value.first { it.mac == bulbA.mac }.dimming)
+            assertEquals(80, fixture.repository.bulbs.value.first { it.mac == bulbB.mac }.dimming)
+        }
+    }
+
+    // ── withOptimisticUpdate exact-snapshot rollback ──────────────────
+
+    @Test
+    fun `setBrightness rollback restores the exact prior snapshot, not just the changed field`() = runRepositoryTest { fixture ->
+        // Bulb has several fields set; only dimming should change optimistically, and on failure
+        // the ENTIRE bulb (all fields) should be restored to the pre-call snapshot.
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 42)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        fixture.repository.setAlias(bulb.mac, "Custom Name")
+        runCurrent()
+        val snapshotBefore = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+
+        fixture.protocol.failControlCalls = true
+        val result = fixture.repository.setBrightness(bulb.mac, 99)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        val afterRollback = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+        assertEquals(snapshotBefore, afterRollback, "Rollback must restore the exact prior snapshot")
+    }
+
+    @Test
+    fun `setColor rollback restores prior color and dimming together`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 60)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        fixture.protocol.failControlCalls = true
+        val result = fixture.repository.setColor(bulb.mac, 10, 20, 30, dimming = 70)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        val afterRollback = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+        assertEquals(bulb.r, afterRollback.r)
+        assertEquals(bulb.g, afterRollback.g)
+        assertEquals(bulb.b, afterRollback.b)
+        assertEquals(bulb.dimming, afterRollback.dimming)
+    }
+
+    @Test
+    fun `setTemperature succeeds and does not roll back when protocol succeeds`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 50)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        val result = fixture.repository.setTemperature(bulb.mac, 4000, dimming = 65)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val updated = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+        assertEquals(4000, updated.temp)
+        assertEquals(65, updated.dimming)
+    }
+
+    // ── toggleAll hidden-bulb filtering ──────────────────────────────
+
+    @Test
+    fun `toggleAll skips hidden bulbs`() = runRepositoryTest { fixture ->
+        val visibleBulb = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false, isHidden = false)
+        val hiddenBulb = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false, isHidden = true)
+        fixture.repository.addBulb(visibleBulb)
+        fixture.repository.addBulb(hiddenBulb)
+        runCurrent()
+
+        val result = fixture.repository.toggleAll()
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertTrue(fixture.protocol.turnOnCalls.any { it.first == visibleBulb.ip })
+        assertFalse(fixture.protocol.turnOnCalls.any { it.first == hiddenBulb.ip })
+        // State only flips for the visible bulb
+        assertEquals(true, fixture.repository.bulbs.value.first { it.mac == visibleBulb.mac }.state)
+        assertEquals(false, fixture.repository.bulbs.value.first { it.mac == hiddenBulb.mac }.state)
+    }
+
+    @Test
+    fun `toggleAll with explicit target state turns all visible bulbs off`() = runRepositoryTest { fixture ->
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = true)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = true)
+        fixture.repository.addBulb(bulbA)
+        fixture.repository.addBulb(bulbB)
+        runCurrent()
+
+        val result = fixture.repository.toggleAll(targetState = false)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertEquals(listOf(bulbA.ip, bulbB.ip).sorted(), fixture.protocol.turnOffCalls.sorted())
+        assertTrue(fixture.repository.bulbs.value.all { !it.state })
+    }
+
+    @Test
+    fun `toggleAll only affects bulbs in the active home`() = runRepositoryTest { fixture ->
+        val homeABulb = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false, homeId = "default")
+        val homeBBulb = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false, homeId = "other-home")
+        fixture.repository.addBulb(homeABulb)
+        fixture.repository.addBulb(homeBBulb)
+        runCurrent()
+
+        val result = fixture.repository.toggleAll()
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertTrue(fixture.protocol.turnOnCalls.any { it.first == homeABulb.ip })
+        assertFalse(fixture.protocol.turnOnCalls.any { it.first == homeBBulb.ip })
+    }
+
+    // ── discoverByMac ────────────────────────────────────────────────
+
+    @Test
+    fun `discoverByMac adds found bulb without deadlocking repository mutex`() = runRepositoryTest { fixture ->
+        // Regression guard: DiscoveryCoordinator.discoverByMac once held the repository mutex
+        // while invoking the addBulb callback, which locks the same non-reentrant mutex —
+        // a guaranteed deadlock on every successful discovery. This test hangs (runTest
+        // timeout) if that pattern ever returns.
+        val bulb = testBulb(mac = "NEWMAC001122", ip = "192.168.1.99")
+        fixture.protocol.discoverableByMac[bulb.mac] = bulb
+        fixture.protocol.refreshableByMac[bulb.mac] = bulb
+
+        val result = fixture.repository.discoverByMac(bulb.mac)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertTrue(fixture.repository.bulbs.value.any { it.mac == bulb.mac })
+    }
+}

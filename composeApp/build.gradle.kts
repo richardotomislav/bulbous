@@ -31,6 +31,8 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.glance.appwidget)
             implementation(libs.glance.material3)
+            implementation(libs.koin.android)
+            implementation(libs.kotlinx.coroutinesJdk9)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -45,6 +47,11 @@ kotlin {
             implementation(libs.kotlinx.coroutinesCore)
             implementation(libs.kotlinx.serializationJson)
             implementation(libs.kotlinx.datetime)
+            implementation(libs.koin.core)
+        }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.coroutinesTest)
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)

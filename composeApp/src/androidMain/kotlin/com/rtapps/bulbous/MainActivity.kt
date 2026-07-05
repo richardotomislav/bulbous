@@ -7,7 +7,13 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewmodel.CreationExtras
+import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.viewmodel.BulbViewModel
+import com.rtapps.bulbous.viewmodel.ThemeViewModel
+import org.koin.android.ext.android.get
 
 class MainActivity : ComponentActivity() {
 
@@ -15,7 +21,23 @@ class MainActivity : ComponentActivity() {
         var instance: MainActivity? = null
     }
 
-    private val viewModel: BulbViewModel by viewModels()
+    /**
+     * Resolves [BulbViewModel] with the Koin-provided [BulbRepository] singleton, while still
+     * letting Android's `ViewModelStore` own the instance's lifecycle (survives config changes)
+     * — avoids pulling in koin-compose-viewmodel for a single call site.
+     */
+    private val viewModelFactory = object : ViewModelProvider.Factory {
+        override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
+            @Suppress("UNCHECKED_CAST")
+            return BulbViewModel(get<BulbRepository>()) as T
+        }
+    }
+
+    private val viewModel: BulbViewModel by viewModels { viewModelFactory }
+
+    // Resolve from Koin like the desktop entry point does, so both platforms share one wiring
+    // path instead of Android falling back to App()'s default remember{} construction.
+    private val themeViewModel: ThemeViewModel by lazy { get<ThemeViewModel>() }
     private var logsToExport = ""
 
     private val createDocumentLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -37,9 +59,6 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         instance = this
 
-        // Share the Application's repository with the ViewModel
-        viewModel.useRepository(BulbousApplication.instance.repository)
-
         // Handle predictive back gesture
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
@@ -57,7 +76,7 @@ class MainActivity : ComponentActivity() {
         })
 
         setContent {
-            App(viewModel)
+            App(viewModel, themeViewModel)
         }
     }
     
