@@ -13,6 +13,7 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberTrayState
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.repository.core.BulbStorage
+import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
 import com.rtapps.bulbous.protocol.BulbousProtocol
 import com.rtapps.bulbous.repository.BulbRepository
@@ -39,12 +40,18 @@ fun main() {
             repository.loadPersistedBulbs()
         }
         
-        // Start local HTTP log server and manage repository lifecycle
+        // Start local HTTP log server and manage repository lifecycle.
+        // The server is unauthenticated and exposes full app logs on the LAN, so it stays
+        // off by default; opt in with -DenableLogServer=true.
         DisposableEffect(Unit) {
-            val server = HttpLogServer()
-            server.start(8080)
+            val server = if (System.getProperty("enableLogServer") == "true") {
+                HttpLogServer().also { it.start(8080) }
+            } else {
+                AppLogger("App", false).i("Main", "log server disabled (pass -DenableLogServer=true to enable)")
+                null
+            }
             onDispose {
-                server.close()
+                server?.close()
                 repository.close()
             }
         }

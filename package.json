@@ -1,4 +1,5 @@
 {
+  "//": "Used by FIRE tooling (.specsmd run scripts require the yaml package). Not part of the app build.",
   "dependencies": {
     "js-yaml": "^4.1.1",
     "yaml": "^2.9.0"

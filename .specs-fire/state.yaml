@@ -424,6 +424,167 @@ intents:
           - redesign-theme-foundations
         run_id: run-wiz-v3-jetpackcompose-020
         completed_at: 2026-05-28T20:21:05.769Z
+  - id: workspace-hygiene
+    title: Workspace Hygiene & FIRE Standards
+    status: in_progress
+    work_items:
+      - id: create-fire-standards
+        title: Create FIRE standards documents
+        status: completed
+        complexity: low
+        mode: autopilot
+        depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-023
+        completed_at: 2026-07-05T16:07:32.852Z
+      - id: purge-root-pollution
+        title: Purge root pollution and relocate design docs
+        status: completed
+        complexity: low
+        mode: autopilot
+        depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-023
+        completed_at: 2026-07-05T16:07:32.852Z
+  - id: architecture-detox
+    title: Architecture Detox — Koin DI, Repository Decomposition, Dedup
+    status: in_progress
+    work_items:
+      - id: protocol-test-harness
+        title: Add commonTest harness for protocol and repository
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on: []
+      - id: introduce-koin-single-repository
+        title: Introduce Koin DI and single BulbRepository instance
+        status: pending
+        complexity: high
+        mode: validate
+        depends_on:
+          - protocol-test-harness
+      - id: bulb-entity-model-cleanup
+        title: Bulb entity model cleanup — isGroup + Wiz/Bulbous naming
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - introduce-koin-single-repository
+      - id: repository-decomposition
+        title: Decompose BulbRepository god class
+        status: pending
+        complexity: high
+        mode: validate
+        depends_on:
+          - bulb-entity-model-cleanup
+      - id: viewmodel-slimdown
+        title: Slim down BulbViewModel god object
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - repository-decomposition
+      - id: android-integration-facade
+        title: Shared BulbActionsFacade for tile, controls, widget
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - introduce-koin-single-repository
+          - bulb-entity-model-cleanup
+      - id: gate-debug-log-server
+        title: Gate HttpLogServer behind debug flag and dedupe its HTML
+        status: completed
+        complexity: low
+        mode: autopilot
+        depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-023
+        completed_at: 2026-07-05T16:07:32.852Z
+  - id: design-system-foundation
+    title: Calm+Glow Design System Foundation
+    status: in_progress
+    work_items:
+      - id: amber-glow-theme-tokens
+        title: Amber Calm+Glow theme tokens (color, shape, type)
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on: []
+      - id: one-ui-control-components
+        title: Shared BulbousSwitch, BulbousSlider, squircle icon container
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - amber-glow-theme-tokens
+      - id: real-glassmorphism-dialogs
+        title: Real frosted glassmorphism on dialogs, scoped correctly
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - amber-glow-theme-tokens
+      - id: shape-spacing-token-sweep
+        title: Shape and spacing token enforcement sweep
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - amber-glow-theme-tokens
+          - one-ui-control-components
+  - id: screen-redesign-calm-glow
+    title: Screen Redesign — Calm Layout + Glow Navigation
+    status: in_progress
+    work_items:
+      - id: floating-pill-navigation
+        title: Floating frosted pill bottom navigation
+        status: pending
+        complexity: high
+        mode: validate
+        depends_on: []
+      - id: fix-manage-screen-overflow-split
+        title: Fix Manage screen overflow bug and split the 1611-line file
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on: []
+      - id: scene-tile-grid
+        title: Scene picker as gradient tile grid
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on: []
+      - id: redesign-bulb-list-calm
+        title: Redesign Bulb List screen (Calm)
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - floating-pill-navigation
+      - id: redesign-bulb-control-calm
+        title: Redesign Bulb Control screen (Calm)
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on:
+          - scene-tile-grid
+      - id: redesign-onboarding-scanning-calm
+        title: Redesign Onboarding and Scanning screens (Calm)
+        status: pending
+        complexity: medium
+        mode: confirm
+        depends_on: []
+      - id: redesign-settings-calm
+        title: Redesign Settings screen (Calm)
+        status: pending
+        complexity: low
+        mode: autopilot
+        depends_on:
+          - floating-pill-navigation
+      - id: complete-spanish-localization
+        title: Complete Spanish localization and kill hardcoded strings
+        status: pending
+        complexity: low
+        mode: autopilot
+        depends_on: []
 runs:
   active: []
   completed:
@@ -643,3 +804,17 @@ runs:
           mode: validate
       started: 2026-05-29T01:05:58.185Z
       completed: 2026-05-29T01:09:27.533Z
+    - id: run-wiz-v3-jetpackcompose-023
+      scope: batch
+      work_items:
+        - id: create-fire-standards
+          intent: workspace-hygiene
+          mode: autopilot
+        - id: purge-root-pollution
+          intent: workspace-hygiene
+          mode: autopilot
+        - id: gate-debug-log-server
+          intent: architecture-detox
+          mode: autopilot
+      started: 2026-07-05T15:42:39.983Z
+      completed: 2026-07-05T16:07:32.852Z

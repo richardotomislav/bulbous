@@ -21,8 +21,4 @@ node_modules/
 kotlin-lsp/
 KOTLIN_LSP_STATUS.md
 .agents/
-index.html
-styles.css
-script.js
-*.skill
 *.msi

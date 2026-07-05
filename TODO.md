@@ -7,6 +7,12 @@
 
 ## 🎯 Current Priorities
 
+### Active — Planned 2026-07-05 (see `.specs-fire/intents/` for full specs)
+- [x] **Intent 1: workspace-hygiene** — DONE run-023 (2026-07-05): standards created, root purged, design docs → docs/design/
+- [ ] **Intent 2: architecture-detox** — Koin DI + single repository, god-class decomposition, dedup, test harness (6 items left; gate-debug-log-server DONE run-023 incl. XSS fix + log rotation)
+- [ ] **Intent 3: design-system-foundation** — Amber Calm+Glow tokens, shared switch/slider/squircle components, real glassmorphism (4 items)
+- [ ] **Intent 4: screen-redesign-calm-glow** — Floating pill nav, Manage overflow bugfix + split, scene tile grid, per-screen Calm redesign, complete ES localization (8 items)
+
 ### High Priority
 - [x] **Redesign App with Samsung One UI 8.5 Style**
   - [x] **Analyze resources and define plan**
@@ -113,7 +119,13 @@
 ---
 
 ## 🐛 Known Issues
-None.
+Documented 2026-07-05 (fix plans in `.specs-fire/intents/`):
+- Manage screen: home-name text wraps vertically one char per line in All Bulbs rows (`ManagedBulbCardContent` row overflow).
+- ~99/219 strings missing Spanish translation → mixed-language UI.
+- Fake glassmorphism (no blur) in `OneUiDialog`; app-wide gradient wash violates One UI glass scoping rule.
+- 3 separate `BulbRepository` instances (Application / ViewModel fallback / Desktop main), each with own Wi-Fi polling loop.
+- ~~`HttpLogServer` (unauthenticated, :8080) starts unconditionally in release builds.~~ FIXED run-023.
+- Scene picker renders 36 unstyled chips; power button near-invisible in light mode; slider tracks illegible in light mode.
 
 ---
 
@@ -129,4 +141,4 @@ For complete project documentation, see [AGENTS.md](./AGENTS.md)
 
 ---
 
-*Last updated: 2026-05-24*
+*Last updated: 2026-07-05*

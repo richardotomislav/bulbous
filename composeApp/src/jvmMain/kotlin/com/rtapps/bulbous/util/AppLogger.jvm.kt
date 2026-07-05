@@ -9,6 +9,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 
+/** Desktop file-log size cap before a single rollover to "<name>.old" occurs (audit finding 35). */
+private const val MAX_LOG_FILE_BYTES = 5L * 1024 * 1024
+
 actual class AppLogger actual constructor(
     private val instanceTag: String,
     private val logToFile: Boolean
@@ -36,13 +39,31 @@ actual class AppLogger actual constructor(
         if (this.logToFile) {
             logFile?.let { file ->
                 try {
+                    rotateIfNeeded(file)
                     val formatted = "[$level/${LocalDateTime.now().format(dateFormatter)}] $tag: $message"
                     FileWriter(file, true).use { writer ->
                         writer.append(formatted).append('\n')
                     }
-                } catch (e: IOException) {
-                    // Ignore
+                } catch (e: Exception) {
+                    // Logging must never crash the app; swallow file-sink failures
+                    // (IO errors, Windows file locks, security restrictions).
                 }
+            }
+        }
+    }
+
+    /**
+     * Caps the log file at ~5 MB with a single rollover: when the cap is hit, the current
+     * file is renamed to "<name>.old" (replacing any previous .old) and a fresh file is started.
+     */
+    private fun rotateIfNeeded(file: File) {
+        if (file.exists() && file.length() >= MAX_LOG_FILE_BYTES) {
+            val oldFile = File(file.parentFile, "${file.name}.old")
+            if (oldFile.exists()) oldFile.delete()
+            if (!file.renameTo(oldFile)) {
+                // Windows can hold the file locked; renameTo reports failure instead of
+                // throwing. Skip rotation this round rather than losing log writes.
+                System.err.println("AppLogger: log rotation failed (file locked?), will retry on next write")
             }
         }
     }

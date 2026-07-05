@@ -1,6 +1,7 @@
 package com.rtapps.bulbous
 
 import android.app.Application
+import android.content.pm.ApplicationInfo
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
 import com.rtapps.bulbous.repository.core.BulbStorage
@@ -104,9 +105,16 @@ class BulbousApplication : Application() {
             }
         }
 
-        // Start local HTTP log server
-        logServer = HttpLogServer()
-        logServer?.start(8080)
+        // Start local HTTP log server — debug builds only. This server is unauthenticated
+        // and exposes full app logs (bulb IPs, home names, network diagnostics) on the LAN,
+        // so it must never run in a release build.
+        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (isDebuggable) {
+            logServer = HttpLogServer()
+            logServer?.start(8080)
+        } else {
+            AppLogger("App", true).i("BulbousApplication", "log server disabled (release build)")
+        }
     }
 
     override fun onTerminate() {
