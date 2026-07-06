@@ -4,9 +4,11 @@ title: Amber Calm+Glow theme tokens (color, shape, type)
 intent: design-system-foundation
 complexity: medium
 mode: confirm
-status: pending
+status: completed
 depends_on: []
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-025
+completed_at: 2026-07-06T10:22:14.510Z
 ---
 
 # Work Item: Amber Calm+Glow theme tokens (color, shape, type)

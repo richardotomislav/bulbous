@@ -516,32 +516,40 @@ intents:
     work_items:
       - id: amber-glow-theme-tokens
         title: Amber Calm+Glow theme tokens (color, shape, type)
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-025
+        completed_at: 2026-07-06T11:10:08.143Z
       - id: one-ui-control-components
         title: Shared BulbousSwitch, BulbousSlider, squircle icon container
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - amber-glow-theme-tokens
+        run_id: run-wiz-v3-jetpackcompose-025
+        completed_at: 2026-07-06T11:10:08.143Z
       - id: real-glassmorphism-dialogs
         title: Real frosted glassmorphism on dialogs, scoped correctly
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - amber-glow-theme-tokens
+        run_id: run-wiz-v3-jetpackcompose-025
+        completed_at: 2026-07-06T11:10:08.143Z
       - id: shape-spacing-token-sweep
         title: Shape and spacing token enforcement sweep
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - amber-glow-theme-tokens
           - one-ui-control-components
+        run_id: run-wiz-v3-jetpackcompose-025
+        completed_at: 2026-07-06T11:10:08.143Z
   - id: screen-redesign-calm-glow
     title: Screen Redesign — Calm Layout + Glow Navigation
     status: in_progress
@@ -853,3 +861,20 @@ runs:
           mode: confirm
       started: 2026-07-05T16:09:19.616Z
       completed: 2026-07-05T23:03:15.166Z
+    - id: run-wiz-v3-jetpackcompose-025
+      scope: batch
+      work_items:
+        - id: amber-glow-theme-tokens
+          intent: design-system-foundation
+          mode: confirm
+        - id: one-ui-control-components
+          intent: design-system-foundation
+          mode: confirm
+        - id: real-glassmorphism-dialogs
+          intent: design-system-foundation
+          mode: confirm
+        - id: shape-spacing-token-sweep
+          intent: design-system-foundation
+          mode: confirm
+      started: 2026-07-05T23:04:32.312Z
+      completed: 2026-07-06T11:10:08.143Z

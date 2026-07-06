@@ -4,9 +4,13 @@ title: Shape and spacing token enforcement sweep
 intent: design-system-foundation
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [amber-glow-theme-tokens, one-ui-control-components]
+status: completed
+depends_on:
+  - amber-glow-theme-tokens
+  - one-ui-control-components
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-025
+completed_at: 2026-07-06T11:09:51.163Z
 ---
 
 # Work Item: Shape and spacing token enforcement sweep

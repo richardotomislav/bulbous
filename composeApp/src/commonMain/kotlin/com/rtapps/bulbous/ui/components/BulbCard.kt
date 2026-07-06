@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Card
@@ -29,13 +28,10 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -52,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.SignalStrength
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
+import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.painterResource
@@ -144,13 +143,13 @@ fun BulbCard(
             modifier = baseModifier
                 .shadow(
                     elevation = if (bulb.state) 12.dp else 0.dp,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = BulbousShapes.card,
                     ambientColor = animatedBulbColor.copy(alpha = glowAlpha * 2),
                     spotColor = animatedBulbColor.copy(alpha = glowAlpha * 2)
                 ),
-            shape = RoundedCornerShape(16.dp),
+            shape = BulbousShapes.card,
             colors = CardDefaults.cardColors(
-                containerColor = if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh 
+                containerColor = if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh
                                 else MaterialTheme.colorScheme.surfaceContainer
             )
         ) {
@@ -202,22 +201,17 @@ private fun BulbCardContent(
             }
 
             Column(
-                modifier = Modifier.fillMaxWidth().padding(16.dp)
+                modifier = Modifier.fillMaxWidth().padding(Spacing.MD)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Bulb icon with color preview and soft ring
-                    Box(
-                        modifier = Modifier
-                            .size(52.dp)
-                            .background(
-                                color = if (bulb.state) animatedBulbColor.copy(alpha = 0.15f) 
-                                        else MaterialTheme.colorScheme.surfaceContainerHighest,
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
+                    SquircleIconBox(
+                        size = SquircleIconBoxSize.Large,
+                        containerColor = if (bulb.state) animatedBulbColor.copy(alpha = 0.15f)
+                                        else MaterialTheme.colorScheme.surfaceContainerHighest
                     ) {
                         Icon(
                             painter = getBulbIcon(bulb.iconType),
@@ -227,7 +221,7 @@ private fun BulbCardContent(
                         )
                     }
 
-                    Spacer(modifier = Modifier.width(16.dp))
+                    Spacer(modifier = Modifier.width(Spacing.MD))
 
                     // Name + Mode
                     Column(modifier = Modifier.weight(1f)) {
@@ -337,16 +331,16 @@ private fun BulbCardContent(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Spacing.SM))
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.XS),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(
                         imageVector = if (bulb.isOnline) getSignalIcon(bulb.signalStrength) else Icons.Filled.WifiOff,
                         contentDescription = null,
-                        tint = if (bulb.isOnline) getSignalColor(bulb.signalStrength) else Color(0xFF9E9E9E),
+                        tint = if (bulb.isOnline) getSignalColor(bulb.signalStrength) else BulbousTheme.colors.statusOffline,
                         modifier = Modifier.size(14.dp)
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -452,7 +446,6 @@ private fun getSignalColor(strength: SignalStrength): Color {
         SignalStrength.WEAK -> Color(0xFFF44336)
     }
 }
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun BulbBrightnessSlider(
     bulbDimming: Int,
@@ -472,7 +465,7 @@ private fun BulbBrightnessSlider(
 
     Column {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.XS),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Spacer(modifier = Modifier.weight(1f))
@@ -486,39 +479,18 @@ private fun BulbBrightnessSlider(
             }
         }
 
-        Slider(
-            value = localDimming.toFloat(),
-            onValueChange = { value ->
-                val newValue = value.toInt()
+        BrightnessSliderControl(
+            value = localDimming,
+            onChange = { newValue ->
                 if (localDimming != newValue) {
                     haptic.lightFeedback()
                 }
                 localDimming = newValue
                 onBrightnessChange(newValue)
             },
-            valueRange = 10f..100f,
             enabled = isOnline && isStateOn,
             interactionSource = interactionSource,
-            modifier = Modifier.fillMaxWidth(),
-            thumb = {
-                Box(
-                    modifier = Modifier
-                        .size(24.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surface)
-                        .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                )
-            },
-            track = { sliderState ->
-                SliderDefaults.Track(
-                    sliderState = sliderState,
-                    modifier = Modifier.height(4.dp),
-                    colors = SliderDefaults.colors(
-                        activeTrackColor = MaterialTheme.colorScheme.primary,
-                        inactiveTrackColor = if (isSystemInDarkTheme()) Color(0xFF3A3A3A) else Color(0xFFC7C7CB)
-                    )
-                )
-            }
+            modifier = Modifier.fillMaxWidth()
         )
     }
 }
@@ -560,7 +532,7 @@ fun GroupCardCompact(
     } else {
         Card(
             modifier = baseModifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = BulbousShapes.card,
             colors = CardDefaults.cardColors(
                 containerColor = if (group.state) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
                                 else MaterialTheme.colorScheme.surfaceContainer
@@ -579,18 +551,13 @@ private fun GroupCardCompactContent(
     onToggle: () -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
+        modifier = Modifier.fillMaxSize().padding(horizontal = Spacing.SM),
         verticalAlignment = Alignment.CenterVertically
     ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .background(
-                        color = if (group.state) animatedColor.copy(alpha = 0.2f)
-                                else MaterialTheme.colorScheme.surfaceContainerHighest,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
+            SquircleIconBox(
+                size = SquircleIconBoxSize.Small,
+                containerColor = if (group.state) animatedColor.copy(alpha = 0.2f)
+                                else MaterialTheme.colorScheme.surfaceContainerHighest
             ) {
                 Icon(
                     painter = getBulbIcon(group.iconType),
@@ -599,8 +566,8 @@ private fun GroupCardCompactContent(
                     modifier = Modifier.size(22.dp)
                 )
             }
-            
-            Spacer(modifier = Modifier.width(10.dp))
+
+            Spacer(modifier = Modifier.width(Spacing.XS))
             
             Column(modifier = Modifier.weight(1f)) {
                 Text(

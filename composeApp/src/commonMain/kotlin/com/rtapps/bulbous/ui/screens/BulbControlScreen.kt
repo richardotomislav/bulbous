@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -13,7 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.input.nestedscroll.*
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -38,8 +36,13 @@ import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizScene
+import com.rtapps.bulbous.ui.components.BrightnessSliderControl
+import com.rtapps.bulbous.ui.components.BulbousGradientSlider
+import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.ColorWheel
 import com.rtapps.bulbous.ui.components.RenameDialog
+import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -148,7 +151,7 @@ fun BulbControlScreen(
                             Box(
                                 modifier = Modifier
                                     .size(64.dp)
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(BulbousShapes.squircle)
                                     .background(if (currentBulb.state) animatedBulbColor.copy(alpha = 0.15f) else MaterialTheme.colorScheme.surfaceVariant),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -159,7 +162,7 @@ fun BulbControlScreen(
                                     modifier = Modifier.size(36.dp)
                                 )
                             }
-                            Spacer(modifier = Modifier.height(16.dp))
+                            Spacer(modifier = Modifier.height(Spacing.MD))
                         }
                         
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -259,22 +262,22 @@ fun BulbControlScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                .padding(horizontal = Spacing.LG),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.LG))
 
             // Offline warning banner
             if (!currentBulb.isOnline) {
                 Card(
-                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(bottom = Spacing.MD),
+                    shape = BulbousShapes.card,
                     colors = CardDefaults.cardColors(
                         containerColor = MaterialTheme.colorScheme.errorContainer
                     )
                 ) {
                     Row(
-                        modifier = Modifier.padding(16.dp),
+                        modifier = Modifier.padding(Spacing.MD),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(
@@ -283,7 +286,7 @@ fun BulbControlScreen(
                             tint = MaterialTheme.colorScheme.onErrorContainer,
                             modifier = Modifier.size(24.dp)
                         )
-                        Spacer(modifier = Modifier.width(12.dp))
+                        Spacer(modifier = Modifier.width(Spacing.SM))
                         Column {
                             Text(
                                 text = stringResource(Res.string.bulb_offline_warning_title),
@@ -362,7 +365,7 @@ fun BulbControlScreen(
 
             // Brightness Section
             SectionHeader(stringResource(Res.string.brightness), Icons.Default.Brightness6)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Spacing.SM))
             BrightnessControlCard(
                 brightness = localBrightness,
                 onBrightnessChange = { value ->
@@ -374,14 +377,14 @@ fun BulbControlScreen(
                 interactionSource = brightnessInteractionSource
             )
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.LG))
 
             // Light Quality Section (Temperature or RGB)
             if (currentBulb.supportsTemp || currentBulb.supportsRgb) {
                 SectionHeader(stringResource(Res.string.color), Icons.Default.Palette)
-                Spacer(modifier = Modifier.height(12.dp))
-                
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                Spacer(modifier = Modifier.height(Spacing.SM))
+
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.MD)) {
                     if (currentBulb.supportsTemp) {
                         TemperatureControlCard(
                             temperature = localTemp,
@@ -409,19 +412,19 @@ fun BulbControlScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.LG))
 
             // Scenes Section
             SectionHeader(stringResource(Res.string.scene), Icons.Default.ColorLens)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Spacing.SM))
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = BulbousShapes.card,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
             ) {
-                Box(modifier = Modifier.padding(16.dp)) {
+                Box(modifier = Modifier.padding(Spacing.MD)) {
                     SceneSelectionList(
                         currentSceneId = currentBulb.sceneId,
                         onSceneSelected = { sceneId ->
@@ -432,14 +435,14 @@ fun BulbControlScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.LG))
 
             // Special Modes Section
             SectionHeader(stringResource(Res.string.modes), Icons.Default.SettingsSuggest)
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(Spacing.SM))
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = BulbousShapes.card,
                 colors = CardDefaults.cardColors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                 )
@@ -458,7 +461,7 @@ fun BulbControlScreen(
                                 tint = if (isNightLightActive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(28.dp)
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(Spacing.MD))
                             Column {
                                 Text(
                                     text = stringResource(Res.string.night_light),
@@ -473,8 +476,8 @@ fun BulbControlScreen(
                                 )
                             }
                         }
-                        
-                        Switch(
+
+                        BulbousSwitch(
                             checked = isNightLightActive,
                             onCheckedChange = { newValue ->
                                 haptic.clickFeedback()
@@ -484,14 +487,7 @@ fun BulbControlScreen(
                                     viewModel.setTemperature(currentBulb.mac, 4000)
                                 }
                             },
-                            enabled = currentBulb.state,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
-                                uncheckedBorderColor = Color.Transparent
-                            )
+                            enabled = currentBulb.state
                         )
                     }
 
@@ -513,7 +509,7 @@ fun BulbControlScreen(
                                 tint = if (isDimToWarmActive) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.size(28.dp)
                             )
-                            Spacer(modifier = Modifier.width(16.dp))
+                            Spacer(modifier = Modifier.width(Spacing.MD))
                             Column {
                                 Text(
                                     text = stringResource(Res.string.dim_to_warm),
@@ -528,8 +524,8 @@ fun BulbControlScreen(
                                 )
                             }
                         }
-                        
-                        Switch(
+
+                        BulbousSwitch(
                             checked = isDimToWarmActive,
                             onCheckedChange = { newValue ->
                                 haptic.clickFeedback()
@@ -540,13 +536,7 @@ fun BulbControlScreen(
                                 }
                             },
                             enabled = currentBulb.state,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = Color.White,
-                                checkedTrackColor = MaterialTheme.colorScheme.tertiary,
-                                uncheckedThumbColor = Color.White,
-                                uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
-                                uncheckedBorderColor = Color.Transparent
-                            )
+                            checkedTrackColor = MaterialTheme.colorScheme.tertiary
                         )
                     }
                 }
@@ -585,7 +575,7 @@ private fun SectionHeader(title: String, icon: androidx.compose.ui.graphics.vect
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(20.dp)
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(Spacing.XS))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -603,31 +593,31 @@ private fun SceneSelectionList(
     enabled: Boolean
 ) {
     val scenes = remember { WizScene.values().filter { it.id > 0 && it.id != WizScene.NIGHT_LIGHT_ID } }
-    
+
     androidx.compose.foundation.layout.ContextualFlowRow(
         modifier = Modifier.fillMaxWidth(),
         itemCount = scenes.size,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Spacing.XS),
+        verticalArrangement = Arrangement.spacedBy(Spacing.XS),
         maxItemsInEachRow = 3
     ) { index ->
         val scene = scenes[index]
         val isSelected = currentSceneId == scene.id
-        
+
         FilterChip(
             selected = isSelected,
             onClick = { if (enabled) onSceneSelected(scene.id) },
-            label = { 
+            label = {
                 Text(
                     text = scene.displayName,
                     style = MaterialTheme.typography.bodySmall
-                ) 
+                )
             },
             enabled = enabled,
             leadingIcon = if (isSelected) {
                 { Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(14.dp)) }
             } else null,
-            shape = RoundedCornerShape(12.dp),
+            shape = BulbousShapes.pill,
             colors = FilterChipDefaults.filterChipColors(
                 selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
                 selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
@@ -645,7 +635,7 @@ private fun BrightnessControlCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = BulbousShapes.card,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -675,14 +665,11 @@ private fun BrightnessControlCard(
                 )
             }
             
-            Spacer(modifier = Modifier.height(12.dp))
-            
-            HapticControlSlider(
-                value = brightness.toFloat(),
-                onValueChange = { newValue -> 
-                    onBrightnessChange(newValue.toInt()) 
-                },
-                valueRange = WizConstants.MIN_DIMMING.toFloat()..WizConstants.MAX_DIMMING.toFloat(),
+            Spacer(modifier = Modifier.height(Spacing.SM))
+
+            BrightnessSliderControl(
+                value = brightness,
+                onChange = onBrightnessChange,
                 enabled = enabled,
                 interactionSource = interactionSource,
                 thumbColor = MaterialTheme.colorScheme.primary,
@@ -705,7 +692,7 @@ private fun TemperatureControlCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = BulbousShapes.card,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -725,54 +712,31 @@ private fun TemperatureControlCard(
                     color = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Black
                 )
-                
+
                 Icon(
                     imageVector = Icons.Default.DeviceThermostat,
                     contentDescription = null,
                     tint = if (enabled) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            
-            Spacer(modifier = Modifier.height(16.dp))
 
-            val gradientColors = remember {
-                listOf(
-                    Color(0xFFFF8A65),
-                    Color(0xFFFFCC80),
-                    Color(0xFFFFF9C4),
-                    Color(0xFFE1F5FE),
-                    Color(0xFF81D4FA)
-                )
-            }
-            
-            Box(modifier = Modifier.fillMaxWidth()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(12.dp)
-                        .align(Alignment.Center)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(brush = Brush.horizontalGradient(colors = gradientColors))
-                )
-                
-                HapticControlSlider(
-                    value = temperature.toFloat(),
-                    onValueChange = { newValue -> 
-                        onTemperatureChange(newValue.toInt()) 
-                    },
-                    valueRange = minTemp.toFloat()..maxTemp.toFloat(),
-                    enabled = enabled,
-                    interactionSource = interactionSource,
-                    thumbColor = MaterialTheme.colorScheme.secondary,
-                    activeTrackColor = Color.Transparent,
-                    inactiveTrackColor = Color.Transparent,
-                    step = 100f,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-            
+            Spacer(modifier = Modifier.height(Spacing.MD))
+
+            BulbousGradientSlider(
+                value = temperature.toFloat(),
+                onValueChange = { newValue ->
+                    onTemperatureChange(newValue.toInt())
+                },
+                valueRange = minTemp.toFloat()..maxTemp.toFloat(),
+                enabled = enabled,
+                interactionSource = interactionSource,
+                thumbColor = MaterialTheme.colorScheme.secondary,
+                step = 100f,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.XXS),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Text(
@@ -790,59 +754,6 @@ private fun TemperatureControlCard(
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
-@Composable
-private fun HapticControlSlider(
-    value: Float,
-    onValueChange: (Float) -> Unit,
-    valueRange: ClosedFloatingPointRange<Float>,
-    enabled: Boolean,
-    interactionSource: MutableInteractionSource,
-    thumbColor: Color,
-    activeTrackColor: Color,
-    inactiveTrackColor: Color,
-    step: Float? = null,
-    modifier: Modifier = Modifier
-) {
-    Slider(
-        value = value,
-        onValueChange = { valRaw ->
-            val newValue = if (step != null) {
-                (Math.round(valRaw / step) * step).toFloat().coerceIn(valueRange)
-            } else {
-                Math.round(valRaw).toFloat().coerceIn(valueRange)
-            }
-            if (value != newValue) {
-                haptic.tickFeedback()
-            }
-            onValueChange(newValue)
-        },
-        valueRange = valueRange,
-        enabled = enabled,
-        interactionSource = interactionSource,
-        modifier = modifier,
-        thumb = {
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.surface)
-                    .border(2.dp, if (enabled) thumbColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.3f), CircleShape)
-            )
-        },
-        track = { sliderState ->
-            SliderDefaults.Track(
-                sliderState = sliderState,
-                modifier = Modifier.height(4.dp),
-                colors = SliderDefaults.colors(
-                    activeTrackColor = activeTrackColor,
-                    inactiveTrackColor = if (inactiveTrackColor == Color.Transparent) Color.Transparent else if (isSystemInDarkTheme()) Color(0xFF3A3A3A) else Color(0xFFC7C7CB)
-                )
-            )
-        }
-    )
-}
-
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ColorControlCard(
@@ -852,7 +763,7 @@ private fun ColorControlCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = BulbousShapes.card,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainer
         )
@@ -896,7 +807,7 @@ private fun ColorControlCard(
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.LG))
 
             val presetColors = listOf(
                 Triple(255, 82, 82),    // Red
@@ -914,10 +825,10 @@ private fun ColorControlCard(
             )
 
             androidx.compose.foundation.layout.ContextualFlowRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.XS),
                 itemCount = presetColors.size,
-                horizontalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterHorizontally),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                horizontalArrangement = Arrangement.spacedBy(Spacing.MD, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(Spacing.MD),
                 maxItemsInEachRow = 6
             ) { index ->
                 val (r, g, b) = presetColors[index]

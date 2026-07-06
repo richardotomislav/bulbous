@@ -2,7 +2,6 @@ package com.rtapps.bulbous.ui.screens
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -14,10 +13,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.isSystemInDarkTheme
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
+import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.OneUiAlertDialog
+import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.Spacing
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
@@ -71,7 +71,7 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(horizontal = 16.dp)
+                .padding(horizontal = Spacing.MD)
         ) {
             // Content starts below the LargeTopAppBar area.
             // Scaffold innerPadding already handles the top offset.
@@ -80,12 +80,12 @@ fun SettingsScreen(
                 text = stringResource(Res.string.appearance),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 16.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = Spacing.MD, top = Spacing.MD, bottom = Spacing.XS)
             )
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = BulbousShapes.card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column {
@@ -93,77 +93,49 @@ fun SettingsScreen(
                         title = stringResource(Res.string.dark_theme),
                         subtitle = if (darkTheme) stringResource(Res.string.dark_mode_enabled) else stringResource(Res.string.light_mode_enabled),
                         trailing = {
-                            Switch(
+                            BulbousSwitch(
                                 checked = darkTheme,
                                 onCheckedChange = { themeViewModel.toggleTheme() },
-                                enabled = !followSystem,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
-                                    uncheckedBorderColor = Color.Transparent
-                                )
+                                enabled = !followSystem
                             )
                         }
                     )
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
                     SettingsItem(
                         title = stringResource(Res.string.follow_system_theme),
                         subtitle = stringResource(Res.string.follow_system_theme_description),
                         trailing = {
-                            Switch(
+                            BulbousSwitch(
                                 checked = followSystem,
-                                onCheckedChange = { themeViewModel.setFollowSystem(it) },
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
-                                    uncheckedBorderColor = Color.Transparent
-                                )
+                                onCheckedChange = { themeViewModel.setFollowSystem(it) }
                             )
                         }
                     )
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
                     SettingsItem(
                         title = stringResource(Res.string.glassmorphism),
                         subtitle = stringResource(Res.string.glassmorphism_description),
                         trailing = {
-                            Switch(
+                            BulbousSwitch(
                                 checked = isGlassmorphismEnabled,
-                                onCheckedChange = onGlassmorphismEnabledChange,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
-                                    uncheckedBorderColor = Color.Transparent
-                                )
+                                onCheckedChange = onGlassmorphismEnabledChange
                             )
                         }
                     )
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
                     SettingsItem(
                         title = stringResource(Res.string.haptic_feedback),
                         subtitle = stringResource(Res.string.haptic_feedback_description),
                         trailing = {
-                            Switch(
+                            BulbousSwitch(
                                 checked = isHapticFeedbackEnabled,
-                                onCheckedChange = onHapticFeedbackEnabledChange,
-                                colors = SwitchDefaults.colors(
-                                    checkedThumbColor = Color.White,
-                                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                    uncheckedThumbColor = Color.White,
-                                    uncheckedTrackColor = if (isSystemInDarkTheme()) Color(0xFF767577) else Color(0xFFC7C7CB),
-                                    uncheckedBorderColor = Color.Transparent
-                                )
+                                onCheckedChange = onHapticFeedbackEnabledChange
                             )
                         }
                     )
@@ -174,12 +146,12 @@ fun SettingsScreen(
                 text = stringResource(Res.string.about),
                 style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp)
+                modifier = Modifier.padding(start = Spacing.MD, top = Spacing.LG, bottom = Spacing.XS)
             )
 
             Card(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = BulbousShapes.card,
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column {
@@ -232,7 +204,7 @@ private fun SettingsItem(
         modifier = Modifier
             .fillMaxWidth()
             .height(if (subtitle != null) 72.dp else 56.dp)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = Spacing.MD),
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
@@ -254,7 +226,7 @@ private fun SettingsItem(
                 }
             }
             if (trailing != null) {
-                Box(modifier = Modifier.padding(start = 16.dp)) {
+                Box(modifier = Modifier.padding(start = Spacing.MD)) {
                     trailing()
                 }
             }

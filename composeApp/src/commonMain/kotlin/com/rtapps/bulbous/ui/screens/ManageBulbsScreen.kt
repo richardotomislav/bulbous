@@ -1,14 +1,15 @@
 package com.rtapps.bulbous.ui.screens
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.*
@@ -30,7 +31,11 @@ import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.OneUiDialog
 import com.rtapps.bulbous.ui.components.OneUiAlertDialog
-import androidx.compose.foundation.isSystemInDarkTheme
+import com.rtapps.bulbous.ui.components.BulbousSwitch
+import com.rtapps.bulbous.ui.components.SquircleIconBox
+import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.ui.theme.Spacing
 import androidx.compose.ui.unit.sp
 import com.rtapps.bulbous.network.WifiManager
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -88,7 +93,7 @@ fun ManageBulbsScreen(
                     Text(
                         text = stringResource(Res.string.setup_bulbs),
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = if (isCollapsed) 0.dp else 12.dp)
+                        modifier = Modifier.padding(start = if (isCollapsed) Spacing.None else Spacing.SM)
                     ) 
                 },
                 navigationIcon = {
@@ -140,17 +145,17 @@ fun ManageBulbsScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp)
+                        .padding(horizontal = Spacing.MD),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.MD),
+                    contentPadding = PaddingValues(vertical = Spacing.MD)
                 ) {
                     item {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(BulbousShapes.card)
                                 .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                                .padding(12.dp),
+                                .padding(Spacing.SM),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
@@ -166,9 +171,9 @@ fun ManageBulbsScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Switch(
+                            BulbousSwitch(
                                 checked = settings.autoSwitchHome,
-                                onCheckedChange = { 
+                                onCheckedChange = {
                                     haptic.clickFeedback()
                                     viewModel.updateSettings(settings.copy(autoSwitchHome = it))
                                 }
@@ -188,7 +193,7 @@ fun ManageBulbsScreen(
                                 showCreateHomeDialog = true
                             }) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(Spacing.XXS))
                                 Text(stringResource(Res.string.new_home))
                             }
                         }
@@ -197,10 +202,10 @@ fun ManageBulbsScreen(
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = BulbousShapes.card,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                         ) {
-                            Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                            Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                                 homes.forEachIndexed { index, home ->
                                     val isActive = home.id == activeHomeId
                                     val bulbCount = physicalBulbs.count { it.homeId == home.id }
@@ -229,7 +234,7 @@ fun ManageBulbsScreen(
                                     )
                                     if (index < homes.size - 1) {
                                         HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = 16.dp),
+                                            modifier = Modifier.padding(horizontal = Spacing.MD),
                                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                         )
                                     }
@@ -239,7 +244,7 @@ fun ManageBulbsScreen(
                     }
 
                     item {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Spacing.XS))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -251,7 +256,7 @@ fun ManageBulbsScreen(
                                 showCreateGroupDialog = true
                             }) {
                                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(Spacing.XXS))
                                 Text(stringResource(Res.string.new_group))
                             }
                         }
@@ -264,17 +269,17 @@ fun ManageBulbsScreen(
                                 text = stringResource(Res.string.no_groups_found),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp)
+                                modifier = Modifier.padding(vertical = Spacing.XS)
                             )
                         }
                     } else {
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = BulbousShapes.card,
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
-                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                                     homeGroups.forEachIndexed { index, group ->
                                         GroupCard(
                                             group = group,
@@ -286,7 +291,7 @@ fun ManageBulbsScreen(
                                         )
                                         if (index < homeGroups.size - 1) {
                                             HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                modifier = Modifier.padding(horizontal = Spacing.MD),
                                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                             )
                                         }
@@ -297,7 +302,7 @@ fun ManageBulbsScreen(
                     }
 
                     item {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Spacing.XS))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -309,7 +314,7 @@ fun ManageBulbsScreen(
                                 showReorderDialog = true
                             }) {
                                 Icon(Icons.Default.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
+                                Spacer(modifier = Modifier.width(Spacing.XXS))
                                 Text(stringResource(Res.string.reorder_bulbs))
                             }
                         }
@@ -321,7 +326,7 @@ fun ManageBulbsScreen(
                                 text = stringResource(Res.string.no_bulbs_found_description),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp)
+                                modifier = Modifier.padding(vertical = Spacing.XS)
                             )
                         }
                     } else {
@@ -329,10 +334,10 @@ fun ManageBulbsScreen(
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = BulbousShapes.card,
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
-                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                                     sortedHomeBulbs.forEachIndexed { index, bulb ->
                                         val homeName = homes.find { it.id == bulb.homeId }?.name ?: stringResource(Res.string.unknown)
                                         ManagedBulbCard(
@@ -358,7 +363,7 @@ fun ManageBulbsScreen(
                                         )
                                         if (index < sortedHomeBulbs.size - 1) {
                                             HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                modifier = Modifier.padding(horizontal = Spacing.MD),
                                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                             )
                                         }
@@ -368,16 +373,16 @@ fun ManageBulbsScreen(
                         }
                     }
 
-                    item { Spacer(modifier = Modifier.height(32.dp)) }
+                    item { Spacer(modifier = Modifier.height(Spacing.XL)) }
                 }
             } else {
                 // Tab 1: Setup/Add Bulbs
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
-                    contentPadding = PaddingValues(vertical = 16.dp)
+                        .padding(horizontal = Spacing.MD),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.MD),
+                    contentPadding = PaddingValues(vertical = Spacing.MD)
                 ) {
                     item {
                         SectionLabel(stringResource(Res.string.manual_add), Icons.Default.Add)
@@ -386,11 +391,11 @@ fun ManageBulbsScreen(
                     item {
                         Card(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = BulbousShapes.card,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
                             Row(
-                                modifier = Modifier.padding(12.dp),
+                                modifier = Modifier.padding(Spacing.SM),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 OutlinedTextField(
@@ -399,17 +404,17 @@ fun ManageBulbsScreen(
                                     label = { Text(stringResource(Res.string.ip_address)) },
                                     modifier = Modifier.weight(1f),
                                     singleLine = true,
-                                    shape = CircleShape
+                                    shape = BulbousShapes.pill
                                 )
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(Spacing.SM))
                                 Button(
-                                    onClick = { 
+                                    onClick = {
                                         haptic.clickFeedback()
                                         viewModel.addBulbByIp(manualIp)
                                         manualIp = ""
                                     },
                                     enabled = manualIp.isNotBlank() && !isDiscovering,
-                                    shape = CircleShape
+                                    shape = BulbousShapes.pill
                                 ) {
                                     if (isDiscovering && manualIp.isBlank()) {
                                         CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
@@ -422,7 +427,7 @@ fun ManageBulbsScreen(
                     }
 
                     item {
-                        Spacer(modifier = Modifier.height(8.dp))
+                        Spacer(modifier = Modifier.height(Spacing.XS))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -438,7 +443,7 @@ fun ManageBulbsScreen(
                             ) {
                                 if (isDiscovering) {
                                     CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(Spacing.XS))
                                 }
                                 Text(stringResource(Res.string.scan_for_bulbs))
                             }
@@ -451,17 +456,17 @@ fun ManageBulbsScreen(
                                 text = if (isDiscovering) stringResource(Res.string.searching) else stringResource(Res.string.no_bulbs_discovered),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 8.dp)
+                                modifier = Modifier.padding(vertical = Spacing.XS)
                             )
                         }
                     } else {
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = BulbousShapes.card,
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
                             ) {
-                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                                     discoveredBulbs.forEachIndexed { index, bulb ->
                                         SetupBulbItem(
                                             bulb = bulb,
@@ -471,7 +476,7 @@ fun ManageBulbsScreen(
                                         )
                                         if (index < discoveredBulbs.size - 1) {
                                             HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                modifier = Modifier.padding(horizontal = Spacing.MD),
                                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                             )
                                         }
@@ -481,7 +486,7 @@ fun ManageBulbsScreen(
                         }
                     }
 
-                    item { Spacer(modifier = Modifier.height(32.dp)) }
+                    item { Spacer(modifier = Modifier.height(Spacing.XL)) }
                 }
             }
         }
@@ -547,6 +552,7 @@ fun ManageBulbsScreen(
 
         ReorderDialog(
             items = allReorderItems,
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
             onConfirm = { newOrder ->
                 viewModel.updateHomeOrder(activeHomeId, newOrder)
                 showReorderDialog = false
@@ -606,13 +612,14 @@ fun ManageBulbsScreen(
 
     movingBulb?.let { bulb ->
         val otherHomes = homes.filter { it.id != bulb.homeId }
-        AlertDialog(
+        OneUiDialog(
             onDismissRequest = { movingBulb = null },
-            title = { Text(stringResource(Res.string.move_bulb_title, bulb.displayName)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            title = stringResource(Res.string.move_bulb_title, bulb.displayName),
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+            content = {
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.XXS)) {
                     Text(stringResource(Res.string.select_home_hint), style = MaterialTheme.typography.bodyMedium)
-                    Spacer(modifier = Modifier.height(8.dp))
+                    Spacer(modifier = Modifier.height(Spacing.XS))
                     otherHomes.forEach { home ->
                         Card(
                             modifier = Modifier
@@ -622,15 +629,15 @@ fun ManageBulbsScreen(
                                     viewModel.moveBulbToHome(bulb.mac, home.id)
                                     movingBulb = null
                                 },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = BulbousShapes.compact,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                         ) {
                             Row(
-                                modifier = Modifier.padding(16.dp),
+                                modifier = Modifier.padding(Spacing.MD),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Spacer(modifier = Modifier.width(Spacing.SM))
                                 Text(home.name, style = MaterialTheme.typography.bodyLarge)
                             }
                         }
@@ -644,10 +651,12 @@ fun ManageBulbsScreen(
                     }
                 }
             },
-            confirmButton = {},
-            dismissButton = {
-                TextButton(onClick = { movingBulb = null }) {
-                    Text(stringResource(Res.string.cancel))
+            confirmButton = {
+                TextButton(
+                    onClick = { movingBulb = null },
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         )
@@ -689,7 +698,7 @@ fun ManageBulbsScreen(
 private fun SectionLabel(title: String, icon: androidx.compose.ui.graphics.vector.ImageVector) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(Spacing.XS))
         Text(
             text = title,
             style = MaterialTheme.typography.titleMedium,
@@ -726,7 +735,7 @@ private fun HomeCard(
     } else {
         Card(
             modifier = baseModifier,
-            shape = RoundedCornerShape(16.dp),
+            shape = BulbousShapes.card,
             colors = CardDefaults.cardColors(
                 containerColor = if (isActive)
                     MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
@@ -752,7 +761,7 @@ private fun HomeCardContent(
     onDelete: (() -> Unit)?
 ) {
     Row(
-        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+        modifier = Modifier.padding(Spacing.MD).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -764,7 +773,7 @@ private fun HomeCardContent(
                     else MaterialTheme.colorScheme.outline.copy(alpha = 0.3f)
                 )
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Spacing.SM))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -792,7 +801,7 @@ private fun HomeCardContent(
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(end = 8.dp)
+                modifier = Modifier.padding(end = Spacing.XS)
             )
         }
 
@@ -834,7 +843,7 @@ private fun ManagedBulbCard(
     } else {
         Card(
             modifier = baseModifier,
-            shape = RoundedCornerShape(12.dp),
+            shape = BulbousShapes.compact,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
@@ -854,7 +863,7 @@ private fun ManagedBulbCardContent(
     onMoveHome: () -> Unit
 ) {
     Row(
-        modifier = Modifier.padding(16.dp),
+        modifier = Modifier.padding(Spacing.MD),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
@@ -862,11 +871,11 @@ private fun ManagedBulbCardContent(
                 .size(10.dp)
                 .clip(CircleShape)
                 .background(
-                    if (bulb.isOnline) Color(0xFF4CAF50)
-                    else Color(0xFF9E9E9E)
+                    if (bulb.isOnline) BulbousTheme.colors.statusOnline
+                    else BulbousTheme.colors.statusOffline
                 )
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Spacing.SM))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -970,13 +979,13 @@ private fun HomeDialog(
         title = title,
         isGlassmorphismEnabled = isGlassmorphismEnabled,
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.SM)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(Res.string.home_name_label)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = BulbousShapes.compact,
                     modifier = Modifier.fillMaxWidth()
                 )
                 
@@ -986,7 +995,7 @@ private fun HomeDialog(
                     label = { Text(stringResource(Res.string.wifi_ssid_label)) },
                     placeholder = { Text(stringResource(Res.string.wifi_ssid_placeholder)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = BulbousShapes.compact,
                     modifier = Modifier.fillMaxWidth(),
                     trailingIcon = {
                         IconButton(onClick = {
@@ -1008,7 +1017,7 @@ private fun HomeDialog(
                     label = { Text(stringResource(Res.string.wifi_bssid_label)) },
                     placeholder = { Text(stringResource(Res.string.wifi_bssid_placeholder)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = BulbousShapes.compact,
                     modifier = Modifier.fillMaxWidth(),
                     trailingIcon = {
                         IconButton(onClick = {
@@ -1064,7 +1073,7 @@ private fun GroupCard(
     } else {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
+            shape = BulbousShapes.card,
             colors = CardDefaults.cardColors(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
@@ -1080,7 +1089,7 @@ private fun GroupCardContent(
     onDelete: () -> Unit
 ) {
     Row(
-        modifier = Modifier.padding(16.dp).fillMaxWidth(),
+        modifier = Modifier.padding(Spacing.MD).fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -1089,7 +1098,7 @@ private fun GroupCardContent(
             tint = MaterialTheme.colorScheme.primary,
             modifier = Modifier.size(24.dp)
         )
-        Spacer(modifier = Modifier.width(12.dp))
+        Spacer(modifier = Modifier.width(Spacing.SM))
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1131,13 +1140,13 @@ private fun GroupDialog(
         title = stringResource(Res.string.new_group),
         isGlassmorphismEnabled = isGlassmorphismEnabled,
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.MD)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text(stringResource(Res.string.group_name_label)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = BulbousShapes.compact,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1161,7 +1170,7 @@ private fun GroupDialog(
                         )
                     } else {
                         LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.XXS),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             items(bulbs) { bulb ->
@@ -1169,13 +1178,13 @@ private fun GroupDialog(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(8.dp))
+                                        .clip(MaterialTheme.shapes.small)
                                         .clickable {
                                             haptic.clickFeedback()
                                             if (isChecked) selectedBulbMacs.remove(bulb.mac)
                                             else selectedBulbMacs.add(bulb.mac)
                                         }
-                                        .padding(vertical = 4.dp, horizontal = 8.dp),
+                                        .padding(vertical = Spacing.XXS, horizontal = Spacing.XS),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Checkbox(
@@ -1186,7 +1195,7 @@ private fun GroupDialog(
                                             else selectedBulbMacs.add(bulb.mac)
                                         }
                                     )
-                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Spacer(modifier = Modifier.width(Spacing.XS))
                                     Text(bulb.displayName, style = MaterialTheme.typography.bodyMedium)
                                 }
                             }
@@ -1202,15 +1211,15 @@ private fun GroupDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.XS)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
                             GroupIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
                             GroupIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
                             GroupIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
                             GroupIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
                             GroupIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
                             GroupIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
@@ -1248,24 +1257,22 @@ private fun GroupIconOption(
     isSelected: Boolean,
     onClick: (BulbIconType) -> Unit
 ) {
-    val backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer 
+    val backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
                          else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    val iconTint = if (isSelected) MaterialTheme.colorScheme.primary 
+    val iconTint = if (isSelected) MaterialTheme.colorScheme.primary
                   else MaterialTheme.colorScheme.onSurfaceVariant
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary 
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary
                      else Color.Transparent
 
-    Box(
+    SquircleIconBox(
         modifier = Modifier
-            .size(56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(backgroundColor)
-            .border(2.dp, borderColor, RoundedCornerShape(16.dp))
-            .clickable { 
+            .border(2.dp, borderColor, BulbousShapes.squircle)
+            .clickable {
                 haptic.lightFeedback()
-                onClick(iconType) 
+                onClick(iconType)
             },
-        contentAlignment = Alignment.Center
+        size = 56.dp,
+        containerColor = backgroundColor
     ) {
         Icon(
             painter = getGroupIconPainter(iconType),
@@ -1300,7 +1307,7 @@ private fun SetupBulbItem(
     } else {
         Card(
             modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
+            shape = BulbousShapes.compact,
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
         ) {
             SetupBulbItemContent(bulb, onAction, onFlash)
@@ -1315,7 +1322,7 @@ private fun SetupBulbItemContent(
     onFlash: () -> Unit
 ) {
     Row(
-        modifier = Modifier.padding(16.dp),
+        modifier = Modifier.padding(Spacing.MD),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -1344,14 +1351,14 @@ private fun SetupBulbItemContent(
             )
         }
         
-        Spacer(modifier = Modifier.width(8.dp))
-        
+        Spacer(modifier = Modifier.width(Spacing.XS))
+
         Button(
-            onClick = { 
+            onClick = {
                 haptic.clickFeedback()
-                onAction() 
+                onAction()
             },
-            shape = RoundedCornerShape(8.dp)
+            shape = BulbousShapes.pill
         ) {
             Text(stringResource(Res.string.add))
         }
@@ -1375,17 +1382,17 @@ fun AddBulbDialog(
         title = stringResource(Res.string.add_bulb),
         isGlassmorphismEnabled = isGlassmorphismEnabled,
         content = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.MD)) {
                 Button(
                     onClick = {
                         haptic.clickFeedback()
                         onFlash()
                     },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = BulbousShapes.pill
                 ) {
                     Icon(Icons.Default.Lightbulb, contentDescription = null)
-                    Spacer(modifier = Modifier.width(8.dp))
+                    Spacer(modifier = Modifier.width(Spacing.XS))
                     Text(stringResource(Res.string.flash_bulb))
                 }
 
@@ -1394,7 +1401,7 @@ fun AddBulbDialog(
                     onValueChange = { name = it },
                     label = { Text(stringResource(Res.string.bulb_name_label)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
+                    shape = BulbousShapes.compact,
                     modifier = Modifier.fillMaxWidth()
                 )
 
@@ -1406,15 +1413,15 @@ fun AddBulbDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.XS)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
                             GroupIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
                             GroupIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
                             GroupIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
                             GroupIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
                             GroupIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
                             GroupIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
@@ -1449,21 +1456,17 @@ fun AddBulbDialog(
 @Composable
 fun ReorderDialog(
     items: List<WizBulb>,
+    isGlassmorphismEnabled: Boolean = true,
     onConfirm: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
     val mutableItems = remember { mutableStateListOf<WizBulb>().apply { addAll(items) } }
 
-    AlertDialog(
+    OneUiDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Text(
-                stringResource(Res.string.reorder_bulbs),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold
-            )
-        },
-        text = {
+        title = stringResource(Res.string.reorder_bulbs),
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
+        content = {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1478,19 +1481,19 @@ fun ReorderDialog(
                     )
                 } else {
                     LazyColumn(
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.XS),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         itemsIndexed(mutableItems) { index, item ->
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(12.dp),
+                                shape = BulbousShapes.compact,
                                 colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                                 )
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(12.dp).fillMaxWidth(),
+                                    modifier = Modifier.padding(Spacing.SM).fillMaxWidth(),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
@@ -1499,7 +1502,7 @@ fun ReorderDialog(
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(12.dp))
+                                    Spacer(modifier = Modifier.width(Spacing.SM))
                                     Text(
                                         text = item.displayName,
                                         style = MaterialTheme.typography.bodyMedium,
@@ -1567,17 +1570,17 @@ private fun OneUiSegmentedTabRow(
     onTabSelected: (Int) -> Unit
 ) {
     val isDark = isSystemInDarkTheme()
-    val containerBg = if (isDark) Color(0xFF2A2A2A) else Color(0xFFEBEBEB)
+    val containerBg = MaterialTheme.colorScheme.surfaceContainerHigh
     val activePillBg = MaterialTheme.colorScheme.primary
-    
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = Spacing.MD, vertical = Spacing.XS)
             .height(52.dp)
-            .clip(CircleShape)
+            .clip(BulbousShapes.pill)
             .background(containerBg)
-            .padding(4.dp),
+            .padding(Spacing.XXS),
         contentAlignment = Alignment.CenterStart
     ) {
         Row(
@@ -1585,12 +1588,17 @@ private fun OneUiSegmentedTabRow(
         ) {
             tabs.forEachIndexed { index, title ->
                 val isSelected = selectedTabIndex == index
+                val segmentColor by animateColorAsState(
+                    targetValue = if (isSelected) activePillBg else Color.Transparent,
+                    animationSpec = tween(150),
+                    label = "segmentColor"
+                )
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(CircleShape)
-                        .background(if (isSelected) activePillBg else Color.Transparent)
+                        .clip(BulbousShapes.pill)
+                        .background(segmentColor)
                         .clickable {
                             haptic.clickFeedback()
                             onTabSelected(index)

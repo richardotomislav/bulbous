@@ -4,9 +4,12 @@ title: Shared BulbousSwitch, BulbousSlider, squircle icon container
 intent: design-system-foundation
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [amber-glow-theme-tokens]
+status: completed
+depends_on:
+  - amber-glow-theme-tokens
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-025
+completed_at: 2026-07-06T10:47:41.811Z
 ---
 
 # Work Item: Shared BulbousSwitch, BulbousSlider, squircle icon container

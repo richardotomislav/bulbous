@@ -13,7 +13,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
@@ -21,8 +20,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -43,9 +40,15 @@ import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.groups
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.ui.components.BulbCard
+import com.rtapps.bulbous.ui.components.BrightnessSliderControl
+import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.GroupCardCompact
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.ColorWheel
+import com.rtapps.bulbous.ui.components.SquircleIconBox
+import com.rtapps.bulbous.ui.components.SquircleIconBoxSize
+import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import androidx.compose.runtime.mutableIntStateOf
 import kotlinx.coroutines.launch
@@ -214,7 +217,7 @@ fun BulbListScreen(
                     },
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(20.dp)
+                    shape = BulbousShapes.pill
                 ) {
                     Icon(Icons.Filled.Add, contentDescription = null)
                 }
@@ -253,8 +256,8 @@ fun BulbListScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = 32.dp, start = 16.dp, end = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp)
+                    contentPadding = PaddingValues(bottom = Spacing.XL, start = Spacing.MD, end = Spacing.MD),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.MD)
                 ) {
                     item {
                         GlobalControlsCard(
@@ -272,20 +275,20 @@ fun BulbListScreen(
                                 text = stringResource(Res.string.groups),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.XXS)
                             )
                         }
-                        
+
                         val rows = groupBulbs.chunked(2)
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = BulbousShapes.card,
                                 colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                                 )
                             ) {
-                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                                     rows.forEachIndexed { rowIndex, rowGroups ->
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
@@ -322,19 +325,19 @@ fun BulbListScreen(
                                 text = stringResource(Res.string.my_bulbs),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = 8.dp, bottom = 4.dp)
+                                modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.XXS)
                             )
                         }
 
                         item {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = BulbousShapes.card,
                                 colors = CardDefaults.cardColors(
                                     containerColor = MaterialTheme.colorScheme.surfaceContainer
                                 )
                             ) {
-                                Column(modifier = Modifier.padding(vertical = 8.dp)) {
+                                Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                                     physicalBulbs.forEachIndexed { index, bulb ->
                                         BulbCard(
                                             bulb = bulb,
@@ -348,7 +351,7 @@ fun BulbListScreen(
                                         )
                                         if (index < physicalBulbs.size - 1) {
                                             HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = 16.dp),
+                                                modifier = Modifier.padding(horizontal = Spacing.MD),
                                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                                             )
                                         }
@@ -357,7 +360,7 @@ fun BulbListScreen(
                             }
                         }
                     }
-                    
+
                     item { Spacer(modifier = Modifier.height(80.dp)) }
                 }
             }
@@ -401,12 +404,12 @@ private fun GlobalControlsCard(
 
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = BulbousShapes.card,
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
         )
     ) {
-        Column(modifier = Modifier.padding(24.dp)) {
+        Column(modifier = Modifier.padding(Spacing.LG)) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -417,59 +420,32 @@ private fun GlobalControlsCard(
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
-                
-                Switch(
+
+                BulbousSwitch(
                     checked = anyOn,
                     onCheckedChange = { onGlobalToggleAll() },
-                    colors = SwitchDefaults.colors(
-                        checkedThumbColor = MaterialTheme.colorScheme.primary,
-                        checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
-                    )
+                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
                 )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(Spacing.LG))
 
             // Brightness
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Default.Brightness6, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(Spacing.XS))
                 Text(text = stringResource(Res.string.brightness), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
                 Spacer(modifier = Modifier.weight(1f))
                 Text(text = "${localGlobalBrightness}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             }
-            Slider(
-                value = localGlobalBrightness.toFloat(),
-                onValueChange = { value ->
-                    val newValue = value.toInt()
-                    if (localGlobalBrightness != newValue) {
-                        haptic.lightFeedback()
-                    }
+            BrightnessSliderControl(
+                value = localGlobalBrightness,
+                onChange = { newValue ->
                     localGlobalBrightness = newValue
                     onGlobalBrightnessChange(newValue)
                 },
-                valueRange = 10f..100f,
                 interactionSource = brightnessInteractionSource,
-                modifier = Modifier.fillMaxWidth(),
-                thumb = {
-                    Box(
-                        modifier = Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.surface)
-                            .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape)
-                    )
-                },
-                track = { sliderState ->
-                    SliderDefaults.Track(
-                        sliderState = sliderState,
-                        modifier = Modifier.height(4.dp),
-                        colors = SliderDefaults.colors(
-                            activeTrackColor = MaterialTheme.colorScheme.primary,
-                            inactiveTrackColor = if (isSystemInDarkTheme()) Color(0xFF3A3A3A) else Color(0xFFC7C7CB)
-                        )
-                    )
-                }
+                modifier = Modifier.fillMaxWidth()
             )
 
         }
@@ -496,15 +472,15 @@ private fun EmptyState(onSetupClick: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
-        Box(
-            modifier = Modifier.size(120.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
+        SquircleIconBox(
+            size = 120.dp,
+            containerColor = MaterialTheme.colorScheme.primaryContainer
         ) {
             Icon(Icons.Default.Lightbulb, contentDescription = null, modifier = Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Spacer(modifier = Modifier.height(32.dp))
         Text(stringResource(Res.string.no_bulbs_found), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black)
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(Spacing.XS))
         Text(
             stringResource(Res.string.no_bulbs_found_description),
             style = MaterialTheme.typography.bodyLarge,
@@ -515,10 +491,10 @@ private fun EmptyState(onSetupClick: () -> Unit) {
         Button(
             onClick = { onSetupClick() },
             modifier = Modifier.fillMaxWidth().height(56.dp),
-            shape = RoundedCornerShape(16.dp)
+            shape = BulbousShapes.pill
         ) {
             Icon(Icons.Default.Add, contentDescription = null)
-            Spacer(modifier = Modifier.width(8.dp))
+            Spacer(modifier = Modifier.width(Spacing.XS))
             Text(stringResource(Res.string.add_first_bulb))
         }
     }

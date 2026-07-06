@@ -10,13 +10,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.rtapps.bulbous.ui.components.LocalHazeState
 import com.rtapps.bulbous.ui.screens.BulbControlScreen
 import com.rtapps.bulbous.ui.screens.BulbListScreen
 import com.rtapps.bulbous.ui.screens.OnboardingScreen
@@ -34,6 +34,8 @@ import com.rtapps.bulbous.ui.screens.SettingsScreen
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
+import dev.chrisbanes.haze.hazeSource
+import dev.chrisbanes.haze.rememberHazeState
 
 /**
  * Root composable for the WiZ Controller app.
@@ -88,39 +90,20 @@ fun App(
             viewModel.updateSettings(settings.copy(isInOnboarding = true))
         }
 
-        val backgroundModifier = if (settings.isGlassmorphismEnabled) {
-            val isDark = isDarkTheme
-            // Subtle glowing orb gradients in corners matching the One UI 8.5 organic style
-            val primaryAccent = if (isDark) Color(0x1A3478F6) else Color(0x0A3478F6) // Accent Blue (10% in dark, 4% in light)
-            val secondaryAccent = if (isDark) Color(0x1500BCD4) else Color(0x0800BCD4) // Accent Teal (8% in dark, 3% in light)
-            val baseBg = MaterialTheme.colorScheme.background
-            Modifier
-                .fillMaxSize()
-                .drawWithCache {
-                    val brush1 = androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(primaryAccent, Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(size.width * 0.85f, size.height * 0.15f),
-                        radius = size.width * 0.9f
-                    )
-                    val brush2 = androidx.compose.ui.graphics.Brush.radialGradient(
-                        colors = listOf(secondaryAccent, Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(size.width * 0.15f, size.height * 0.85f),
-                        radius = size.width * 0.9f
-                    )
-                    onDrawBehind {
-                        drawRect(baseBg)
-                        drawRect(brush = brush1)
-                        drawRect(brush = brush2)
-                    }
-                }
-        } else {
-            Modifier
+        // Main content is a plain flat background — NO ambient gradient wash here.
+        // Glassmorphism is scoped to dialogs only (design spec: "glass only on dialogs
+        // and contextual menus, never on main content containers"). The
+        // `isGlassmorphismEnabled` setting now controls only dialog blur intensity
+        // (on = real backdrop blur, off = flat translucent fallback) via [LocalHazeState]
+        // and `OneUiDialog`'s use of it below.
+        val hazeState = rememberHazeState(blurEnabled = settings.isGlassmorphismEnabled)
+
+        CompositionLocalProvider(LocalHazeState provides hazeState) {
+        Box(
+            modifier = Modifier
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
-        }
-
-        Box(
-            modifier = backgroundModifier
+                .hazeSource(state = hazeState)
         ) {
             if (isInitializing) {
                 // Show a simple loading indicator or splash during initial load
@@ -233,8 +216,6 @@ fun App(
                 }
             }
         }
+        }
     }
 }
-
-
-

@@ -1,8 +1,9 @@
 ---
 id: design-system-foundation
 title: Calm+Glow Design System Foundation
-status: in_progress
+status: completed
 created: 2026-07-05T12:00:00Z
+completed_at: 2026-07-06T11:10:08.189Z
 ---
 
 # Intent: Calm+Glow Design System Foundation
