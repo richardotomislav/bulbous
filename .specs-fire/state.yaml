@@ -426,7 +426,7 @@ intents:
         completed_at: 2026-05-28T20:21:05.769Z
   - id: workspace-hygiene
     title: Workspace Hygiene & FIRE Standards
-    status: in_progress
+    status: completed
     work_items:
       - id: create-fire-standards
         title: Create FIRE standards documents
@@ -446,7 +446,7 @@ intents:
         completed_at: 2026-07-05T16:07:32.852Z
   - id: architecture-detox
     title: Architecture Detox — Koin DI, Repository Decomposition, Dedup
-    status: in_progress
+    status: completed
     work_items:
       - id: protocol-test-harness
         title: Add commonTest harness for protocol and repository
@@ -512,7 +512,7 @@ intents:
         completed_at: 2026-07-05T16:07:32.852Z
   - id: design-system-foundation
     title: Calm+Glow Design System Foundation
-    status: in_progress
+    status: completed
     work_items:
       - id: amber-glow-theme-tokens
         title: Amber Calm+Glow theme tokens (color, shape, type)
@@ -552,7 +552,7 @@ intents:
         completed_at: 2026-07-06T11:10:08.143Z
   - id: screen-redesign-calm-glow
     title: Screen Redesign — Calm Layout + Glow Navigation
-    status: in_progress
+    status: completed
     work_items:
       - id: floating-pill-navigation
         title: Floating frosted pill bottom navigation
