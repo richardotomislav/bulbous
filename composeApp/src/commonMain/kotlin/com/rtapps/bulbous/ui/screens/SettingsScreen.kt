@@ -29,7 +29,9 @@ fun SettingsScreen(
     onGlassmorphismEnabledChange: (Boolean) -> Unit,
     isHapticFeedbackEnabled: Boolean,
     onHapticFeedbackEnabledChange: (Boolean) -> Unit,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    pillNavConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection? = null
 ) {
     val darkTheme by themeViewModel.darkTheme.collectAsState()
     val followSystem by themeViewModel.followSystem.collectAsState()
@@ -38,7 +40,9 @@ fun SettingsScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
         topBar = {
             LargeTopAppBar(
                 title = {
@@ -175,7 +179,7 @@ fun SettingsScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(40.dp))
+            Spacer(modifier = Modifier.height(40.dp + bottomContentPadding))
         }
 
         if (showResetDialog) {

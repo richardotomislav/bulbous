@@ -606,7 +606,69 @@ intents:
         mode: autopilot
         depends_on: []
 runs:
-  active: []
+  active:
+    - id: run-wiz-v3-jetpackcompose-026
+      scope: batch
+      work_items:
+        - id: floating-pill-navigation
+          intent: screen-redesign-calm-glow
+          mode: validate
+          status: completed
+          current_phase: review
+          checkpoint_state: approved
+          current_checkpoint: plan
+          completed_at: 2026-07-06T12:13:13.097Z
+        - id: redesign-bulb-list-calm
+          intent: screen-redesign-calm-glow
+          mode: confirm
+          status: in_progress
+          current_phase: plan
+          checkpoint_state: none
+          current_checkpoint: plan
+        - id: scene-tile-grid
+          intent: screen-redesign-calm-glow
+          mode: confirm
+          status: pending
+          current_phase: null
+          checkpoint_state: none
+          current_checkpoint: null
+        - id: redesign-bulb-control-calm
+          intent: screen-redesign-calm-glow
+          mode: confirm
+          status: pending
+          current_phase: null
+          checkpoint_state: none
+          current_checkpoint: null
+        - id: fix-manage-screen-overflow-split
+          intent: screen-redesign-calm-glow
+          mode: confirm
+          status: pending
+          current_phase: null
+          checkpoint_state: none
+          current_checkpoint: null
+        - id: redesign-settings-calm
+          intent: screen-redesign-calm-glow
+          mode: autopilot
+          status: pending
+          current_phase: null
+          checkpoint_state: none
+          current_checkpoint: null
+        - id: redesign-onboarding-scanning-calm
+          intent: screen-redesign-calm-glow
+          mode: confirm
+          status: pending
+          current_phase: null
+          checkpoint_state: none
+          current_checkpoint: null
+        - id: complete-spanish-localization
+          intent: screen-redesign-calm-glow
+          mode: autopilot
+          status: pending
+          current_phase: null
+          checkpoint_state: none
+          current_checkpoint: null
+      current_item: redesign-bulb-list-calm
+      started: 2026-07-06T11:27:56.992Z
   completed:
     - id: run-wiz-v3-jetpackcompose-001
       scope: wide

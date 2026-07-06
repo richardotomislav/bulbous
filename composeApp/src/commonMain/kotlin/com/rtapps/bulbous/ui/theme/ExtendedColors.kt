@@ -23,7 +23,8 @@ class ExtendedColors(
     val accentWeak: Color,
     val glow: Color,
     val statusOnline: Color,
-    val statusOffline: Color
+    val statusOffline: Color,
+    val glassFill: Color
 )
 
 val LightExtendedColors = ExtendedColors(
@@ -36,7 +37,8 @@ val LightExtendedColors = ExtendedColors(
     accentWeak = Color(0x1FFF8A00), // rgba(255,138,0,0.12)
     glow = Color(0x2EFF8A00), // rgba(255,138,0,0.18)
     statusOnline = Color(0xFF4CAF50), // calm green
-    statusOffline = Color(0xFF9E9E9E) // neutral gray
+    statusOffline = Color(0xFF9E9E9E), // neutral gray
+    glassFill = Color(0xBFF0EBF5) // frosted dialog/nav fill, ~75% opaque
 )
 
 val DarkExtendedColors = ExtendedColors(
@@ -49,7 +51,8 @@ val DarkExtendedColors = ExtendedColors(
     accentWeak = Color(0x29FF9D2E), // rgba(255,157,46,0.16)
     glow = Color(0x4DFF9D2E), // rgba(255,157,46,0.30)
     statusOnline = Color(0xFF66BB6A), // slightly brighter green for dark surfaces
-    statusOffline = Color(0xFF9E9E9E) // neutral gray, same in both themes
+    statusOffline = Color(0xFF9E9E9E), // neutral gray, same in both themes
+    glassFill = Color(0xCC1C1C1C) // frosted dialog/nav fill, ~80% opaque
 )
 
 val LocalExtendedColors: ProvidableCompositionLocal<ExtendedColors> =

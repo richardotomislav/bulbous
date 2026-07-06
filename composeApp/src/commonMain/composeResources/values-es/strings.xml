@@ -118,4 +118,9 @@
     <string name="tab_add_bulbs">Añadir bombillas</string>
     <string name="bulbs_found_count">Se encontraron %s bombillas</string>
     <string name="error_flash_bulb_failed">Error al hacer parpadear la bombilla: %s</string>
+
+    <!-- Floating pill navigation -->
+    <string name="nav_lights">Luces</string>
+    <string name="nav_manage">Gestionar</string>
+    <string name="nav_settings">Ajustes</string>
 </resources>

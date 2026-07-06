@@ -69,7 +69,7 @@ fun OneUiDialog(
         // Translucent surface tint the blur (or the flat fallback) sits under.
         // Alphas match the pre-existing "current alphas fine" values from the work item.
         val surfaceTint = if (isGlassmorphismEnabled) {
-            if (isDark) Color(0xCC1C1C1C) else Color(0xBFF0EBF5)
+            BulbousTheme.colors.glassFill
         } else {
             MaterialTheme.colorScheme.surface
         }

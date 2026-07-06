@@ -62,7 +62,9 @@ fun BulbListScreen(
     onBulbClick: (WizBulb) -> Unit,
     onSettingsClick: () -> Unit,
     onSetupClick: () -> Unit,
-    onManageClick: () -> Unit
+    onManageClick: () -> Unit,
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    pillNavConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection? = null
 ) {
     val rawBulbs by viewModel.homeFilteredBulbs.collectAsState()
     val settings by viewModel.repository.settings.collectAsState()
@@ -110,7 +112,9 @@ fun BulbListScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
         topBar = {
             MediumTopAppBar(
                 title = {
@@ -256,7 +260,7 @@ fun BulbListScreen(
             } else {
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = Spacing.XL, start = Spacing.MD, end = Spacing.MD),
+                    contentPadding = PaddingValues(bottom = Spacing.XL + bottomContentPadding, start = Spacing.MD, end = Spacing.MD),
                     verticalArrangement = Arrangement.spacedBy(Spacing.MD)
                 ) {
                     item {

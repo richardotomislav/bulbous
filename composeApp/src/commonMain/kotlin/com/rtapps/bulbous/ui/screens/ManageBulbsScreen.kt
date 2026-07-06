@@ -55,7 +55,9 @@ import bulbous.composeapp.generated.resources.*
 fun ManageBulbsScreen(
     viewModel: BulbViewModel,
     startOnAddTab: Boolean = false,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
+    pillNavConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection? = null
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
     val physicalBulbs = remember(bulbs) { bulbs.physical() }
@@ -85,7 +87,9 @@ fun ManageBulbsScreen(
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
         topBar = {
             MediumTopAppBar(
                 title = { 
@@ -147,7 +151,7 @@ fun ManageBulbsScreen(
                         .fillMaxSize()
                         .padding(horizontal = Spacing.MD),
                     verticalArrangement = Arrangement.spacedBy(Spacing.MD),
-                    contentPadding = PaddingValues(vertical = Spacing.MD)
+                    contentPadding = PaddingValues(top = Spacing.MD, bottom = Spacing.MD + bottomContentPadding)
                 ) {
                     item {
                         Row(
@@ -382,7 +386,7 @@ fun ManageBulbsScreen(
                         .fillMaxSize()
                         .padding(horizontal = Spacing.MD),
                     verticalArrangement = Arrangement.spacedBy(Spacing.MD),
-                    contentPadding = PaddingValues(vertical = Spacing.MD)
+                    contentPadding = PaddingValues(top = Spacing.MD, bottom = Spacing.MD + bottomContentPadding)
                 ) {
                     item {
                         SectionLabel(stringResource(Res.string.manual_add), Icons.Default.Add)
