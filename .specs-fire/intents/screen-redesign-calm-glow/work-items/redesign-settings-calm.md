@@ -4,9 +4,12 @@ title: Redesign Settings screen (Calm)
 intent: screen-redesign-calm-glow
 complexity: low
 mode: autopilot
-status: pending
-depends_on: [floating-pill-navigation]
+status: completed
+depends_on:
+  - floating-pill-navigation
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-026
+completed_at: 2026-07-06T22:25:28.188Z
 ---
 
 # Work Item: Redesign Settings screen (Calm)

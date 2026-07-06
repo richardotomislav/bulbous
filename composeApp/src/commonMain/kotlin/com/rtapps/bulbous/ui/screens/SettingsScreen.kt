@@ -1,10 +1,8 @@
 package com.rtapps.bulbous.ui.screens
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -12,11 +10,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import com.rtapps.bulbous.ui.components.BulbousSwitch
+import com.rtapps.bulbous.ui.components.CollapsingHeader
+import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
 import com.rtapps.bulbous.ui.components.OneUiAlertDialog
 import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
@@ -37,149 +37,146 @@ fun SettingsScreen(
     val followSystem by themeViewModel.followSystem.collectAsState()
     var showResetDialog by remember { mutableStateOf(false) }
 
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
 
     Scaffold(
         modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
             .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
-        topBar = {
-            LargeTopAppBar(
-                title = {
-                    val isCollapsed = LocalTextStyle.current.fontSize.let { it.isSp && it.value < 24f }
-                    Text(
-                        text = stringResource(Res.string.settings),
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(start = if (isCollapsed) 0.dp else 12.dp)
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back)
-                        )
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.largeTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState())
                 .padding(innerPadding)
-                .padding(horizontal = Spacing.MD)
         ) {
-            // Content starts below the LargeTopAppBar area.
-            // Scaffold innerPadding already handles the top offset.
-
-            Text(
-                text = stringResource(Res.string.appearance),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = Spacing.MD, top = Spacing.MD, bottom = Spacing.XS)
-            )
-
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = BulbousShapes.card,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+            CollapsingHeader(
+                title = stringResource(Res.string.settings),
+                listState = listState
             ) {
-                Column {
-                    SettingsItem(
-                        title = stringResource(Res.string.dark_theme),
-                        subtitle = if (darkTheme) stringResource(Res.string.dark_mode_enabled) else stringResource(Res.string.light_mode_enabled),
-                        trailing = {
-                            BulbousSwitch(
-                                checked = darkTheme,
-                                onCheckedChange = { themeViewModel.toggleTheme() },
-                                enabled = !followSystem
-                            )
-                        }
-                    )
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = Spacing.MD,
+                        end = Spacing.MD,
+                        bottom = Spacing.XL + bottomContentPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.MD)
+                ) {
+                    item {
+                        CollapsingHeaderTitle(
+                            title = stringResource(Res.string.settings)
+                        )
+                    }
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                    item {
+                        Text(
+                            text = stringResource(Res.string.appearance),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = BulbousTheme.colors.ink2,
+                            modifier = Modifier.padding(top = Spacing.MD, bottom = Spacing.XS)
+                        )
+                    }
 
-                    SettingsItem(
-                        title = stringResource(Res.string.follow_system_theme),
-                        subtitle = stringResource(Res.string.follow_system_theme_description),
-                        trailing = {
-                            BulbousSwitch(
-                                checked = followSystem,
-                                onCheckedChange = { themeViewModel.setFollowSystem(it) }
-                            )
-                        }
-                    )
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = BulbousShapes.card,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                        ) {
+                            Column {
+                                SettingsItem(
+                                    title = stringResource(Res.string.dark_theme),
+                                    subtitle = if (darkTheme) stringResource(Res.string.dark_mode_enabled) else stringResource(Res.string.light_mode_enabled),
+                                    trailing = {
+                                        BulbousSwitch(
+                                            checked = darkTheme,
+                                            onCheckedChange = { themeViewModel.toggleTheme() },
+                                            enabled = !followSystem
+                                        )
+                                    }
+                                )
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
-                    SettingsItem(
-                        title = stringResource(Res.string.glassmorphism),
-                        subtitle = stringResource(Res.string.glassmorphism_description),
-                        trailing = {
-                            BulbousSwitch(
-                                checked = isGlassmorphismEnabled,
-                                onCheckedChange = onGlassmorphismEnabledChange
-                            )
-                        }
-                    )
+                                SettingsItem(
+                                    title = stringResource(Res.string.follow_system_theme),
+                                    subtitle = stringResource(Res.string.follow_system_theme_description),
+                                    trailing = {
+                                        BulbousSwitch(
+                                            checked = followSystem,
+                                            onCheckedChange = { themeViewModel.setFollowSystem(it) }
+                                        )
+                                    }
+                                )
 
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
-                    SettingsItem(
-                        title = stringResource(Res.string.haptic_feedback),
-                        subtitle = stringResource(Res.string.haptic_feedback_description),
-                        trailing = {
-                            BulbousSwitch(
-                                checked = isHapticFeedbackEnabled,
-                                onCheckedChange = onHapticFeedbackEnabledChange
-                            )
-                        }
-                    )
-                }
-            }
+                                SettingsItem(
+                                    title = stringResource(Res.string.glassmorphism),
+                                    subtitle = stringResource(Res.string.glassmorphism_description),
+                                    trailing = {
+                                        BulbousSwitch(
+                                            checked = isGlassmorphismEnabled,
+                                            onCheckedChange = onGlassmorphismEnabledChange
+                                        )
+                                    }
+                                )
 
-            Text(
-                text = stringResource(Res.string.about),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.padding(start = Spacing.MD, top = Spacing.LG, bottom = Spacing.XS)
-            )
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
 
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = BulbousShapes.card,
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-            ) {
-                Column {
-                    SettingsItem(
-                        title = stringResource(Res.string.app_version),
-                        subtitle = "1.0.0",
-                        trailing = null
-                    )
-
-                    HorizontalDivider(modifier = Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                    SettingsItem(
-                        title = stringResource(Res.string.reset_settings),
-                        subtitle = stringResource(Res.string.reset_settings_description),
-                        trailing = {
-                            TextButton(onClick = { showResetDialog = true }) {
-                                Text(stringResource(Res.string.reset))
+                                SettingsItem(
+                                    title = stringResource(Res.string.haptic_feedback),
+                                    subtitle = stringResource(Res.string.haptic_feedback_description),
+                                    trailing = {
+                                        BulbousSwitch(
+                                            checked = isHapticFeedbackEnabled,
+                                            onCheckedChange = onHapticFeedbackEnabledChange
+                                        )
+                                    }
+                                )
                             }
                         }
-                    )
+                    }
+
+                    item {
+                        Text(
+                            text = stringResource(Res.string.about),
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                            color = BulbousTheme.colors.ink2,
+                            modifier = Modifier.padding(top = Spacing.LG, bottom = Spacing.XS)
+                        )
+                    }
+
+                    item {
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = BulbousShapes.card,
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                        ) {
+                            Column {
+                                SettingsItem(
+                                    title = stringResource(Res.string.app_version),
+                                    subtitle = "1.0.0",
+                                    trailing = null
+                                )
+
+                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
+
+                                SettingsItem(
+                                    title = stringResource(Res.string.reset_settings),
+                                    subtitle = stringResource(Res.string.reset_settings_description),
+                                    trailing = {
+                                        TextButton(onClick = { showResetDialog = true }) {
+                                            Text(stringResource(Res.string.reset))
+                                        }
+                                    }
+                                )
+                            }
+                        }
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(40.dp + bottomContentPadding))
         }
 
         if (showResetDialog) {

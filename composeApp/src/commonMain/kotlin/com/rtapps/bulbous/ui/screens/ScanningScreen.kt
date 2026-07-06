@@ -6,25 +6,24 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Lightbulb
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.ui.components.RenameDialog
+import com.rtapps.bulbous.ui.components.SquircleIconBox
+import com.rtapps.bulbous.ui.components.SquircleIconBoxSize
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -42,17 +41,11 @@ fun ScanningScreen(
     val settings by viewModel.repository.settings.collectAsState()
 
     val listState = rememberLazyListState()
+    var showDebugLog by remember { mutableStateOf(false) }
 
     // Start discovery when entering the screen
     LaunchedEffect(Unit) {
         viewModel.startDeepScan()
-    }
-
-    // Auto-scroll logs to bottom
-    LaunchedEffect(logs.size) {
-        if (logs.isNotEmpty()) {
-            listState.animateScrollToItem(logs.size - 1)
-        }
     }
 
     Surface(
@@ -60,91 +53,107 @@ fun ScanningScreen(
         color = MaterialTheme.colorScheme.background
     ) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxSize()
         ) {
-            Spacer(modifier = Modifier.height(32.dp))
-
-            Text(
-                text = stringResource(Res.string.discovery_progress),
-                style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = if (isDiscovering && currentIp != null)
-                    stringResource(Res.string.scanning_with_ip, currentIp!!)
-                else if (isDiscovering)
-                    stringResource(Res.string.scanning_network)
-                else
-                    stringResource(Res.string.discovery_complete),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.primary,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Progress Indicator
-            Box(
-                modifier = Modifier.size(80.dp),
-                contentAlignment = Alignment.Center
+            Column(
+                modifier = Modifier
+                    .padding(24.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                if (isDiscovering) {
-                    CircularProgressIndicator(
-                        modifier = Modifier.fillMaxSize(),
-                        strokeWidth = 6.dp
-                    )
-                    Icon(
-                        Icons.Default.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                } else {
-                    Icon(
-                        Icons.Default.CheckCircle,
-                        contentDescription = null,
-                        modifier = Modifier.size(64.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
-                }
+                Text(
+                    text = stringResource(Res.string.discovery_progress),
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    textAlign = TextAlign.Center
+                )
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Text(
+                    text = if (isDiscovering && currentIp != null)
+                        stringResource(Res.string.scanning_with_ip, currentIp!!)
+                    else if (isDiscovering)
+                        stringResource(Res.string.scanning_network)
+                    else
+                        stringResource(Res.string.discovery_complete),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = BulbousTheme.colors.ink2,
+                    fontWeight = FontWeight.Medium
+                )
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(4.dp)
+                        .clip(BulbousShapes.pill),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
+                )
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            // Log Terminal or Discovered Bulb List
-            Box(
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                    .padding(12.dp)
+                    .padding(horizontal = 24.dp)
             ) {
                 if (isDiscovering) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier.fillMaxSize()
-                    ) {
-                        items(logs) { log ->
+                    if (showDebugLog && logs.isNotEmpty()) {
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 12.dp),
+                            shape = BulbousShapes.card,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f)
+                            )
+                        ) {
+                            LazyColumn(
+                                state = listState,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 120.dp)
+                                    .padding(12.dp)
+                            ) {
+                                items(logs) { log ->
+                                    Text(
+                                        text = log,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = BulbousTheme.colors.ink3,
+                                        modifier = Modifier.padding(vertical = 2.dp)
+                                    )
+                                }
+                            }
+                        }
+
+                        TextButton(
+                            onClick = { showDebugLog = false },
+                            modifier = Modifier.align(Alignment.CenterHorizontally)
+                        ) {
                             Text(
-                                text = log,
-                                style = MaterialTheme.typography.bodySmall.copy(
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 12.sp
-                                ),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(vertical = 2.dp)
+                                text = stringResource(Res.string.show_debug_details),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    } else {
+                        TextButton(
+                            onClick = { showDebugLog = true },
+                            modifier = Modifier
+                                .align(Alignment.CenterHorizontally)
+                                .padding(vertical = 16.dp)
+                        ) {
+                            Text(
+                                text = stringResource(Res.string.show_debug_details),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
                     }
                 } else {
-                    // Show discovered bulbs list so the user can rename/flash them before finishing
                     if (bulbs.isEmpty()) {
                         Box(
                             modifier = Modifier.fillMaxSize(),
@@ -153,63 +162,89 @@ fun ScanningScreen(
                             Text(
                                 text = stringResource(Res.string.no_bulbs_discovered),
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = BulbousTheme.colors.ink2,
                                 textAlign = TextAlign.Center
                             )
                         }
                     } else {
                         var renamingBulb by remember { mutableStateOf<WizBulb?>(null) }
-                        
+
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             items(bulbs, key = { it.mac }) { bulb ->
-                                Card(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = MaterialTheme.shapes.large,
-                                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                                AnimatedVisibility(
+                                    visible = true,
+                                    enter = slideInVertically() + fadeIn(),
+                                    exit = slideOutVertically() + fadeOut()
                                 ) {
-                                    Row(
-                                        modifier = Modifier.padding(16.dp),
-                                        verticalAlignment = Alignment.CenterVertically
+                                    Card(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        shape = BulbousShapes.card,
+                                        colors = CardDefaults.cardColors(
+                                            containerColor = MaterialTheme.colorScheme.surface
+                                        )
                                     ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(
-                                                text = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
-                                                style = MaterialTheme.typography.bodyLarge,
-                                                fontWeight = FontWeight.Medium
-                                            )
-                                            Text(
-                                                text = "${bulb.ip} • ${bulb.mac}",
-                                                style = MaterialTheme.typography.bodySmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                                            )
-                                        }
-                                        
-                                        IconButton(
-                                            onClick = { 
-                                                haptic.clickFeedback()
-                                                viewModel.flashBulb(bulb.ip)
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(12.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                        ) {
+                                            SquircleIconBox(
+                                                size = SquircleIconBoxSize.Medium,
+                                                containerColor = MaterialTheme.colorScheme.primaryContainer
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Lightbulb,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(24.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
                                             }
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Default.Lightbulb,
-                                                contentDescription = stringResource(Res.string.flash_bulb),
-                                                tint = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                        
-                                        Spacer(modifier = Modifier.width(8.dp))
-                                        
-                                        Button(
-                                            onClick = { 
-                                                haptic.clickFeedback()
-                                                renamingBulb = bulb
-                                            },
-                                            shape = CircleShape
-                                        ) {
-                                            Text(stringResource(Res.string.rename))
+
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
+                                                    style = MaterialTheme.typography.bodyLarge,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = MaterialTheme.colorScheme.onSurface
+                                                )
+                                                Text(
+                                                    text = bulb.ip,
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = BulbousTheme.colors.ink2
+                                                )
+                                            }
+
+                                            IconButton(
+                                                onClick = {
+                                                    haptic.clickFeedback()
+                                                    viewModel.flashBulb(bulb.ip)
+                                                }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Default.Lightbulb,
+                                                    contentDescription = stringResource(Res.string.flash_bulb),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                            }
+
+                                            Button(
+                                                onClick = {
+                                                    haptic.clickFeedback()
+                                                    renamingBulb = bulb
+                                                },
+                                                shape = BulbousShapes.pill,
+                                                modifier = Modifier.height(40.dp),
+                                                contentPadding = PaddingValues(horizontal = 16.dp)
+                                            ) {
+                                                Text(stringResource(Res.string.rename))
+                                            }
                                         }
                                     }
                                 }
@@ -232,45 +267,48 @@ fun ScanningScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Text(
-                text = stringResource(Res.string.bulbs_found_count, bulbs.size.toString()),
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground
-            )
-
-            Spacer(modifier = Modifier.height(24.dp))
-
-            Button(
-                onClick = {
-                    haptic.clickFeedback()
-                    onComplete()
-                },
+            Column(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .height(52.dp),
-                enabled = !isDiscovering || bulbs.isNotEmpty(), // Allow finishing if bulbs found or scan done
-                shape = CircleShape
+                    .padding(24.dp)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = if (isDiscovering) stringResource(Res.string.finish) else stringResource(Res.string.continue_to_app),
+                    text = stringResource(Res.string.bulbs_found_count, bulbs.size.toString()),
                     style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onBackground
                 )
-            }
 
-            if (isDiscovering) {
-                TextButton(
-                    onClick = onComplete,
-                    modifier = Modifier.padding(top = 8.dp)
+                Spacer(modifier = Modifier.height(24.dp))
+
+                Button(
+                    onClick = {
+                        haptic.clickFeedback()
+                        onComplete()
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    enabled = !isDiscovering || bulbs.isNotEmpty(),
+                    shape = BulbousShapes.pill
                 ) {
-                    Text(stringResource(Res.string.skip_onboarding))
+                    Text(
+                        text = if (isDiscovering) stringResource(Res.string.finish) else stringResource(Res.string.continue_to_app),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+
+                if (isDiscovering) {
+                    TextButton(
+                        onClick = onComplete,
+                        modifier = Modifier.padding(top = 8.dp)
+                    ) {
+                        Text(stringResource(Res.string.skip_onboarding))
+                    }
                 }
             }
-
-            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 }

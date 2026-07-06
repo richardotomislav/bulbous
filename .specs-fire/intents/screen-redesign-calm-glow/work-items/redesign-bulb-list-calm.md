@@ -4,9 +4,12 @@ title: Redesign Bulb List screen (Calm)
 intent: screen-redesign-calm-glow
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [floating-pill-navigation]
+status: completed
+depends_on:
+  - floating-pill-navigation
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-026
+completed_at: 2026-07-06T12:51:04.423Z
 ---
 
 # Work Item: Redesign Bulb List screen (Calm)

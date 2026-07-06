@@ -4,9 +4,11 @@ title: Scene picker as gradient tile grid
 intent: screen-redesign-calm-glow
 complexity: medium
 mode: confirm
-status: pending
+status: completed
 depends_on: []
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-026
+completed_at: 2026-07-06T18:23:59.601Z
 ---
 
 # Work Item: Scene picker as gradient tile grid

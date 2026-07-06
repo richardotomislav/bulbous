@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
@@ -42,6 +43,8 @@ import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.ui.components.BulbCard
 import com.rtapps.bulbous.ui.components.BrightnessSliderControl
 import com.rtapps.bulbous.ui.components.BulbousSwitch
+import com.rtapps.bulbous.ui.components.CollapsingHeader
+import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
 import com.rtapps.bulbous.ui.components.GroupCardCompact
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.ColorWheel
@@ -102,129 +105,36 @@ fun BulbListScreen(
         }
     }
 
-    val brightnessInteractionSource = remember { MutableInteractionSource() }
-    val isBrightnessDragged by brightnessInteractionSource.collectIsDraggedAsState()
-    
-    val tempInteractionSource = remember { MutableInteractionSource() }
-    val isTempDragged by tempInteractionSource.collectIsDraggedAsState()
-
-
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val listState = rememberLazyListState()
+    val headerSubtitle = if (bulbs.isNotEmpty()) {
+        stringResource(Res.string.bulbs_active, bulbs.count { it.state }, bulbs.size)
+    } else {
+        stringResource(Res.string.manage_lights_hint)
+    }
 
     Scaffold(
         modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
             .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
-        topBar = {
-            MediumTopAppBar(
-                title = {
-                    val isCollapsed = LocalTextStyle.current.fontSize.let { it.isSp && it.value < 24f }
-                    Column(
-                        modifier = Modifier.fillMaxWidth().clickable { 
-                            haptic.clickFeedback()
-                            onManageClick() 
-                        },
-                        horizontalAlignment = Alignment.Start
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                activeHomeName,
-                                fontWeight = FontWeight.Bold
-                            )
-                            if (!isCollapsed) {
-                                Icon(
-                                    Icons.Default.KeyboardArrowDown,
-                                    contentDescription = null,
-                                    modifier = Modifier.padding(start = 4.dp).size(24.dp),
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                        if (!isCollapsed) {
-                            Text(
-                                text = if (bulbs.isNotEmpty()) stringResource(Res.string.bulbs_active, bulbs.count { it.state }, bulbs.size) 
-                                       else stringResource(Res.string.manage_lights_hint),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(
-                        onClick = { 
-                            haptic.clickFeedback()
-                            viewModel.discover() 
-                        },
-                        enabled = !isDiscovering
-                    ) {
-                        if (isDiscovering) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(24.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
-                            )
-                        } else {
-                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                    
-                    var expanded by remember { mutableStateOf(false) }
-                    IconButton(onClick = { expanded = true }) {
-                        Icon(Icons.Filled.MoreVert, contentDescription = null)
-                    }
-                    DropdownMenu(
-                        expanded = expanded,
-                        onDismissRequest = { expanded = false }
-                    ) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.manage_bulbs)) },
-                            onClick = { expanded = false; onManageClick() },
-                            leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.setup_bulbs)) },
-                            onClick = { expanded = false; onSetupClick() },
-                            leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.settings)) },
-                            onClick = { expanded = false; onSettingsClick() },
-                            leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(Res.string.export_logs)) },
-                            onClick = {
-                                expanded = false
-                                coroutineScope.launch {
-                                    val logsResult = viewModel.getLogsForExport()
-                                    logsResult.onSuccess { exportLogs(it) }
-                                }
-                            },
-                            leadingIcon = { Icon(Icons.Default.History, contentDescription = null) }
-                        )
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-                colors = TopAppBarDefaults.mediumTopAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
         floatingActionButton = {
             if (bulbs.isNotEmpty()) {
-                FloatingActionButton(
-                    onClick = { 
+                ExtendedFloatingActionButton(
+                    text = { Text(stringResource(Res.string.add)) },
+                    icon = { Icon(Icons.Filled.Add, contentDescription = null) },
+                    onClick = {
                         haptic.mediumFeedback()
-                        onSetupClick() 
+                        onSetupClick()
                     },
+                    modifier = Modifier.padding(bottom = bottomContentPadding),
                     containerColor = MaterialTheme.colorScheme.primary,
                     contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = BulbousShapes.pill
-                ) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                }
+                    shape = BulbousShapes.pill,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 0.dp,
+                        pressedElevation = 0.dp,
+                        focusedElevation = 0.dp,
+                        hoveredElevation = 0.dp
+                    )
+                )
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -251,128 +161,206 @@ fun BulbListScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            if (isInitializing) {
-                InitializingState()
-            } else if (bulbs.isEmpty() && !isDiscovering) {
-                EmptyState(onSetupClick)
-            } else if (bulbs.isEmpty() && isDiscovering) {
-                DiscoveringState()
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(bottom = Spacing.XL + bottomContentPadding, start = Spacing.MD, end = Spacing.MD),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.MD)
-                ) {
-                    item {
-                        GlobalControlsCard(
-                            bulbs = bulbs,
-                            onGlobalBrightnessChange = { value ->
-                                viewModel.setGlobalBrightness(value)
-                            },
-                            onGlobalToggleAll = { viewModel.toggleAll() }
-                        )
+            CollapsingHeader(
+                title = activeHomeName,
+                listState = listState,
+                subtitle = headerSubtitle,
+                forceCollapsed = isInitializing || bulbs.isEmpty(),
+                onTitleClick = {
+                    haptic.clickFeedback()
+                    onManageClick()
+                },
+                actions = {
+                    IconButton(
+                        onClick = {
+                            haptic.clickFeedback()
+                            viewModel.discover()
+                        },
+                        enabled = !isDiscovering
+                    ) {
+                        if (isDiscovering) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(24.dp),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        } else {
+                            Icon(Icons.Filled.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        }
                     }
 
-                    if (groupBulbs.isNotEmpty()) {
+                    var expanded by remember { mutableStateOf(false) }
+                    Box {
+                        IconButton(onClick = { expanded = true }) {
+                            Icon(Icons.Filled.MoreVert, contentDescription = null)
+                        }
+                        DropdownMenu(
+                            expanded = expanded,
+                            onDismissRequest = { expanded = false }
+                        ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.manage_bulbs)) },
+                                onClick = { expanded = false; onManageClick() },
+                                leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.setup_bulbs)) },
+                                onClick = { expanded = false; onSetupClick() },
+                                leadingIcon = { Icon(Icons.Default.Add, contentDescription = null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.settings)) },
+                                onClick = { expanded = false; onSettingsClick() },
+                                leadingIcon = { Icon(Icons.Default.Settings, contentDescription = null) }
+                            )
+                            DropdownMenuItem(
+                                text = { Text(stringResource(Res.string.export_logs)) },
+                                onClick = {
+                                    expanded = false
+                                    coroutineScope.launch {
+                                        val logsResult = viewModel.getLogsForExport()
+                                        logsResult.onSuccess { exportLogs(it) }
+                                    }
+                                },
+                                leadingIcon = { Icon(Icons.Default.History, contentDescription = null) }
+                            )
+                        }
+                    }
+                }
+            ) {
+                if (isInitializing) {
+                    InitializingState()
+                } else if (bulbs.isEmpty() && !isDiscovering) {
+                    EmptyState(onSetupClick)
+                } else if (bulbs.isEmpty() && isDiscovering) {
+                    DiscoveringState()
+                } else {
+                    LazyColumn(
+                        state = listState,
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(bottom = Spacing.XL + bottomContentPadding, start = Spacing.MD, end = Spacing.MD),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.MD)
+                    ) {
                         item {
-                            Text(
-                                text = stringResource(Res.string.groups),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.XXS)
+                            CollapsingHeaderTitle(
+                                title = activeHomeName,
+                                subtitle = headerSubtitle,
+                                onClick = {
+                                    haptic.clickFeedback()
+                                    onManageClick()
+                                }
                             )
                         }
 
-                        val rows = groupBulbs.chunked(2)
                         item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = BulbousShapes.card,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                            GlobalControlsCard(
+                                bulbs = bulbs,
+                                onGlobalBrightnessChange = { value ->
+                                    viewModel.setGlobalBrightness(value)
+                                },
+                                onGlobalToggleAll = { viewModel.toggleAll() }
+                            )
+                        }
+
+                        if (groupBulbs.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(Res.string.groups),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.XXS)
                                 )
-                            ) {
-                                Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
-                                    rows.forEachIndexed { rowIndex, rowGroups ->
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceEvenly
-                                        ) {
-                                            rowGroups.forEachIndexed { colIndex, group ->
-                                                GroupCardCompact(
-                                                    group = group,
-                                                    grouped = true,
-                                                    onClick = { onBulbClick(group) },
-                                                    onToggle = { viewModel.toggle(group.mac) },
-                                                    modifier = Modifier.weight(1f)
-                                                )
-                                                if (colIndex < rowGroups.size - 1) {
-                                                    VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                            }
+
+                            val rows = groupBulbs.chunked(2)
+                            item {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = BulbousShapes.card,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    )
+                                ) {
+                                    Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
+                                        rows.forEachIndexed { rowIndex, rowGroups ->
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceEvenly
+                                            ) {
+                                                rowGroups.forEachIndexed { colIndex, group ->
+                                                    GroupCardCompact(
+                                                        group = group,
+                                                        grouped = true,
+                                                        onClick = { onBulbClick(group) },
+                                                        onToggle = { viewModel.toggle(group.mac) },
+                                                        modifier = Modifier.weight(1f)
+                                                    )
+                                                    if (colIndex < rowGroups.size - 1) {
+                                                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                                                    }
+                                                }
+                                                if (rowGroups.size == 1) {
+                                                    Spacer(modifier = Modifier.weight(1f))
                                                 }
                                             }
-                                            if (rowGroups.size == 1) {
-                                                Spacer(modifier = Modifier.weight(1f))
+                                            if (rowIndex < rows.size - 1) {
+                                                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                             }
                                         }
-                                        if (rowIndex < rows.size - 1) {
-                                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    if (physicalBulbs.isNotEmpty()) {
-                        item {
-                            Text(
-                                text = stringResource(Res.string.my_bulbs),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.XXS)
-                            )
-                        }
-
-                        item {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = BulbousShapes.card,
-                                colors = CardDefaults.cardColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        if (physicalBulbs.isNotEmpty()) {
+                            item {
+                                Text(
+                                    text = stringResource(Res.string.my_bulbs),
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.XXS)
                                 )
-                            ) {
-                                Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
-                                    physicalBulbs.forEachIndexed { index, bulb ->
-                                        BulbCard(
-                                            bulb = bulb,
-                                            grouped = true,
-                                            onToggle = { viewModel.toggle(bulb.mac) },
-                                            onClick = { onBulbClick(bulb) },
-                                            onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
-                                            onRename = { mac -> viewModel.requestRename(mac) },
-                                            onToggleHidden = { mac -> viewModel.toggleBulbHidden(mac) },
-                                            onForget = { mac -> viewModel.removeBulbFromMain(mac) }
-                                        )
-                                        if (index < physicalBulbs.size - 1) {
-                                            HorizontalDivider(
-                                                modifier = Modifier.padding(horizontal = Spacing.MD),
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            }
+
+                            item {
+                                Card(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = BulbousShapes.card,
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surface
+                                    )
+                                ) {
+                                    Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
+                                        physicalBulbs.forEachIndexed { index, bulb ->
+                                            BulbCard(
+                                                bulb = bulb,
+                                                grouped = true,
+                                                isLoading = isDiscovering && !bulb.isOnline,
+                                                onToggle = { viewModel.toggle(bulb.mac) },
+                                                onClick = { onBulbClick(bulb) },
+                                                onBrightnessChange = { viewModel.setBrightness(bulb.mac, it) },
+                                                onRename = { mac -> viewModel.requestRename(mac) },
+                                                onToggleHidden = { mac -> viewModel.toggleBulbHidden(mac) },
+                                                onForget = { mac -> viewModel.removeBulbFromMain(mac) }
                                             )
+                                            if (index < physicalBulbs.size - 1) {
+                                                HorizontalDivider(
+                                                    modifier = Modifier.padding(horizontal = Spacing.MD),
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    item { Spacer(modifier = Modifier.height(80.dp)) }
+                        item { Spacer(modifier = Modifier.height(80.dp)) }
+                    }
                 }
             }
-
         }
     }
-    
-    // Rename dialog remains same...
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -410,7 +398,7 @@ private fun GlobalControlsCard(
         modifier = Modifier.fillMaxWidth(),
         shape = BulbousShapes.card,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = MaterialTheme.colorScheme.surface
         )
     ) {
         Column(modifier = Modifier.padding(Spacing.LG)) {
@@ -427,8 +415,7 @@ private fun GlobalControlsCard(
 
                 BulbousSwitch(
                     checked = anyOn,
-                    onCheckedChange = { onGlobalToggleAll() },
-                    checkedTrackColor = MaterialTheme.colorScheme.primaryContainer
+                    onCheckedChange = { onGlobalToggleAll() }
                 )
             }
 

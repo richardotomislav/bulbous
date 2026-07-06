@@ -47,6 +47,8 @@ import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.HazeStyle
 import dev.chrisbanes.haze.HazeTint
 import dev.chrisbanes.haze.hazeEffect
+import org.jetbrains.compose.resources.stringResource
+import bulbous.composeapp.generated.resources.*
 
 /** The 3 top-level destinations behind the floating pill. Scenes dropped deliberately (per-bulb, not global). */
 enum class PillNavTab { Lights, Manage, Settings }
@@ -120,12 +122,12 @@ fun FloatingPillNav(
     selectedTab: PillNavTab,
     onTabSelected: (PillNavTab) -> Unit,
     visible: Boolean,
+    labelLights: String,
+    labelManage: String,
+    labelSettings: String,
     modifier: Modifier = Modifier,
     hideProgress: Float = 0f,
-    isGlassmorphismEnabled: Boolean = true,
-    labelLights: String = "Lights",
-    labelManage: String = "Manage",
-    labelSettings: String = "Settings"
+    isGlassmorphismEnabled: Boolean = true
 ) {
     val hazeState = LocalHazeState.current
     val clampedHideProgress = hideProgress.coerceIn(0f, 1f)

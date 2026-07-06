@@ -4,9 +4,11 @@ title: Fix Manage screen overflow bug and split the 1611-line file
 intent: screen-redesign-calm-glow
 complexity: medium
 mode: confirm
-status: pending
+status: completed
 depends_on: []
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-026
+completed_at: 2026-07-06T22:20:31.288Z
 ---
 
 # Work Item: Fix Manage screen overflow bug and split the 1611-line file

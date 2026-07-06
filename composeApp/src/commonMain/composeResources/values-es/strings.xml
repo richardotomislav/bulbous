@@ -17,6 +17,7 @@
     <string name="bulb_off">Apagado</string>
     <string name="bulb_state_off">Apagado</string>
     <string name="bulb_state_on">Encendido</string>
+    <string name="bulb_offline">Sin conexión</string>
     <string name="turn_on">Encender</string>
     <string name="turn_off">Apagar</string>
     <string name="all_on">Todo encendido</string>
@@ -42,6 +43,58 @@
 
     <!-- Scenes -->
     <string name="scene_night_light">Luz Nocturna</string>
+    <string name="scene_dim_to_warm">Atenuar a Cálido</string>
+    <string name="scene_ocean">Océano</string>
+    <string name="scene_romance">Romance</string>
+    <string name="scene_sunset">Atardecer</string>
+    <string name="scene_party">Fiesta</string>
+    <string name="scene_fireplace">Chimenea</string>
+    <string name="scene_cozy">Acogedor</string>
+    <string name="scene_forest">Bosque</string>
+    <string name="scene_pastel_colors">Colores Pastel</string>
+    <string name="scene_wake_up">Despertar</string>
+    <string name="scene_bedtime">Hora de Dormir</string>
+    <string name="scene_warm_white">Blanco Cálido</string>
+    <string name="scene_daylight">Luz de Día</string>
+    <string name="scene_cool_white">Blanco Frío</string>
+    <string name="scene_plant_growth">Crecimiento de Plantas</string>
+    <string name="scene_spring">Primavera</string>
+    <string name="scene_summer">Verano</string>
+    <string name="scene_fall">Otoño</string>
+    <string name="scene_deep_dive">Inmersión Profunda</string>
+    <string name="scene_jungle">Selva</string>
+    <string name="scene_mojito">Mojito</string>
+    <string name="scene_club">Club</string>
+    <string name="scene_christmas">Navidad</string>
+    <string name="scene_halloween">Halloween</string>
+    <string name="scene_candlelight">Luz de Velas</string>
+    <string name="scene_golden_white">Blanco Dorado</string>
+    <string name="scene_pulse">Pulso</string>
+    <string name="scene_steampunk">Steampunk</string>
+    <string name="scene_diwali">Diwali</string>
+    <string name="scene_white_ambiance">Ambiente Blanco</string>
+    <string name="scene_rhythm">Ritmo</string>
+    <string name="scene_stroboscope">Estroboscopio</string>
+    <string name="scene_alarm">Alarma</string>
+    <string name="scene_focus">Concentración</string>
+    <string name="scene_relax">Relajación</string>
+    <string name="scene_category_whites">Blancos</string>
+    <string name="scene_category_moods">Ambientes</string>
+    <string name="scene_category_colors">Colores y Fiesta</string>
+    <string name="scene_category_seasonal">Estacionales</string>
+    <string name="scene_category_functional">Funcionales</string>
+    <string name="more_colors">Más colores</string>
+
+    <!-- Control screen -->
+    <string name="modes">Modos</string>
+    <string name="minimal_energy_mode">Modo de energía mínima</string>
+    <string name="dim_to_warm">Atenuar a Cálido</string>
+    <string name="dim_to_warm_short_description">Luz más cálida con menos brillo</string>
+    <string name="bulb_offline_warning_title">Bombilla sin conexión</string>
+    <string name="bulb_offline_warning_message">Esta bombilla no está accesible en la red actual.</string>
+    <string name="more_options">Más opciones</string>
+    <string name="pick_a_color">Elige un color</string>
+    <string name="rgb_values">RGB (%1$d, %2$d, %3$d)</string>
 
     <!-- Actions -->
     <string name="rename">Renombrar</string>
@@ -70,6 +123,10 @@
     <string name="light_mode_enabled">Modo claro activado</string>
     <string name="follow_system_theme">Seguir el tema del sistema</string>
     <string name="follow_system_theme_description">Usar la preferencia de modo oscuro/claro del sistema</string>
+    <string name="glassmorphism">Diálogos esmerilados</string>
+    <string name="glassmorphism_description">Difumina el fondo detrás de los diálogos</string>
+    <string name="haptic_feedback">Retroalimentación háptica</string>
+    <string name="haptic_feedback_description">Vibración táctil en ajustes de controles deslizantes y pulsaciones de botones</string>
     <string name="app_version">Versión de la aplicación</string>
     <string name="reset_settings">Restablecer ajustes</string>
     <string name="reset_settings_description">Restaurar todos los ajustes por defecto</string>
@@ -118,9 +175,109 @@
     <string name="tab_add_bulbs">Añadir bombillas</string>
     <string name="bulbs_found_count">Se encontraron %s bombillas</string>
     <string name="error_flash_bulb_failed">Error al hacer parpadear la bombilla: %s</string>
+    <string name="show_debug_details">Mostrar detalles</string>
 
     <!-- Floating pill navigation -->
     <string name="nav_lights">Luces</string>
     <string name="nav_manage">Gestionar</string>
     <string name="nav_settings">Ajustes</string>
+
+    <!-- Management - Homes & Groups -->
+    <string name="active_home">Hogar activo</string>
+    <string name="homes">Hogares</string>
+    <string name="new_home">Nuevo hogar</string>
+    <string name="home_name">Nombre del hogar</string>
+    <string name="home_name_label">Nombre del hogar</string>
+    <string name="rename_home">Renombrar hogar</string>
+    <string name="delete_home">Eliminar hogar</string>
+    <string name="delete_home_confirm">¿Eliminar \"%1$s\"? %2$s</string>
+    <string name="create_home">Crear hogar</string>
+    <string name="home_active_status">Activo</string>
+    <string name="move_to_home">Mover a hogar</string>
+    <string name="my_home">Mi hogar</string>
+    <string name="no_other_homes">No hay otros hogares disponibles. Crea un nuevo hogar primero.</string>
+    <string name="select_home_hint">Selecciona un hogar:</string>
+
+    <!-- Management - Groups -->
+    <string name="groups">Grupos</string>
+    <string name="new_group">Nuevo grupo</string>
+    <string name="group_name_label">Nombre del grupo</string>
+    <string name="group_bulb_count">%1$d bombilla(s)</string>
+    <string name="no_groups_found">Aún no se han creado grupos en este hogar.</string>
+    <string name="delete_group">Eliminar grupo</string>
+
+    <!-- Bulbs Management -->
+    <string name="all_bulbs">Todas las bombillas</string>
+    <string name="add_first_bulb">Añade tu primera bombilla</string>
+    <string name="bulb_name_label">Nombre de la bombilla</string>
+    <string name="bulb_off_status">Apagada</string>
+    <string name="default_bulb_name">Luz WiZ</string>
+    <string name="manage_bulbs">Gestionar bombillas</string>
+    <string name="manage_lights_hint">Gestiona tus luces WiZ</string>
+    <string name="manage_title">Gestionar</string>
+    <string name="move_bulb_title">Mover \"%1$s\"</string>
+    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a \"%2$s\".</string>
+    <string name="no_bulbs_added">Aún no se han añadido bombillas.</string>
+    <string name="no_bulbs_in_home">No hay bombillas disponibles en este hogar.</string>
+    <string name="rename_bulb_description">Introduce un nuevo nombre para esta bombilla.</string>
+    <string name="select_bulbs">Selecciona bombillas</string>
+
+    <!-- Onboarding -->
+    <string name="welcome_title">Bienvenido a Bulbous</string>
+    <string name="welcome_description">Controla tus luces WiZ directamente desde tu dispositivo. Sin nube, solo control local rápido.</string>
+    <string name="get_started">Comenzar</string>
+    <string name="discovery_progress">Descubrimiento en progreso…</string>
+    <string name="discovery_complete">Descubrimiento completado</string>
+    <string name="continue_to_app">Continuar a la aplicación</string>
+    <string name="skip_onboarding">Omitir</string>
+    <string name="finish">Finalizar</string>
+    <string name="discover_bulbs">Descubrir bombillas</string>
+    <string name="searching">Buscando…</string>
+    <string name="searching_nearby">Buscando dispositivos WiZ cerca</string>
+    <string name="initializing">Inicializando…</string>
+    <string name="scanning_with_ip">Escaneando: %s</string>
+    <string name="unknown">Desconocido</string>
+
+    <!-- Deep Scan -->
+    <string name="deep_scan_starting">Iniciando análisis profundo...</string>
+
+    <!-- Errors -->
+    <string name="error_add_bulb_failed">Error al añadir bombilla: %s</string>
+    <string name="error_add_bulb_ip_failed">Error al añadir bombilla por IP: %s</string>
+    <string name="error_brightness_update">Error al actualizar el brillo: %s</string>
+    <string name="error_deep_scan_failed">Error en análisis profundo: %s</string>
+    <string name="error_global_brightness_update">Error al actualizar brillo global: %s</string>
+    <string name="error_global_temperature_update">Error al actualizar temperatura global: %s</string>
+    <string name="error_remove_bulb_failed">Error al eliminar bombilla: %s</string>
+    <string name="error_setup_discovery_failed">Error en descubrimiento de configuración: %s</string>
+    <string name="error_temperature_update">Error al actualizar la temperatura: %s</string>
+
+    <!-- Dim to Warm -->
+    <string name="dim_to_warm_description">La temperatura se ajusta automáticamente con el brillo. El control manual de temperatura está deshabilitado.</string>
+
+    <!-- Icon Selection -->
+    <string name="icon_selection_title">Selecciona el tipo de luminaria</string>
+    <string name="icon_standard">Estándar</string>
+    <string name="icon_ceiling">Techo</string>
+    <string name="icon_floor">Suelo</string>
+    <string name="icon_desk">Escritorio</string>
+    <string name="icon_wall">Pared</string>
+    <string name="icon_strip">Tira de luz</string>
+
+    <!-- Wi-Fi Auto-Switch -->
+    <string name="auto_switch_title">Cambio automático de hogar por Wi-Fi</string>
+    <string name="auto_switch_description">Cambia automáticamente de hogar activo al conectarse a un BSSID Wi-Fi conocido.</string>
+    <string name="auto_switch_format">Cambio automático: %1$s</string>
+    <string name="wifi_ssid_label">Nombre Wi-Fi / SSID (Opcional)</string>
+    <string name="wifi_ssid_placeholder">Red del hogar</string>
+    <string name="wifi_bssid_label">BSSID Wi-Fi (Opcional)</string>
+    <string name="wifi_bssid_placeholder">00:00:00:00:00:00</string>
+    <string name="wifi_auto_switch_hint">La app cambiará a este hogar cuando se detecte esta Wi-Fi.</string>
+
+    <!-- Tray & System -->
+    <string name="tray_tooltip_format">%1$s — %2$d bombillas encontradas</string>
+    <string name="tray_bulb_status_on">%1$s — %2$d%%</string>
+    <string name="tray_bulb_status_off">%1$s — Apagada</string>
+    <string name="show_window">Mostrar ventana</string>
+    <string name="exit">Salir</string>
 </resources>

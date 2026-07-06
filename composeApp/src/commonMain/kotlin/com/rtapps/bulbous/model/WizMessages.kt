@@ -1,5 +1,6 @@
 package com.rtapps.bulbous.model
 
+import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.int
@@ -128,6 +129,76 @@ enum class WizScene(val id: Int, val displayName: String) {
         fun isDimToWarm(sceneId: Int): Boolean = sceneId == DIM_TO_WARM_ID
     }
 }
+
+/**
+ * Grouping buckets for the scene tile grid, in display order.
+ */
+enum class SceneCategory {
+    WHITES,
+    MOODS,
+    COLORS,
+    SEASONAL,
+    FUNCTIONAL
+}
+
+/**
+ * Presentation metadata for a scene: grouping category plus the muted 2-stop
+ * gradient pair (~<=25% saturation, mid luminance) derived from the scene's
+ * character so tile labels stay legible in both themes.
+ *
+ * The gradient Color values are scene-specific DATA, kept in this table beside
+ * the [WizScene] definitions per the design-token rule's data-table exception
+ * (UI files consume only theme tokens).
+ */
+data class SceneStyle(
+    val sceneId: Int,
+    val category: SceneCategory,
+    val gradientStart: Color,
+    val gradientEnd: Color
+)
+
+/**
+ * Style table covering every [WizScene] id (none dropped); scenes without an
+ * obvious category land in [SceneCategory.MOODS].
+ */
+val SceneStyles: Map<Int, SceneStyle> = listOf(
+    SceneStyle(WizScene.OCEAN.id, SceneCategory.COLORS, Color(0xFF6E93AD), Color(0xFF54788F)),
+    SceneStyle(WizScene.ROMANCE.id, SceneCategory.MOODS, Color(0xFFB08794), Color(0xFF95697A)),
+    SceneStyle(WizScene.SUNSET.id, SceneCategory.MOODS, Color(0xFFB58A72), Color(0xFF8F6B80)),
+    SceneStyle(WizScene.PARTY.id, SceneCategory.COLORS, Color(0xFF9B7BA8), Color(0xFF7A5E8C)),
+    SceneStyle(WizScene.FIREPLACE.id, SceneCategory.MOODS, Color(0xFFB07D62), Color(0xFF94604A)),
+    SceneStyle(WizScene.COZY.id, SceneCategory.MOODS, Color(0xFFB09578), Color(0xFF93785C)),
+    SceneStyle(WizScene.FOREST.id, SceneCategory.COLORS, Color(0xFF7A9678), Color(0xFF5E7A5E)),
+    SceneStyle(WizScene.PASTEL_COLORS.id, SceneCategory.COLORS, Color(0xFFA795A8), Color(0xFF8A98A8)),
+    SceneStyle(WizScene.WAKE_UP.id, SceneCategory.FUNCTIONAL, Color(0xFFB0A078), Color(0xFF94865E)),
+    SceneStyle(WizScene.BEDTIME.id, SceneCategory.MOODS, Color(0xFF6E7A99), Color(0xFF565E80)),
+    SceneStyle(WizScene.WARM_WHITE.id, SceneCategory.WHITES, Color(0xFFB4A48A), Color(0xFF988A70)),
+    SceneStyle(WizScene.DAYLIGHT.id, SceneCategory.WHITES, Color(0xFFA9ADB3), Color(0xFF8C9197)),
+    SceneStyle(WizScene.COOL_WHITE.id, SceneCategory.WHITES, Color(0xFF97A5B3), Color(0xFF7B8B9B)),
+    SceneStyle(WizScene.NIGHT_LIGHT.id, SceneCategory.FUNCTIONAL, Color(0xFF8A7A66), Color(0xFF6E604E)),
+    SceneStyle(WizScene.PLANT_GROWTH.id, SceneCategory.FUNCTIONAL, Color(0xFF7E9C7E), Color(0xFF60805E)),
+    SceneStyle(WizScene.SPRING.id, SceneCategory.SEASONAL, Color(0xFF8FA87E), Color(0xFFA88E98)),
+    SceneStyle(WizScene.SUMMER.id, SceneCategory.SEASONAL, Color(0xFFB0A470), Color(0xFF7C9C9C)),
+    SceneStyle(WizScene.FALL.id, SceneCategory.SEASONAL, Color(0xFFAD8760), Color(0xFF8A6A50)),
+    SceneStyle(WizScene.DEEP_DIVE.id, SceneCategory.COLORS, Color(0xFF5C7C96), Color(0xFF44607A)),
+    SceneStyle(WizScene.JUNGLE.id, SceneCategory.COLORS, Color(0xFF6E8E6A), Color(0xFF52724E)),
+    SceneStyle(WizScene.MOJITO.id, SceneCategory.COLORS, Color(0xFF8AA88E), Color(0xFF6C9070)),
+    SceneStyle(WizScene.CLUB.id, SceneCategory.COLORS, Color(0xFF8578A0), Color(0xFF685C85)),
+    SceneStyle(WizScene.CHRISTMAS.id, SceneCategory.SEASONAL, Color(0xFFA0706A), Color(0xFF6C8A6C)),
+    SceneStyle(WizScene.HALLOWEEN.id, SceneCategory.SEASONAL, Color(0xFFB08560), Color(0xFF7A688C)),
+    SceneStyle(WizScene.CANDLELIGHT.id, SceneCategory.MOODS, Color(0xFFB39B72), Color(0xFF967C58)),
+    SceneStyle(WizScene.GOLDEN_WHITE.id, SceneCategory.WHITES, Color(0xFFB4A582), Color(0xFF988968)),
+    SceneStyle(WizScene.PULSE.id, SceneCategory.COLORS, Color(0xFFA87878), Color(0xFF7888A8)),
+    SceneStyle(WizScene.STEAMPUNK.id, SceneCategory.MOODS, Color(0xFF9C8874), Color(0xFF7A6C5C)),
+    SceneStyle(WizScene.DIWALI.id, SceneCategory.SEASONAL, Color(0xFFB39568), Color(0xFFA0708C)),
+    SceneStyle(WizScene.WHITE_AMBIANCE.id, SceneCategory.WHITES, Color(0xFFB0A896), Color(0xFF93907F)),
+    SceneStyle(WizScene.RHYTHM.id, SceneCategory.COLORS, Color(0xFF8E7E9E), Color(0xFF6A7E96)),
+    SceneStyle(WizScene.STROBOSCOPE.id, SceneCategory.COLORS, Color(0xFF9098A0), Color(0xFF6E7680)),
+    SceneStyle(WizScene.ALARM.id, SceneCategory.FUNCTIONAL, Color(0xFFAD7470), Color(0xFF8F5652)),
+    SceneStyle(WizScene.FOCUS.id, SceneCategory.FUNCTIONAL, Color(0xFF7E96A8), Color(0xFF62798C)),
+    SceneStyle(WizScene.RELAX.id, SceneCategory.MOODS, Color(0xFFA8927C), Color(0xFF8C7862)),
+    SceneStyle(WizScene.DIM_TO_WARM.id, SceneCategory.FUNCTIONAL, Color(0xFFB08C6A), Color(0xFF926E50))
+).associateBy { it.sceneId }
 
 
 

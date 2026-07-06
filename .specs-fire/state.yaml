@@ -556,119 +556,73 @@ intents:
     work_items:
       - id: floating-pill-navigation
         title: Floating frosted pill bottom navigation
-        status: pending
+        status: completed
         complexity: high
         mode: validate
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
       - id: fix-manage-screen-overflow-split
         title: Fix Manage screen overflow bug and split the 1611-line file
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
       - id: scene-tile-grid
         title: Scene picker as gradient tile grid
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
       - id: redesign-bulb-list-calm
         title: Redesign Bulb List screen (Calm)
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - floating-pill-navigation
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
       - id: redesign-bulb-control-calm
         title: Redesign Bulb Control screen (Calm)
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - scene-tile-grid
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
       - id: redesign-onboarding-scanning-calm
         title: Redesign Onboarding and Scanning screens (Calm)
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
       - id: redesign-settings-calm
         title: Redesign Settings screen (Calm)
-        status: pending
+        status: completed
         complexity: low
         mode: autopilot
         depends_on:
           - floating-pill-navigation
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
       - id: complete-spanish-localization
         title: Complete Spanish localization and kill hardcoded strings
-        status: pending
+        status: completed
         complexity: low
         mode: autopilot
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-026
+        completed_at: 2026-07-06T22:40:57.343Z
 runs:
-  active:
-    - id: run-wiz-v3-jetpackcompose-026
-      scope: batch
-      work_items:
-        - id: floating-pill-navigation
-          intent: screen-redesign-calm-glow
-          mode: validate
-          status: completed
-          current_phase: review
-          checkpoint_state: approved
-          current_checkpoint: plan
-          completed_at: 2026-07-06T12:13:13.097Z
-        - id: redesign-bulb-list-calm
-          intent: screen-redesign-calm-glow
-          mode: confirm
-          status: in_progress
-          current_phase: plan
-          checkpoint_state: none
-          current_checkpoint: plan
-        - id: scene-tile-grid
-          intent: screen-redesign-calm-glow
-          mode: confirm
-          status: pending
-          current_phase: null
-          checkpoint_state: none
-          current_checkpoint: null
-        - id: redesign-bulb-control-calm
-          intent: screen-redesign-calm-glow
-          mode: confirm
-          status: pending
-          current_phase: null
-          checkpoint_state: none
-          current_checkpoint: null
-        - id: fix-manage-screen-overflow-split
-          intent: screen-redesign-calm-glow
-          mode: confirm
-          status: pending
-          current_phase: null
-          checkpoint_state: none
-          current_checkpoint: null
-        - id: redesign-settings-calm
-          intent: screen-redesign-calm-glow
-          mode: autopilot
-          status: pending
-          current_phase: null
-          checkpoint_state: none
-          current_checkpoint: null
-        - id: redesign-onboarding-scanning-calm
-          intent: screen-redesign-calm-glow
-          mode: confirm
-          status: pending
-          current_phase: null
-          checkpoint_state: none
-          current_checkpoint: null
-        - id: complete-spanish-localization
-          intent: screen-redesign-calm-glow
-          mode: autopilot
-          status: pending
-          current_phase: null
-          checkpoint_state: none
-          current_checkpoint: null
-      current_item: redesign-bulb-list-calm
-      started: 2026-07-06T11:27:56.992Z
+  active: []
   completed:
     - id: run-wiz-v3-jetpackcompose-001
       scope: wide
@@ -940,3 +894,32 @@ runs:
           mode: confirm
       started: 2026-07-05T23:04:32.312Z
       completed: 2026-07-06T11:10:08.143Z
+    - id: run-wiz-v3-jetpackcompose-026
+      scope: batch
+      work_items:
+        - id: floating-pill-navigation
+          intent: screen-redesign-calm-glow
+          mode: validate
+        - id: redesign-bulb-list-calm
+          intent: screen-redesign-calm-glow
+          mode: confirm
+        - id: scene-tile-grid
+          intent: screen-redesign-calm-glow
+          mode: confirm
+        - id: redesign-bulb-control-calm
+          intent: screen-redesign-calm-glow
+          mode: confirm
+        - id: fix-manage-screen-overflow-split
+          intent: screen-redesign-calm-glow
+          mode: confirm
+        - id: redesign-settings-calm
+          intent: screen-redesign-calm-glow
+          mode: autopilot
+        - id: redesign-onboarding-scanning-calm
+          intent: screen-redesign-calm-glow
+          mode: confirm
+        - id: complete-spanish-localization
+          intent: screen-redesign-calm-glow
+          mode: autopilot
+      started: 2026-07-06T11:27:56.992Z
+      completed: 2026-07-06T22:40:57.343Z

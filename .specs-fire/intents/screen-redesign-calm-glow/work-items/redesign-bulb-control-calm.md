@@ -4,9 +4,12 @@ title: Redesign Bulb Control screen (Calm)
 intent: screen-redesign-calm-glow
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [scene-tile-grid]
+status: completed
+depends_on:
+  - scene-tile-grid
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-026
+completed_at: 2026-07-06T18:24:14.781Z
 ---
 
 # Work Item: Redesign Bulb Control screen (Calm)

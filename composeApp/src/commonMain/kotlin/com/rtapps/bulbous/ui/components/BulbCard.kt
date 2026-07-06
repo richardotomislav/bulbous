@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -39,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -60,6 +61,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.runtime.LaunchedEffect
 import kotlinx.coroutines.delay
 
@@ -73,6 +75,7 @@ import kotlinx.coroutines.delay
 fun BulbCard(
     bulb: WizBulb,
     grouped: Boolean = false,
+    isLoading: Boolean = false,
     onToggle: () -> Unit,
     onClick: () -> Unit,
     onBrightnessChange: (Int) -> Unit,
@@ -83,9 +86,11 @@ fun BulbCard(
 ) {
     val scope = rememberCoroutineScope()
     var showMenu by remember { mutableStateOf(false) }
-    
+    val pressInteractionSource = remember { MutableInteractionSource() }
+    val isPressed by pressInteractionSource.collectIsPressedAsState()
+
     val glowAlpha by animateFloatAsState(
-        targetValue = if (bulb.state) 0.15f else 0f,
+        targetValue = if (bulb.state) 1f else 0f,
         animationSpec = tween(500),
         label = "glow"
     )
@@ -101,32 +106,34 @@ fun BulbCard(
     )
 
     val cardAlpha by animateFloatAsState(
-        targetValue = when {
-            !bulb.isOnline -> 0.5f
-            bulb.state -> 1f
-            else -> 0.7f
-        },
+        targetValue = if (bulb.isOnline) 1f else 0.6f,
         animationSpec = tween(300),
         label = "cardAlpha"
     )
 
+    val onWashColor by animateColorAsState(
+        targetValue = if (bulb.state) BulbousTheme.colors.accentWeak else Color.Transparent,
+        animationSpec = tween(300),
+        label = "onWash"
+    )
+    val rowColor = if (isPressed) MaterialTheme.colorScheme.surfaceContainerHigh else onWashColor
+
     val baseModifier = modifier
         .fillMaxWidth()
         .alpha(cardAlpha)
-        .clickable(onClick = {
+        .clickable(
+            interactionSource = pressInteractionSource,
+            indication = null
+        ) {
             haptic.clickFeedback()
             onClick()
-        })
+        }
 
     if (grouped) {
-        Box(
-            modifier = baseModifier.background(
-                if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh 
-                else Color.Transparent
-            )
-        ) {
+        Box(modifier = baseModifier.background(rowColor)) {
             BulbCardContent(
                 bulb = bulb,
+                isLoading = isLoading,
                 animatedBulbColor = animatedBulbColor,
                 glowAlpha = glowAlpha,
                 showMenu = showMenu,
@@ -140,31 +147,27 @@ fun BulbCard(
         }
     } else {
         Card(
-            modifier = baseModifier
-                .shadow(
-                    elevation = if (bulb.state) 12.dp else 0.dp,
-                    shape = BulbousShapes.card,
-                    ambientColor = animatedBulbColor.copy(alpha = glowAlpha * 2),
-                    spotColor = animatedBulbColor.copy(alpha = glowAlpha * 2)
-                ),
+            modifier = baseModifier,
             shape = BulbousShapes.card,
             colors = CardDefaults.cardColors(
-                containerColor = if (bulb.state) MaterialTheme.colorScheme.surfaceContainerHigh
-                                else MaterialTheme.colorScheme.surfaceContainer
+                containerColor = MaterialTheme.colorScheme.surface
             )
         ) {
-            BulbCardContent(
-                bulb = bulb,
-                animatedBulbColor = animatedBulbColor,
-                glowAlpha = glowAlpha,
-                showMenu = showMenu,
-                onShowMenuChange = { showMenu = it },
-                onToggle = onToggle,
-                onRename = onRename,
-                onToggleHidden = onToggleHidden,
-                onForget = onForget,
-                onBrightnessChange = onBrightnessChange
-            )
+            Box(modifier = Modifier.background(rowColor)) {
+                BulbCardContent(
+                    bulb = bulb,
+                    isLoading = isLoading,
+                    animatedBulbColor = animatedBulbColor,
+                    glowAlpha = glowAlpha,
+                    showMenu = showMenu,
+                    onShowMenuChange = { showMenu = it },
+                    onToggle = onToggle,
+                    onRename = onRename,
+                    onToggleHidden = onToggleHidden,
+                    onForget = onForget,
+                    onBrightnessChange = onBrightnessChange
+                )
+            }
         }
     }
 }
@@ -172,6 +175,7 @@ fun BulbCard(
 @Composable
 private fun BulbCardContent(
     bulb: WizBulb,
+    isLoading: Boolean,
     animatedBulbColor: Color,
     glowAlpha: Float,
     showMenu: Boolean,
@@ -183,23 +187,6 @@ private fun BulbCardContent(
     onBrightnessChange: (Int) -> Unit
 ) {
     Box {
-            // Subtle glow overlay when ON
-            if (bulb.state) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(110.dp)
-                        .background(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    animatedBulbColor.copy(alpha = 0.12f),
-                                    Color.Transparent
-                                )
-                            )
-                        )
-                )
-            }
-
             Column(
                 modifier = Modifier.fillMaxWidth().padding(Spacing.MD)
             ) {
@@ -207,18 +194,39 @@ private fun BulbCardContent(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    // Bulb icon with color preview and soft ring
-                    SquircleIconBox(
-                        size = SquircleIconBoxSize.Large,
-                        containerColor = if (bulb.state) animatedBulbColor.copy(alpha = 0.15f)
-                                        else MaterialTheme.colorScheme.surfaceContainerHighest
-                    ) {
-                        Icon(
-                            painter = getBulbIcon(bulb.iconType),
-                            contentDescription = null,
-                            tint = if (bulb.state) animatedBulbColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
-                            modifier = Modifier.size(28.dp)
+                    Box(contentAlignment = Alignment.Center) {
+                        Box(
+                            modifier = Modifier
+                                .requiredSize(SquircleIconBoxSize.Large + Spacing.MD)
+                                .alpha(glowAlpha)
+                                .background(
+                                    brush = Brush.radialGradient(
+                                        colors = listOf(
+                                            BulbousTheme.colors.glow,
+                                            Color.Transparent
+                                        )
+                                    )
+                                )
                         )
+                        SquircleIconBox(
+                            size = SquircleIconBoxSize.Large,
+                            containerColor = if (bulb.state) animatedBulbColor.copy(alpha = 0.15f)
+                                            else MaterialTheme.colorScheme.surfaceContainerHighest
+                        ) {
+                            Icon(
+                                painter = getBulbIcon(bulb.iconType),
+                                contentDescription = null,
+                                tint = if (bulb.state) animatedBulbColor else BulbousTheme.colors.ink3,
+                                modifier = Modifier.size(28.dp)
+                            )
+                        }
+                        if (isLoading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(SquircleIconBoxSize.Large - Spacing.XS),
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                     }
 
                     Spacer(modifier = Modifier.width(Spacing.MD))
@@ -287,20 +295,26 @@ private fun BulbCardContent(
                         }
                         
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (bulb.state) {
+                            if (bulb.state || !bulb.isOnline) {
                                 Box(
                                     modifier = Modifier
                                         .size(6.dp)
                                         .clip(CircleShape)
-                                        .background(animatedBulbColor)
+                                        .background(
+                                            if (bulb.isOnline) animatedBulbColor
+                                            else BulbousTheme.colors.statusOffline
+                                        )
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                             }
                             Text(
                                 text = getModeDescription(bulb),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (bulb.state) MaterialTheme.colorScheme.primary 
-                                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = when {
+                                    !bulb.isOnline -> BulbousTheme.colors.statusOffline
+                                    bulb.state -> MaterialTheme.colorScheme.primary
+                                    else -> BulbousTheme.colors.ink2
+                                },
                                 fontWeight = if (bulb.state) FontWeight.Medium else FontWeight.Normal
                             )
                         }
@@ -506,27 +520,35 @@ fun GroupCardCompact(
     val groupColor = remember(group.state, group.r, group.g, group.b, group.temp) {
         getBulbColor(group)
     }
-    
+
     val animatedColor by animateColorAsState(
         targetValue = groupColor,
         animationSpec = tween(400),
         label = "groupColor"
     )
 
+    val pressInteractionSource = remember { MutableInteractionSource() }
+    val isPressed by pressInteractionSource.collectIsPressedAsState()
+
+    val onWashColor by animateColorAsState(
+        targetValue = if (group.state) BulbousTheme.colors.accentWeak else Color.Transparent,
+        animationSpec = tween(300),
+        label = "groupWash"
+    )
+    val rowColor = if (isPressed) MaterialTheme.colorScheme.surfaceContainerHigh else onWashColor
+
     val baseModifier = modifier
         .height(72.dp)
-        .clickable { 
+        .clickable(
+            interactionSource = pressInteractionSource,
+            indication = null
+        ) {
             haptic.clickFeedback()
-            onClick() 
+            onClick()
         }
 
     if (grouped) {
-        Box(
-            modifier = baseModifier.background(
-                if (group.state) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                else Color.Transparent
-            )
-        ) {
+        Box(modifier = baseModifier.background(rowColor)) {
             GroupCardCompactContent(group, groupColor, animatedColor, onToggle)
         }
     } else {
@@ -534,11 +556,12 @@ fun GroupCardCompact(
             modifier = baseModifier,
             shape = BulbousShapes.card,
             colors = CardDefaults.cardColors(
-                containerColor = if (group.state) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.25f)
-                                else MaterialTheme.colorScheme.surfaceContainer
+                containerColor = MaterialTheme.colorScheme.surface
             )
         ) {
-            GroupCardCompactContent(group, groupColor, animatedColor, onToggle)
+            Box(modifier = Modifier.background(rowColor)) {
+                GroupCardCompactContent(group, groupColor, animatedColor, onToggle)
+            }
         }
     }
 }
@@ -562,7 +585,7 @@ private fun GroupCardCompactContent(
                 Icon(
                     painter = getBulbIcon(group.iconType),
                     contentDescription = null,
-                    tint = if (group.state) animatedColor else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
+                    tint = if (group.state) animatedColor else BulbousTheme.colors.ink3,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -579,7 +602,7 @@ private fun GroupCardCompactContent(
                 Text(
                     text = if (group.state) stringResource(Res.string.bulb_state_on) else stringResource(Res.string.bulb_state_off),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (group.state) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (group.state) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink2,
                     maxLines = 1
                 )
             }

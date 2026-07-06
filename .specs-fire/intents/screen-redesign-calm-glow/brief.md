@@ -1,8 +1,9 @@
 ---
 id: screen-redesign-calm-glow
 title: Screen Redesign — Calm Layout + Glow Navigation
-status: in_progress
+status: completed
 created: 2026-07-05T12:00:00Z
+completed_at: 2026-07-06T22:40:57.659Z
 ---
 
 # Intent: Screen Redesign — Calm Layout + Glow Navigation

@@ -4,9 +4,11 @@ title: Floating frosted pill bottom navigation
 intent: screen-redesign-calm-glow
 complexity: high
 mode: validate
-status: pending
+status: completed
 depends_on: []
 created: 2026-07-05T12:00:00Z
+run_id: run-wiz-v3-jetpackcompose-026
+completed_at: 2026-07-06T12:13:13.097Z
 ---
 
 # Work Item: Floating frosted pill bottom navigation

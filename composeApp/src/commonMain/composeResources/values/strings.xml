@@ -42,6 +42,46 @@
 
     <!-- Scenes -->
     <string name="scene_night_light">Night Light</string>
+    <string name="scene_ocean">Ocean</string>
+    <string name="scene_romance">Romance</string>
+    <string name="scene_sunset">Sunset</string>
+    <string name="scene_party">Party</string>
+    <string name="scene_fireplace">Fireplace</string>
+    <string name="scene_cozy">Cozy</string>
+    <string name="scene_forest">Forest</string>
+    <string name="scene_pastel_colors">Pastel Colors</string>
+    <string name="scene_wake_up">Wake Up</string>
+    <string name="scene_bedtime">Bedtime</string>
+    <string name="scene_warm_white">Warm White</string>
+    <string name="scene_daylight">Daylight</string>
+    <string name="scene_cool_white">Cool White</string>
+    <string name="scene_plant_growth">Plant Growth</string>
+    <string name="scene_spring">Spring</string>
+    <string name="scene_summer">Summer</string>
+    <string name="scene_fall">Fall</string>
+    <string name="scene_deep_dive">Deep Dive</string>
+    <string name="scene_jungle">Jungle</string>
+    <string name="scene_mojito">Mojito</string>
+    <string name="scene_club">Club</string>
+    <string name="scene_christmas">Christmas</string>
+    <string name="scene_halloween">Halloween</string>
+    <string name="scene_candlelight">Candlelight</string>
+    <string name="scene_golden_white">Golden White</string>
+    <string name="scene_pulse">Pulse</string>
+    <string name="scene_steampunk">Steampunk</string>
+    <string name="scene_diwali">Diwali</string>
+    <string name="scene_white_ambiance">White Ambiance</string>
+    <string name="scene_rhythm">Rhythm</string>
+    <string name="scene_stroboscope">Stroboscope</string>
+    <string name="scene_alarm">Alarm</string>
+    <string name="scene_focus">Focus</string>
+    <string name="scene_relax">Relax</string>
+    <string name="scene_category_whites">Whites</string>
+    <string name="scene_category_moods">Moods</string>
+    <string name="scene_category_colors">Colors &amp; Party</string>
+    <string name="scene_category_seasonal">Seasonal</string>
+    <string name="scene_category_functional">Functional</string>
+    <string name="more_colors">More colors</string>
 
     <!-- Actions -->
     <string name="rename">Rename</string>
@@ -70,8 +110,8 @@
     <string name="light_mode_enabled">Light mode enabled</string>
     <string name="follow_system_theme">Follow System Theme</string>
     <string name="follow_system_theme_description">Use system dark/light mode preference</string>
-    <string name="glassmorphism">Glassmorphism</string>
-    <string name="glassmorphism_description">Enable frosted glass effects on dialogs and panels</string>
+    <string name="glassmorphism">Frosted dialogs</string>
+    <string name="glassmorphism_description">Blur the background behind dialogs</string>
     <string name="haptic_feedback">Haptic Feedback</string>
     <string name="haptic_feedback_description">Tactile vibration on slider adjustments and button presses</string>
     <string name="app_version">App Version</string>
@@ -120,6 +160,7 @@
     <string name="scanning_with_ip">Scanning: %s</string>
     <string name="discovery_complete">Discovery Complete</string>
     <string name="finish">Finish</string>
+    <string name="show_debug_details">Show Details</string>
     <string name="no_bulbs_added">No bulbs added yet.</string>
     <string name="searching">Searching…</string>
     <string name="default_bulb_name">WiZ Light</string>
