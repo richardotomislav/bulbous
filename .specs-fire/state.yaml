@@ -623,7 +623,7 @@ intents:
         completed_at: 2026-07-06T22:40:57.343Z
   - id: codebase-optimization-sweep
     title: Codebase Optimization Sweep
-    status: in_progress
+    status: completed
     work_items:
       - id: optimize-refresh-economics
         title: Optimize bulb refresh economics (UDP traffic 2-3x cut)
