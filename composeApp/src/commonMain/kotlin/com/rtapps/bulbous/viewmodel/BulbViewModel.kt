@@ -358,7 +358,9 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
 
     suspend fun getLogsForExport(): Result<String> {
         return try {
-            Result.success(AppLogger("LogExport", false).getAllLogsForExport())
+            // logToFile = true so exports include the persistent file sink — in release the
+            // in-memory buffer is disabled and the file log is the only source.
+            Result.success(AppLogger("LogExport", true).getAllLogsForExport())
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             Result.failure(WizError.UnknownError("Failed to get logs", e))

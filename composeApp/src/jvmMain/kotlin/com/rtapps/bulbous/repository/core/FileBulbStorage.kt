@@ -1,6 +1,8 @@
 package com.rtapps.bulbous.repository.core
 
 import com.rtapps.bulbous.model.WizBulb
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
@@ -44,8 +46,8 @@ class FileBulbStorage {
         File(dir, SETTINGS_FILE)
     }
 
-    suspend fun loadBulbs(): List<WizBulb> {
-        return try {
+    suspend fun loadBulbs(): List<WizBulb> = withContext(Dispatchers.IO) {
+        try {
             if (storageFile.exists()) {
                 val jsonString = storageFile.readText()
                 val storedBulbs = json.decodeFromString<List<StoredBulbData>>(jsonString)
@@ -78,7 +80,7 @@ class FileBulbStorage {
         }
     }
 
-    suspend fun saveBulbs(bulbs: List<WizBulb>) {
+    suspend fun saveBulbs(bulbs: List<WizBulb>) = withContext(Dispatchers.IO) {
         try {
             val storedBulbs = bulbs.map { bulb ->
                 StoredBulbData(
@@ -107,7 +109,7 @@ class FileBulbStorage {
         }
     }
 
-    suspend fun clearBulbs() {
+    suspend fun clearBulbs() = withContext(Dispatchers.IO) {
         try {
             if (storageFile.exists()) {
                 storageFile.delete()
@@ -118,8 +120,8 @@ class FileBulbStorage {
         }
     }
 
-    suspend fun loadSettings(): com.rtapps.bulbous.model.AppSettings {
-        return try {
+    suspend fun loadSettings(): com.rtapps.bulbous.model.AppSettings = withContext(Dispatchers.IO) {
+        try {
             if (settingsFile.exists()) {
                 val jsonString = settingsFile.readText()
                 json.decodeFromString(jsonString)
@@ -132,7 +134,7 @@ class FileBulbStorage {
         }
     }
 
-    suspend fun saveSettings(settings: com.rtapps.bulbous.model.AppSettings) {
+    suspend fun saveSettings(settings: com.rtapps.bulbous.model.AppSettings) = withContext(Dispatchers.IO) {
         try {
             val jsonString = json.encodeToString(settings)
             settingsFile.writeText(jsonString)

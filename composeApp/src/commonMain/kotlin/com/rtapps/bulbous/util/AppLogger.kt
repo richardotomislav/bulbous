@@ -1,5 +1,6 @@
 package com.rtapps.bulbous.util
 
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -71,37 +72,49 @@ expect class AppLogger(instanceTag: String = "App", logToFile: Boolean = false) 
 expect fun getCurrentLogTimestamp(): String
 
 /**
+ * Runtime switches for debug-grade logging. Off by default so release builds skip
+ * verbose/debug string building and sinks entirely; debug entry points
+ * (BulbousApplication when debuggable, desktop main with -DdebugLogs=true) turn them on.
+ */
+object LogConfig {
+    @Volatile
+    var debugLoggingEnabled: Boolean = false
+}
+
+/**
  * Shared in-memory log storage across all AppLogger instances.
  * Thread-safe using Mutex for concurrent access.
+ * Disabled by default — enabled only alongside debug tooling (log viewer/server).
  */
 object MemoryLogStorage {
     private val mutex = Mutex()
     private val logs = mutableListOf<String>()
-    private var enabled = true
+    @Volatile
+    private var enabled = false
     private const val MAX_LOGS = 1000  // Prevent memory overflow
-    
+
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private val _logFlow = MutableSharedFlow<String>(extraBufferCapacity = 100)
     val logFlow = _logFlow.asSharedFlow()
-    
+
     fun enable() {
         enabled = true
     }
-    
+
     suspend fun disable() {
         mutex.withLock {
             logs.clear()
             enabled = false
         }
     }
-    
+
     fun isEnabled(): Boolean = enabled
-    
+
     fun add(tag: String, level: String, message: String) {
+        if (!enabled) return
         val formatted = "[$level] $tag: $message"
         _logFlow.tryEmit(formatted)
-        
-        if (!enabled) return
+
         scope.launch {
             mutex.withLock {
                 if (enabled) {

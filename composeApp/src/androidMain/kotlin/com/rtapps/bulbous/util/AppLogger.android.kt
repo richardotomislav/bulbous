@@ -14,35 +14,56 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.withContext
 
+/** Internal-storage file-log size cap before a single rollover to "<name>.old" occurs. */
+private const val MAX_LOG_FILE_BYTES = 5L * 1024 * 1024
+
 actual class AppLogger actual constructor(
     private val instanceTag: String,
     private val logToFile: Boolean
 ) {
     actual companion object {
         actual val logFlow: SharedFlow<String> = MemoryLogStorage.logFlow
+
+        /**
+         * Application context for the internal-storage file sink. Set once in
+         * BulbousApplication.onCreate. Without it the file sink is disabled —
+         * external storage is never used (writes there fail silently on API 29+).
+         */
+        @Volatile
+        var appContext: Context? = null
     }
 
     private var memoryLoggingEnabled: Boolean = false
-    
-    private val logFile: File? by lazy {
-        if (!logToFile) null
-        else try {
-            val logsDir = File(android.os.Environment.getExternalStoragePublicDirectory(
-                android.os.Environment.DIRECTORY_DOCUMENTS), "WiZController")
+
+    @Volatile
+    private var cachedLogFile: File? = null
+
+    /**
+     * Resolves the internal-storage log file, caching once successful. Not `lazy` on purpose:
+     * a logger constructed before BulbousApplication.onCreate sets [appContext] must still
+     * pick up the file sink on later calls instead of caching null forever.
+     */
+    private fun logFileOrNull(): File? {
+        cachedLogFile?.let { return it }
+        if (!logToFile) return null
+        val ctx = appContext ?: return null
+        return try {
+            val logsDir = File(ctx.filesDir, "logs")
             if (!logsDir.exists()) logsDir.mkdirs()
-            File(logsDir, "wiz_controller.log")
+            File(logsDir, "wiz_controller.log").also { cachedLogFile = it }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             null
         }
     }
-    
+
     private val dateFormat = SimpleDateFormat("HH:mm:ss.SSS", Locale.getDefault())
-    
+
     private fun logToFile(level: String, tag: String, message: String) {
         if (this.logToFile) {
-            logFile?.let { file ->
+            logFileOrNull()?.let { file ->
                 try {
+                    rotateIfNeeded(file)
                     val formatted = "[$level/${dateFormat.format(Date())}] $tag: $message"
                     FileWriter(file, true).use { writer ->
                         writer.append(formatted).append('\n')
@@ -51,6 +72,19 @@ actual class AppLogger actual constructor(
                     // Ignore
                 }
             }
+        }
+    }
+
+    /**
+     * Caps the log file at ~5 MB with a single rollover: when the cap is hit, the current
+     * file is renamed to "<name>.old" (replacing any previous .old) and a fresh file starts.
+     * Mirrors the desktop logger's rotation.
+     */
+    private fun rotateIfNeeded(file: File) {
+        if (file.exists() && file.length() >= MAX_LOG_FILE_BYTES) {
+            val oldFile = File(file.parentFile, "${file.name}.old")
+            if (oldFile.exists()) oldFile.delete()
+            file.renameTo(oldFile)
         }
     }
     
@@ -81,9 +115,10 @@ actual class AppLogger actual constructor(
     }
 
     actual suspend fun getAllLogsForExport(): String = withContext(Dispatchers.IO) {
-        val fileLogs = if (logToFile && logFile?.exists() == true) {
+        val exportFile = logFileOrNull()
+        val fileLogs = if (logToFile && exportFile?.exists() == true) {
             try {
-                logFile?.readText() ?: ""
+                exportFile.readText()
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 "Error reading log file: ${e.message}\n\n"
@@ -130,6 +165,9 @@ actual class AppLogger actual constructor(
     }
 
     private fun logMessage(level: String, tag: String, message: String, context: Map<String, Any?>?, throwable: Throwable? = null) {
+        // Skip verbose/debug logging (including all string building) unless debug logging
+        // is explicitly enabled — these levels fire on hot paths (per-bulb refresh, widget updates).
+        if ((level == "V" || level == "D") && !LogConfig.debugLoggingEnabled) return
         val fullTag = "[$instanceTag] $tag"
         val contextString = context?.let { ctx ->
             if (ctx.isEmpty()) "" else " | Context: ${ctx.entries.joinToString(", ") { "${it.key}=${it.value}" }}"

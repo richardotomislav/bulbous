@@ -116,12 +116,15 @@ actual class AppLogger actual constructor(
     }
 
     private fun logMessage(level: String, tag: String, message: String, context: Map<String, Any?>?, throwable: Throwable? = null) {
+        // Skip verbose/debug logging (including all string building) unless debug logging
+        // is explicitly enabled — these levels fire on hot paths (per-bulb refresh, discovery).
+        if ((level == "V" || level == "D") && !LogConfig.debugLoggingEnabled) return
         val fullTag = "[$instanceTag] $tag"
         val contextString = context?.let { ctx ->
             if (ctx.isEmpty()) "" else " | Context: ${ctx.entries.joinToString(", ") { "${it.key}=${it.value}" }}"
         } ?: ""
         val formattedMessage = "$message$contextString"
-        
+
         val output = "[$level/${LocalDateTime.now().format(dateFormatter)}] $fullTag: $formattedMessage"
         if (level == "W" || level == "E") System.err.println(output)
         else println(output)

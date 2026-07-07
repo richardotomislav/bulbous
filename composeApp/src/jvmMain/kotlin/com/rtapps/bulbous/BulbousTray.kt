@@ -9,6 +9,8 @@ import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.window.*
 import com.rtapps.bulbous.viewmodel.BulbViewModel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.painterResource
@@ -16,6 +18,21 @@ import bulbous.composeapp.generated.resources.*
 import java.awt.image.BufferedImage
 import java.io.ByteArrayOutputStream
 import javax.imageio.ImageIO
+
+/**
+ * Minimal projection of a bulb for the tray menu. The menu only shows name/state/dimming,
+ * so rebuilding it is gated on changes to these fields — discovery churn in rssi/ip/etc.
+ * no longer reconstructs every AWT menu item.
+ */
+private data class TrayBulbEntry(
+    val mac: String,
+    val name: String,
+    val state: Boolean,
+    val dimming: Int
+)
+
+private fun List<com.rtapps.bulbous.model.WizBulb>.toTrayEntries(): List<TrayBulbEntry> =
+    map { TrayBulbEntry(it.mac, it.displayName, it.state, it.dimming) }
 
 /**
  * System tray integration for the WiZ Controller.
@@ -28,7 +45,11 @@ fun ApplicationScope.BulbousTray(
     trayState: TrayState,
     onShowWindow: () -> Unit
 ) {
-    val bulbs by viewModel.homeFilteredBulbs.collectAsState()
+    val bulbs by remember(viewModel) {
+        viewModel.homeFilteredBulbs
+            .map { list -> list.toTrayEntries() }
+            .distinctUntilChanged()
+    }.collectAsState(initial = viewModel.homeFilteredBulbs.value.toTrayEntries())
     val scope = rememberCoroutineScope()
 
     // Use official app icon
@@ -44,10 +65,10 @@ fun ApplicationScope.BulbousTray(
             if (bulbs.isNotEmpty()) {
                 bulbs.forEach { bulb ->
                     CheckboxItem(
-                        text = if (bulb.state) 
-                            stringResource(Res.string.tray_bulb_status_on, bulb.displayName, bulb.dimming)
-                        else 
-                            stringResource(Res.string.tray_bulb_status_off, bulb.displayName),
+                        text = if (bulb.state)
+                            stringResource(Res.string.tray_bulb_status_on, bulb.name, bulb.dimming)
+                        else
+                            stringResource(Res.string.tray_bulb_status_off, bulb.name),
                         checked = bulb.state,
                         onCheckedChange = {
                             scope.launch { viewModel.toggle(bulb.mac) }

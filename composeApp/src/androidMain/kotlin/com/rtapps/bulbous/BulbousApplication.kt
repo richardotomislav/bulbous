@@ -8,13 +8,16 @@ import com.rtapps.bulbous.di.platformModule
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
+import com.rtapps.bulbous.util.LogConfig
+import com.rtapps.bulbous.util.MemoryLogStorage
 import com.rtapps.bulbous.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
@@ -32,6 +35,17 @@ class BulbousApplication : Application() {
     override fun onCreate() {
         super.onCreate()
 
+        // Wire the logger's internal-storage file sink and enable debug-grade logging
+        // (verbose/debug levels + in-memory buffer) only for debuggable builds. Release
+        // builds keep warnings/errors and the rare-path file sink, but skip hot-path
+        // debug string building and memory buffering entirely.
+        AppLogger.appContext = this
+        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+        if (isDebuggable) {
+            LogConfig.debugLoggingEnabled = true
+            MemoryLogStorage.enable()
+        }
+
         startKoin {
             androidContext(this@BulbousApplication)
             modules(platformModule, appModule)
@@ -45,36 +59,24 @@ class BulbousApplication : Application() {
             initializeApp(repository)
         }
 
-        // Initialize widget auto-refresh after repository is ready
+        // Initialize widget auto-refresh (no-ops internally when no widgets are placed —
+        // covers process restart with widgets already on the home screen; add/remove is
+        // handled by BulbousWidgetReceiver.onEnabled/onDisabled).
         WidgetUpdater.getInstance(this).startListening()
 
-        // Force initial widget update after repository initialization
-        // Use dynamic approach: wait until bulbs are actually loaded or timeout
+        // Force one initial widget update once bulbs are loaded (or after a 5s timeout),
+        // skipped entirely when no widgets exist. Awaits the repository flow instead of
+        // polling it.
         initScope.launch {
-            val maxWaitTime = 5000L // 5 seconds max wait
-            val startTime = System.currentTimeMillis()
-            var bulbsLoaded = false
-
             try {
-                // Wait until bulbs are loaded or we reach timeout
-                while (System.currentTimeMillis() - startTime < maxWaitTime) {
-                    try {
-                        // Safely check if bulbs are loaded
-                        if (repository.bulbs.value.isNotEmpty()) {
-                            bulbsLoaded = true
-                            break
-                        }
-                    } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-                        AppLogger("App", true).w("BulbousApplication", "Error checking bulb status: ${e.message}")
-                        // If we get an error, break out of the loop
-                        break
-                    }
-                    delay(200) // Check every 200ms
-                }
+                val updater = WidgetUpdater.getInstance(this@BulbousApplication)
+                if (!updater.hasWidgets()) return@launch
 
-                // Refresh widgets regardless of whether bulbs were loaded
-                WidgetUpdater.getInstance(this@BulbousApplication).refreshAllWidgets()
+                val bulbsLoaded = withTimeoutOrNull(5000L) {
+                    repository.bulbs.first { it.isNotEmpty() }
+                } != null
+
+                updater.refreshAllWidgets()
 
                 val message = if (bulbsLoaded) {
                     "Initial widget update completed (bulbs loaded)"
@@ -83,7 +85,7 @@ class BulbousApplication : Application() {
                 }
                 AppLogger("App", true).i("BulbousApplication", message)
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLogger("App", true).e("BulbousApplication", "Failed to refresh widgets", null, e)
             }
         }
@@ -91,7 +93,6 @@ class BulbousApplication : Application() {
         // Start local HTTP log server — debug builds only. This server is unauthenticated
         // and exposes full app logs (bulb IPs, home names, network diagnostics) on the LAN,
         // so it must never run in a release build.
-        val isDebuggable = (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
         if (isDebuggable) {
             logServer = HttpLogServer()
             logServer?.start(8080)

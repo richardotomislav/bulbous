@@ -88,7 +88,7 @@ actual class BulbStorage actual constructor() {
         }
         try {
             val jsonString = json.encodeToString(storedBulbs)
-            prefs.edit(commit = true) { putString(KEY_BULBS, jsonString) }
+            prefs.edit { putString(KEY_BULBS, jsonString) }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Log serialization or IO error
@@ -97,7 +97,7 @@ actual class BulbStorage actual constructor() {
     
     actual suspend fun clearBulbs() {
         val prefs = prefs ?: return
-        prefs.edit(commit = true) { remove(KEY_BULBS) }
+        prefs.edit { remove(KEY_BULBS) }
     }
 
     actual suspend fun loadSettings(): com.rtapps.bulbous.model.AppSettings {
@@ -119,7 +119,7 @@ actual class BulbStorage actual constructor() {
         val prefs = prefs ?: return
         try {
             val jsonString = json.encodeToString(settings)
-            prefs.edit(commit = true) { putString(KEY_SETTINGS, jsonString) }
+            prefs.edit { putString(KEY_SETTINGS, jsonString) }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
         }

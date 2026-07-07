@@ -33,27 +33,43 @@ class WidgetUpdater(context: Context) : KoinComponent {
     private var scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private var isListening = false
     private val repository: BulbRepository by inject()
+    private val logger = AppLogger("WidgetUpdater")
+
+    /**
+     * True when at least one instance of the Glance widget is placed on a home screen.
+     */
+    suspend fun hasWidgets(): Boolean =
+        GlanceAppWidgetManager(appContext).getGlanceIds(BulbousWidget::class.java).isNotEmpty()
 
     /**
      * Start listening for bulb state changes and auto-refresh widgets.
-     * Call this once when the application starts.
+     * Called at application start (covers process restart with widgets already placed)
+     * and from BulbousWidgetReceiver.onEnabled when the first widget is added.
+     * No-ops when no widgets are placed, so the process-wide repository subscription
+     * only exists while there is a widget to keep fresh.
      */
     fun startListening() {
         if (isListening) return
         isListening = true
 
         scope.launch {
+            if (!hasWidgets()) {
+                isListening = false
+                // Close the race where a widget was enabled while the check above was in
+                // flight: that onEnabled call saw isListening == true and returned early,
+                // so re-check once now that the flag is cleared.
+                if (hasWidgets()) startListening()
+                return@launch
+            }
             // Listen to both bulb changes and scanning state changes
             merge(repository.bulbs, repository.isScanning)
                 .debounce(500L) // Debounce updates to prevent flooding
-                .collect { 
-                    AppLogger("WidgetUpdater", true).d("WidgetUpdater", "Widget state changed (debounced), refreshing widgets")
+                .collect {
                     try {
                         refreshAllWidgets()
-                        AppLogger("WidgetUpdater", true).i("WidgetUpdater", "Widget refresh completed successfully")
                     } catch (e: Exception) {
                         if (e is kotlinx.coroutines.CancellationException) throw e
-                        AppLogger("WidgetUpdater", true).e("WidgetUpdater", "Failed to refresh widgets", null, e)
+                        logger.e("WidgetUpdater", "Failed to refresh widgets", null, e)
                     }
                 }
         }

@@ -13,12 +13,17 @@ import androidx.lifecycle.viewmodel.CreationExtras
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
+import java.lang.ref.WeakReference
 import org.koin.android.ext.android.get
 
 class MainActivity : ComponentActivity() {
 
     companion object {
-        var instance: MainActivity? = null
+        // Weak holder: Platform.android.kt's exportLogs needs the current activity for the
+        // document-picker launcher, but a strong static Activity reference would leak the
+        // whole view hierarchy across recreations.
+        private var instanceRef: WeakReference<MainActivity>? = null
+        val instance: MainActivity? get() = instanceRef?.get()
     }
 
     /**
@@ -57,7 +62,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        instance = this
+        instanceRef = WeakReference(this)
 
         // Handle predictive back gesture
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -82,8 +87,8 @@ class MainActivity : ComponentActivity() {
     
     override fun onDestroy() {
         super.onDestroy()
-        if (instance == this) {
-            instance = null
+        if (instanceRef?.get() == this) {
+            instanceRef = null
         }
     }
 }

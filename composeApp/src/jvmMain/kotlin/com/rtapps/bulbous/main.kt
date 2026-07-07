@@ -17,6 +17,8 @@ import com.rtapps.bulbous.di.platformModule
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
+import com.rtapps.bulbous.util.LogConfig
+import com.rtapps.bulbous.util.MemoryLogStorage
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -30,6 +32,14 @@ private object DesktopApp : KoinComponent
 fun main() {
     // Configure Java2D/AWT to be DPI-aware on Windows to prevent blurry OS-level bitmap stretching
     System.setProperty("sun.java2d.dpiaware", "true")
+
+    // Debug-grade logging is opt-in: verbose/debug levels and the in-memory log buffer stay
+    // off unless the log server is enabled or -DdebugLogs=true is passed. Warnings/errors
+    // always log.
+    if (System.getProperty("enableLogServer") == "true" || System.getProperty("debugLogs") == "true") {
+        LogConfig.debugLoggingEnabled = true
+        MemoryLogStorage.enable()
+    }
 
     // Start Koin before any UI/window is created so the whole process resolves the SAME
     // BulbRepository singleton (no local construction here anymore).
