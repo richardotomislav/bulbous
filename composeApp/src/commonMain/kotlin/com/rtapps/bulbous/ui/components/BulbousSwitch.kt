@@ -6,6 +6,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -25,19 +26,25 @@ fun BulbousSwitch(
     checkedTrackColor: Color = MaterialTheme.colorScheme.primary,
     uncheckedTrackColor: Color = BulbousTheme.colors.switchOff
 ) {
+    // SwitchDefaults.colors(overrides) allocates a fresh SwitchColors on every recomposition
+    // of every switch; copy from the theme-cached defaults inside remember instead.
+    val baseColors = SwitchDefaults.colors()
+    val switchColors = remember(baseColors, checkedTrackColor, uncheckedTrackColor) {
+        baseColors.copy(
+            checkedThumbColor = Color.White,
+            checkedTrackColor = checkedTrackColor,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = Color.White,
+            uncheckedTrackColor = uncheckedTrackColor,
+            uncheckedBorderColor = Color.Transparent
+        )
+    }
     Box(modifier = modifier.size(width = 51.dp, height = 31.dp)) {
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = checkedTrackColor,
-                checkedBorderColor = Color.Transparent,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = uncheckedTrackColor,
-                uncheckedBorderColor = Color.Transparent
-            )
+            colors = switchColors
         )
     }
 }

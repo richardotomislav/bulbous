@@ -3,6 +3,7 @@ package com.rtapps.bulbous.repository
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.protocol.core.WizDiscovery
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
@@ -18,6 +19,8 @@ import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.int
@@ -111,7 +114,11 @@ class BulbRepository(
     override val bulbs: StateFlow<List<WizBulb>> = combine(_bulbs, _settings) { actualBulbs, settings ->
         val virtualBulbs = settings.groups.map { group -> buildVirtualGroupBulb(group, actualBulbs) }
         actualBulbs + virtualBulbs
-    }.stateIn(repositoryScope, SharingStarted.Eagerly, emptyList())
+    }
+        // Settings emissions that don't change the combined list (and no-op refresh cycles)
+        // shouldn't rebuild downstream collectors — dedupe before sharing.
+        .distinctUntilChanged()
+        .stateIn(repositoryScope, SharingStarted.Eagerly, emptyList())
 
     val settings: StateFlow<com.rtapps.bulbous.model.AppSettings> = _settings
     val isScanning: StateFlow<Boolean> = _isScanning.asStateFlow()
@@ -183,9 +190,10 @@ class BulbRepository(
         protocolCore.resetRateLimiter()
 
         kotlinx.coroutines.supervisorScope {
+            val semaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY)
             currentBulbs.forEach { bulb ->
                 launch {
-                    refreshBulb(bulb.mac)
+                    semaphore.withPermit { refreshBulb(bulb.mac) }
                 }
             }
         }
@@ -356,12 +364,26 @@ class BulbRepository(
         it.copy(isHidden = !it.isHidden) 
     }
     
-    fun resetRateLimiter() = protocolCore.resetRateLimiter()
+    // Fire-and-forget for non-suspend UI callers; internal suspend call sites
+    // (refreshAllBulbs, discovery) call protocolCore.resetRateLimiter() directly and await it.
+    fun resetRateLimiter() {
+        repositoryScope.launch { protocolCore.resetRateLimiter() }
+    }
+
+    // Per-mac debounce: rapid control actions (slider drags) previously stacked dozens of
+    // overlapping delayed refreshes; now at most one pending poll exists per bulb.
+    private val responsivePollLock = Mutex()
+    private val responsivePollJobs = mutableMapOf<String, Job>()
 
     private fun scheduleResponsivePoll(mac: String) {
         repositoryScope.launch {
-            kotlinx.coroutines.delay(300)
-            refreshBulb(mac)
+            responsivePollLock.withLock {
+                responsivePollJobs[mac]?.cancel()
+                responsivePollJobs[mac] = repositoryScope.launch {
+                    kotlinx.coroutines.delay(300)
+                    refreshBulb(mac)
+                }
+            }
         }
     }
 

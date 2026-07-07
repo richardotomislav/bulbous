@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -28,7 +29,7 @@ abstract class BaseUdpSocketPool {
     fun isClosed(): Boolean = _isClosed.get()
     
     open suspend fun getSocket(): UdpSocket {
-        return mutex.withLock {
+        mutex.withLock {
             if (_isClosed.get()) {
                 val error = IllegalStateException("Socket pool is closed")
                 logger.e("Pool", "Attempt to get socket from closed pool")
@@ -44,8 +45,10 @@ abstract class BaseUdpSocketPool {
 
             createdSockets++
             logger.d("Pool", "Created new socket", mapOf("reused" to reusedSockets, "created" to createdSockets))
-            return createSocket()
         }
+        // Socket creation is a blocking bind syscall — run it on IO and OUTSIDE the pool
+        // mutex so concurrent callers aren't serialized behind it.
+        return withContext(Dispatchers.IO) { createSocket() }
     }
 
     open suspend fun returnSocket(socket: UdpSocket) {

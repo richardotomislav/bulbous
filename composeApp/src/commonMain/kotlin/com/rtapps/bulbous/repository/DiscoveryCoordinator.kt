@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
 import com.rtapps.bulbous.protocol.core.WizDiscovery
@@ -10,7 +11,9 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 
@@ -81,9 +84,16 @@ class DiscoveryCoordinator(
         }
 
         if (result.isSuccess) {
-            supervisorScope {
-                result.getOrThrow().forEach { bulb ->
-                    launch { refreshBulb(bulb.mac) }
+            // Discovery already parsed full getPilot state for every found bulb; the only
+            // reason to refresh right after is fetching still-unknown capability data
+            // (moduleName). Cap the fan-out so many bulbs don't open unbounded sockets.
+            val needingCapabilities = result.getOrThrow().filter { !it.isGroup && it.moduleName == null }
+            if (needingCapabilities.isNotEmpty()) {
+                supervisorScope {
+                    val semaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY)
+                    needingCapabilities.forEach { bulb ->
+                        launch { semaphore.withPermit { refreshBulb(bulb.mac) } }
+                    }
                 }
             }
         }

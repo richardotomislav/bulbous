@@ -2,33 +2,35 @@ package com.rtapps.bulbous.model
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.Transient
+import androidx.compose.runtime.Immutable
 
 /**
  * Represents a discovered WiZ smart bulb on the local network.
  * Keyed by MAC address (unique per bulb, stable across IP changes).
  */
 @Serializable
+@Immutable
 data class WizBulb(
     val ip: String,
     val mac: String,
-    var state: Boolean = false,
-    var dimming: Int = 100,
-    var sceneId: Int = 0,
-    var temp: Int? = null,
-    var r: Int? = null,
-    var g: Int? = null,
-    var b: Int? = null,
-    var rssi: Int = 0,
-    var speed: Int? = null,
-    var alias: String = "",
+    val state: Boolean = false,
+    val dimming: Int = 100,
+    val sceneId: Int = 0,
+    val temp: Int? = null,
+    val r: Int? = null,
+    val g: Int? = null,
+    val b: Int? = null,
+    val rssi: Int = 0,
+    val speed: Int? = null,
+    val alias: String = "",
     val cctRange: List<Int>? = null,
     val moduleName: String? = null,
     val homeId: String = "default",
-    var hasRgb: Boolean? = null,
-    var hasTemp: Boolean? = null,
-    var iconType: BulbIconType = BulbIconType.STANDARD,
-    @Transient var isOnline: Boolean = false,
-    var isHidden: Boolean = false
+    val hasRgb: Boolean? = null,
+    val hasTemp: Boolean? = null,
+    val iconType: BulbIconType = BulbIconType.STANDARD,
+    @Transient val isOnline: Boolean = false,
+    val isHidden: Boolean = false
 ) {
     /**
      * Returns a display name: user alias if set, otherwise the MAC address.

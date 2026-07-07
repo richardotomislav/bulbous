@@ -84,14 +84,22 @@ fun ScanningScreen(
 
                 Spacer(modifier = Modifier.height(12.dp))
 
-                LinearProgressIndicator(
+                Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(4.dp)
-                        .clip(BulbousShapes.pill),
-                    color = MaterialTheme.colorScheme.primary,
-                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
-                )
+                ) {
+                    if (isDiscovering) {
+                        LinearProgressIndicator(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(4.dp)
+                                .clip(BulbousShapes.pill),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.5f)
+                        )
+                    }
+                }
             }
 
             Column(

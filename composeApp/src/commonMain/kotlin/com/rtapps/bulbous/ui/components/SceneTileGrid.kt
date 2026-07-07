@@ -103,13 +103,16 @@ private fun SceneTile(
     modifier: Modifier = Modifier
 ) {
     val style = styleFor(scene)
+    // ~36 tiles compose at once; remember the gradient so selection changes don't
+    // reallocate every tile's brush.
+    val tileBrush = remember(style) { Brush.linearGradient(listOf(style.gradientStart, style.gradientEnd)) }
     Box(
         modifier = modifier
             .heightIn(min = 80.dp)
             .aspectRatio(1f)
             .alpha(if (enabled) 1f else 0.4f)
             .clip(BulbousShapes.card)
-            .background(Brush.linearGradient(listOf(style.gradientStart, style.gradientEnd)))
+            .background(tileBrush)
             .border(
                 width = 2.dp,
                 color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,

@@ -25,6 +25,10 @@ actual class UdpSocket actual constructor() {
     }
     private var isClosed = false
 
+    // Reused receive buffer: sockets are pooled and used by one caller at a time, so a
+    // per-socket buffer is safe and avoids a fresh 4KB allocation per receive() during scans.
+    private val receiveBuffer = ByteArray(WizConstants.UDP_BUFFER_SIZE)
+
     actual suspend fun send(address: String, port: Int, data: ByteArray): Result<Unit> {
         return withContext(Dispatchers.IO) {
             try {
@@ -60,8 +64,7 @@ actual class UdpSocket actual constructor() {
                 }
                 
                 socket.soTimeout = timeoutMs.toInt()
-                val buffer = ByteArray(WizConstants.UDP_BUFFER_SIZE)
-                val packet = DatagramPacket(buffer, buffer.size)
+                val packet = DatagramPacket(receiveBuffer, receiveBuffer.size)
                 socket.receive(packet)
                 
                 val result = UdpPacket(

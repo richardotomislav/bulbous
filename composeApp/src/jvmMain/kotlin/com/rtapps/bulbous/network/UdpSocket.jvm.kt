@@ -27,6 +27,44 @@ actual class UdpSocket actual constructor() {
     }
     private var isClosed = false
 
+    // Reused receive buffer: sockets are pooled and used by one caller at a time, so a
+    // per-socket buffer is safe and avoids a fresh 4KB allocation per receive() during scans.
+    private val receiveBuffer = ByteArray(WizConstants.UDP_BUFFER_SIZE)
+
+    companion object {
+        private const val BROADCAST_CACHE_TTL_MS = 60_000L
+
+        // NIC enumeration is expensive on Windows and discovery calls broadcast()
+        // back-to-back; cache the resolved broadcast addresses briefly.
+        // Single volatile pair so a reader can never observe a fresh timestamp with a
+        // stale address set.
+        @Volatile
+        private var broadcastCache: Pair<Set<InetAddress>, Long>? = null
+
+        private fun resolveBroadcastAddresses(): Set<InetAddress> {
+            val now = System.currentTimeMillis()
+            broadcastCache?.let { (addresses, timestamp) ->
+                if (now - timestamp < BROADCAST_CACHE_TTL_MS && addresses.isNotEmpty()) {
+                    return addresses
+                }
+            }
+            val addresses = mutableSetOf<InetAddress>()
+            val interfaces = NetworkInterface.getNetworkInterfaces()
+            if (interfaces != null) {
+                for (networkInterface in interfaces.asSequence()) {
+                    if (!networkInterface.isUp || networkInterface.isLoopback) continue
+                    for (interfaceAddress in networkInterface.interfaceAddresses) {
+                        val broadcast = interfaceAddress.broadcast ?: continue
+                        addresses.add(broadcast)
+                    }
+                }
+            }
+            addresses.add(InetAddress.getByName("255.255.255.255"))
+            broadcastCache = addresses to now
+            return addresses
+        }
+    }
+
     actual suspend fun send(address: String, port: Int, data: ByteArray): Result<Unit> {
         return withContext(Dispatchers.IO) {
             try {
@@ -62,21 +100,7 @@ actual class UdpSocket actual constructor() {
                     return@withContext Result.failure(WizError.NetworkError("Socket is closed"))
                 }
                 
-                val broadcastAddresses = mutableSetOf<InetAddress>()
-
-                // Collect broadcast addresses from all active network interfaces
-                val interfaces = NetworkInterface.getNetworkInterfaces() ?: return@withContext Result.success(Unit)
-                for (networkInterface in interfaces.asSequence()) {
-                    if (!networkInterface.isUp || networkInterface.isLoopback) continue
-
-                    for (interfaceAddress in networkInterface.interfaceAddresses) {
-                        val broadcast = interfaceAddress.broadcast ?: continue
-                        broadcastAddresses.add(broadcast)
-                    }
-                }
-
-                // Also include the global broadcast as fallback
-                broadcastAddresses.add(InetAddress.getByName("255.255.255.255"))
+                val broadcastAddresses = resolveBroadcastAddresses()
 
                 // Send on each broadcast address
                 for (broadcastAddr in broadcastAddresses) {
@@ -108,8 +132,7 @@ actual class UdpSocket actual constructor() {
                 }
                 
                 socket.soTimeout = timeoutMs.toInt()
-                val buffer = ByteArray(WizConstants.UDP_BUFFER_SIZE)
-                val packet = DatagramPacket(buffer, buffer.size)
+                val packet = DatagramPacket(receiveBuffer, receiveBuffer.size)
                 socket.receive(packet)
                 
                 val result = UdpPacket(

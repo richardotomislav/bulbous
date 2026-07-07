@@ -124,6 +124,7 @@ fun BulbousGradientSlider(
     thumbColor: Color = MaterialTheme.colorScheme.secondary,
     gradientStops: List<Color> = TemperatureGradientStops
 ) {
+    val trackBrush = remember(gradientStops) { Brush.horizontalGradient(colors = gradientStops) }
     BulbousSlider(
         value = value,
         onValueChange = onValueChange,
@@ -133,7 +134,7 @@ fun BulbousGradientSlider(
         interactionSource = interactionSource,
         step = step,
         thumbColor = thumbColor,
-        trackBrush = Brush.horizontalGradient(colors = gradientStops)
+        trackBrush = trackBrush
     )
 }
 

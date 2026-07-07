@@ -23,6 +23,10 @@ class FakeBulbPersistence : BulbPersistence {
     var closeCallCount: Int = 0
         private set
 
+    /** Counts [saveAllBulbs] invocations — used to assert no-op refreshes skip persistence. */
+    var saveAllBulbsCallCount: Int = 0
+        private set
+
     /** Seed bulbs as if they were already persisted from a previous app run. */
     fun seedBulbs(bulbs: List<WizBulb>) {
         bulbs.forEach { bulbsByMac[it.mac] = it }
@@ -41,6 +45,7 @@ class FakeBulbPersistence : BulbPersistence {
     }
 
     override suspend fun saveAllBulbs(bulbs: List<WizBulb>): Result<Unit> {
+        saveAllBulbsCallCount++
         bulbsByMac.clear()
         bulbs.forEach { bulbsByMac[it.mac] = it }
         return Result.success(Unit)

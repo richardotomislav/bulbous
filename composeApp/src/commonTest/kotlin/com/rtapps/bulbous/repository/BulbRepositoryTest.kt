@@ -8,6 +8,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -457,5 +458,65 @@ class BulbRepositoryTest {
 
         assertTrue(result.isSuccess)
         assertTrue(fixture.repository.bulbs.value.any { it.mac == bulb.mac })
+    }
+
+    // ── refresh economics (run-028) ──────────────────────────────────
+
+    // addBulb proactively refreshes the new bulb once (BulbCrudOperations) — every test below
+    // seeds the fake BEFORE adding so that refresh succeeds, then clears the recorder /
+    // flushes the debounce so assertions only see the explicit refresh under test.
+    private suspend fun TestScope.addAndSettle(fixture: Fixture, bulb: WizBulb) {
+        fixture.protocol.refreshableByMac[bulb.mac] = bulb
+        fixture.repository.addBulb(bulb)
+        advanceTimeBy(1500)
+        runCurrent()
+        fixture.protocol.refreshCapabilityRequests.clear()
+    }
+
+    @Test
+    fun `refreshBulb skips capability fetch when moduleName already known`() = runRepositoryTest { fixture ->
+        val bulb = testBulb().copy(moduleName = "ESP01_SHRGB_03", isOnline = true)
+        addAndSettle(fixture, bulb)
+
+        fixture.repository.refreshBulb(bulb.mac)
+
+        assertEquals(listOf(bulb.mac to false), fixture.protocol.refreshCapabilityRequests)
+    }
+
+    @Test
+    fun `refreshBulb requests capabilities when moduleName unknown`() = runRepositoryTest { fixture ->
+        val bulb = testBulb().copy(moduleName = null, isOnline = true)
+        addAndSettle(fixture, bulb)
+
+        fixture.repository.refreshBulb(bulb.mac)
+
+        assertEquals(listOf(bulb.mac to true), fixture.protocol.refreshCapabilityRequests)
+    }
+
+    @Test
+    fun `refreshBulb with unchanged state skips debounced persistence write`() = runRepositoryTest { fixture ->
+        val bulb = testBulb().copy(moduleName = "ESP01", isOnline = true)
+        addAndSettle(fixture, bulb)
+        val baseline = fixture.persistence.saveAllBulbsCallCount
+
+        fixture.repository.refreshBulb(bulb.mac)
+        advanceTimeBy(1500)
+        runCurrent()
+
+        assertEquals(baseline, fixture.persistence.saveAllBulbsCallCount)
+    }
+
+    @Test
+    fun `refreshBulb with changed state triggers debounced persistence write`() = runRepositoryTest { fixture ->
+        val bulb = testBulb().copy(moduleName = "ESP01", isOnline = true)
+        addAndSettle(fixture, bulb)
+        val baseline = fixture.persistence.saveAllBulbsCallCount
+
+        fixture.protocol.refreshableByMac[bulb.mac] = bulb.copy(dimming = 42)
+        fixture.repository.refreshBulb(bulb.mac)
+        advanceTimeBy(1500)
+        runCurrent()
+
+        assertEquals(baseline + 1, fixture.persistence.saveAllBulbsCallCount)
     }
 }

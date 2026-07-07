@@ -627,17 +627,21 @@ intents:
     work_items:
       - id: optimize-refresh-economics
         title: Optimize bulb refresh economics (UDP traffic 2-3x cut)
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-028
+        completed_at: 2026-07-07T14:19:58.976Z
       - id: network-flow-allocation-hygiene
         title: Network flow churn and hot-path allocation hygiene
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - optimize-refresh-economics
+        run_id: run-wiz-v3-jetpackcompose-028
+        completed_at: 2026-07-07T14:19:58.976Z
       - id: enable-release-minification
         title: Enable R8 minification + resource shrinking for release
         status: pending
@@ -664,18 +668,22 @@ intents:
       - id: colorwheel-rasterization
         title: ColorWheel rasterization — stop re-rendering 40 gradient rings per drag
           frame
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-028
+        completed_at: 2026-07-07T14:19:58.976Z
       - id: compose-recomposition-sweep
         title: Compose recomposition sweep — keyed items, stable models, remembered
           brushes
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - colorwheel-rasterization
+        run_id: run-wiz-v3-jetpackcompose-028
+        completed_at: 2026-07-07T14:19:58.976Z
       - id: baseline-profile-setup
         title: Baseline profile for Android startup and scroll
         status: pending
@@ -996,3 +1004,20 @@ runs:
           mode: autopilot
       started: 2026-07-07T10:52:42.352Z
       completed: 2026-07-07T11:20:05.690Z
+    - id: run-wiz-v3-jetpackcompose-028
+      scope: batch
+      work_items:
+        - id: optimize-refresh-economics
+          intent: codebase-optimization-sweep
+          mode: confirm
+        - id: network-flow-allocation-hygiene
+          intent: codebase-optimization-sweep
+          mode: confirm
+        - id: colorwheel-rasterization
+          intent: codebase-optimization-sweep
+          mode: confirm
+        - id: compose-recomposition-sweep
+          intent: codebase-optimization-sweep
+          mode: confirm
+      started: 2026-07-07T11:24:50.319Z
+      completed: 2026-07-07T14:19:58.976Z

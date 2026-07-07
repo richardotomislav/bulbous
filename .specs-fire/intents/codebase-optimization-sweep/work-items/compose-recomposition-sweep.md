@@ -4,9 +4,12 @@ title: Compose recomposition sweep — keyed items, stable models, remembered br
 intent: codebase-optimization-sweep
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [colorwheel-rasterization]
+status: completed
+depends_on:
+  - colorwheel-rasterization
 created: 2026-07-07T00:00:00Z
+run_id: run-wiz-v3-jetpackcompose-028
+completed_at: 2026-07-07T14:19:58.976Z
 ---
 
 # Work Item: Compose recomposition sweep

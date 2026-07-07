@@ -58,6 +58,7 @@ import org.jetbrains.compose.resources.painterResource
 import bulbous.composeapp.generated.resources.*
 
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
@@ -195,18 +196,18 @@ private fun BulbCardContent(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(contentAlignment = Alignment.Center) {
+                        // Brush remembered and alpha applied in the draw phase (graphicsLayer)
+                        // so the 500ms glow tween doesn't recompose this row or reallocate
+                        // the gradient per frame while a bulb toggles.
+                        val glowColor = BulbousTheme.colors.glow
+                        val glowBrush = remember(glowColor) {
+                            Brush.radialGradient(colors = listOf(glowColor, Color.Transparent))
+                        }
                         Box(
                             modifier = Modifier
                                 .requiredSize(SquircleIconBoxSize.Large + Spacing.MD)
-                                .alpha(glowAlpha)
-                                .background(
-                                    brush = Brush.radialGradient(
-                                        colors = listOf(
-                                            BulbousTheme.colors.glow,
-                                            Color.Transparent
-                                        )
-                                    )
-                                )
+                                .graphicsLayer { alpha = glowAlpha }
+                                .background(brush = glowBrush)
                         )
                         SquircleIconBox(
                             size = SquircleIconBoxSize.Large,

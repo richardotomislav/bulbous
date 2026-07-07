@@ -4,9 +4,12 @@ title: Network flow churn and hot-path allocation hygiene
 intent: codebase-optimization-sweep
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [optimize-refresh-economics]
+status: completed
+depends_on:
+  - optimize-refresh-economics
 created: 2026-07-07T00:00:00Z
+run_id: run-wiz-v3-jetpackcompose-028
+completed_at: 2026-07-07T14:13:31.217Z
 ---
 
 # Work Item: Network flow churn and hot-path allocation hygiene

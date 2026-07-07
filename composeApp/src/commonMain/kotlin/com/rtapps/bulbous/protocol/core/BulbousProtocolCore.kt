@@ -52,7 +52,7 @@ interface BulbousProtocolCore {
      * @param mac MAC address of the bulb (for validation)
      * @return Result containing the updated bulb state or error
      */
-    suspend fun refreshBulb(ip: String, mac: String): Result<WizBulb>
+    suspend fun refreshBulb(ip: String, mac: String, fetchCapabilities: Boolean = true): Result<WizBulb>
     
     /**
      * Get the pilot (state) of a bulb.
@@ -98,7 +98,7 @@ interface BulbousProtocolCore {
      * Reset the rate limiter for all bulbs.
      * Should be called before global operations to avoid rate limiting.
      */
-    fun resetRateLimiter()
+    suspend fun resetRateLimiter()
     
     /**
      * Close the protocol and release all resources.

@@ -25,6 +25,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.util.haptic
@@ -71,14 +72,14 @@ fun PowerSection(
         modifier = modifier.size(168.dp),
         contentAlignment = Alignment.Center
     ) {
+        // Brush remembered and alpha applied in the draw phase (graphicsLayer) so the 400ms
+        // glow tween doesn't recompose this scope or reallocate the gradient per frame.
+        val glowBrush = remember(glowColor) { Brush.radialGradient(listOf(glowColor, Color.Transparent)) }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .alpha(glowAlpha)
-                .background(
-                    brush = Brush.radialGradient(listOf(glowColor, Color.Transparent)),
-                    shape = CircleShape
-                )
+                .graphicsLayer { alpha = glowAlpha }
+                .background(brush = glowBrush, shape = CircleShape)
         )
         Box(
             modifier = Modifier

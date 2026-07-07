@@ -36,6 +36,9 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     /** Bulbs keyed by mac to return from [refreshBulb]; if absent, refresh fails. */
     val refreshableByMac: MutableMap<String, WizBulb> = mutableMapOf()
 
+    /** Records (mac, fetchCapabilities) per [refreshBulb] call for capability-skip assertions. */
+    val refreshCapabilityRequests: MutableList<Pair<String, Boolean>> = mutableListOf()
+
     var resetRateLimiterCallCount: Int = 0
         private set
     var closeCallCount: Int = 0
@@ -61,9 +64,11 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
         discoverableByMac[mac]?.let { Result.success(it) }
             ?: Result.failure(WizError.DiscoveryError("Bulb with MAC $mac not found via broadcast discovery"))
 
-    override suspend fun refreshBulb(ip: String, mac: String): Result<WizBulb> =
-        refreshableByMac[mac]?.let { Result.success(it) }
+    override suspend fun refreshBulb(ip: String, mac: String, fetchCapabilities: Boolean): Result<WizBulb> {
+        refreshCapabilityRequests.add(mac to fetchCapabilities)
+        return refreshableByMac[mac]?.let { Result.success(it) }
             ?: Result.failure(WizError.ProtocolError("refresh failed for $mac"))
+    }
 
     override suspend fun getPilot(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
     override suspend fun getSystemConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
@@ -71,7 +76,7 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     override suspend fun getUserConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
     override suspend fun getModelConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
 
-    override fun resetRateLimiter() {
+    override suspend fun resetRateLimiter() {
         resetRateLimiterCallCount++
     }
 

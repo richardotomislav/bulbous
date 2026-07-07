@@ -11,6 +11,8 @@ import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
@@ -154,15 +156,21 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
                 delay(30000) // 30 seconds
                 if (_isAppInForeground.value) {
                     try {
-                        val currentBulbs = bulbs.value
+                        // Physical, visible bulbs only: refreshing a group fans out to its
+                        // members (already refreshed individually), and hidden bulbs don't
+                        // need steady-state polling — both just multiply UDP traffic.
+                        val currentBulbs = bulbs.value.filter { !it.isGroup && !it.isHidden }
                         if (currentBulbs.isNotEmpty()) {
+                            val refreshSemaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY)
                             currentBulbs.forEach { bulb ->
                                 launch {
-                                    try {
-                                        repository.refreshBulb(bulb.mac)
-                                    } catch (e: Exception) {
-                                        if (e is kotlinx.coroutines.CancellationException) throw e
-                                        log.w("BulbViewModel", "Periodic refresh failed for ${bulb.mac}")
+                                    refreshSemaphore.withPermit {
+                                        try {
+                                            repository.refreshBulb(bulb.mac)
+                                        } catch (e: Exception) {
+                                            if (e is kotlinx.coroutines.CancellationException) throw e
+                                            log.w("BulbViewModel", "Periodic refresh failed for ${bulb.mac}")
+                                        }
                                     }
                                 }
                             }

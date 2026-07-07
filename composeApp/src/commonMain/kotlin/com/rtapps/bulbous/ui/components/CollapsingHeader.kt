@@ -1,6 +1,5 @@
 package com.rtapps.bulbous.ui.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
@@ -15,7 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -25,7 +24,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,19 +70,24 @@ fun CollapsingHeader(
             }
         }
     }
-    val pinnedTitleAlpha = ((collapseFraction - 0.4f) / 0.6f).coerceIn(0f, 1f)
-    val barColor = lerp(
-        MaterialTheme.colorScheme.background,
-        MaterialTheme.colorScheme.surface,
-        collapseFraction
-    )
+    // collapseFraction changes on nearly every scroll frame. All reads of it below happen
+    // in the DRAW phase (graphicsLayer/drawBehind), so scrolling repaints the header without
+    // recomposing it. Only the rarely-flipping clickability boolean stays compositional,
+    // wrapped in its own derivedStateOf so it invalidates only at the threshold crossing.
+    val pinnedBackground = MaterialTheme.colorScheme.background
+    val pinnedSurface = MaterialTheme.colorScheme.surface
     val dividerColor = BulbousTheme.colors.chipBorder
+    val titleClickable by remember(listState, forceCollapsed) {
+        derivedStateOf { ((collapseFraction - 0.4f) / 0.6f).coerceIn(0f, 1f) > 0f }
+    }
 
     Column(modifier = modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(barColor)
+                .drawBehind {
+                    drawRect(lerp(pinnedBackground, pinnedSurface, collapseFraction))
+                }
                 .height(PinnedBarHeight)
                 .padding(horizontal = Spacing.XXS),
             verticalAlignment = Alignment.CenterVertically
@@ -91,13 +96,13 @@ fun CollapsingHeader(
                 modifier = Modifier
                     .weight(1f)
                     .padding(start = Spacing.SM)
-                    .alpha(pinnedTitleAlpha)
+                    .graphicsLayer { alpha = ((collapseFraction - 0.4f) / 0.6f).coerceIn(0f, 1f) }
                     .then(
                         if (onTitleClick != null) {
                             Modifier.clickable(
                                 interactionSource = remember { MutableInteractionSource() },
                                 indication = null,
-                                enabled = pinnedTitleAlpha > 0f,
+                                enabled = titleClickable,
                                 onClick = onTitleClick
                             )
                         } else Modifier
@@ -121,8 +126,13 @@ fun CollapsingHeader(
             }
             actions()
         }
-        HorizontalDivider(
-            color = dividerColor.copy(alpha = dividerColor.alpha * collapseFraction)
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(DividerDefaults.Thickness)
+                .drawBehind {
+                    drawRect(dividerColor.copy(alpha = dividerColor.alpha * collapseFraction))
+                }
         )
         content()
     }

@@ -2,9 +2,6 @@ package com.rtapps.bulbous.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.animation.fadeIn
@@ -18,8 +15,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
@@ -235,6 +230,9 @@ fun BulbListScreen(
                 } else if (bulbs.isEmpty() && isDiscovering) {
                     DiscoveringState()
                 } else {
+                    // Rows remembered here (composable scope — remember is illegal inside
+                    // LazyListScope) so chunking isn't recomputed per recomposition.
+                    val groupRows = remember(groupBulbs) { groupBulbs.chunked(2) }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -272,7 +270,10 @@ fun BulbListScreen(
                                 )
                             }
 
-                            val rows = groupBulbs.chunked(2)
+                            // Kept as ONE card (not per-row lazy items) to preserve the single
+                            // grouped-card visual with row dividers; unchanged group rows skip
+                            // via stable WizBulb.
+                            val rows = groupRows
                             item {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
@@ -374,23 +375,23 @@ private fun GlobalControlsCard(
     val brightnessInteractionSource = remember { MutableInteractionSource() }
     val isBrightnessDragged by brightnessInteractionSource.collectIsDraggedAsState()
 
+    // Plain remember: `bulbs` is an ordinary parameter, not snapshot state, so derivedStateOf
+    // observed nothing here — it only ever recomputed because remember(bulbs) re-ran.
     val autoGlobalBrightness = remember(bulbs) {
-        derivedStateOf {
-            val onBulbs = bulbs.filter { it.isOnline && it.state }
-            if (onBulbs.isNotEmpty()) {
-                onBulbs.map { it.dimming }.average().toInt().coerceIn(
-                    WizConstants.MIN_DIMMING,
-                    WizConstants.MAX_DIMMING
-                )
-            } else 100
-        }
+        val onBulbs = bulbs.filter { it.isOnline && it.state }
+        if (onBulbs.isNotEmpty()) {
+            onBulbs.map { it.dimming }.average().toInt().coerceIn(
+                WizConstants.MIN_DIMMING,
+                WizConstants.MAX_DIMMING
+            )
+        } else 100
     }
 
-    var localGlobalBrightness by remember(autoGlobalBrightness.value) { mutableIntStateOf(autoGlobalBrightness.value) }
+    var localGlobalBrightness by remember(autoGlobalBrightness) { mutableIntStateOf(autoGlobalBrightness) }
 
-    LaunchedEffect(autoGlobalBrightness.value) {
+    LaunchedEffect(autoGlobalBrightness) {
         if (!isBrightnessDragged) {
-            localGlobalBrightness = autoGlobalBrightness.value
+            localGlobalBrightness = autoGlobalBrightness
         }
     }
 

@@ -102,9 +102,13 @@ fun App(
         // Internal onboarding flow state
         var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
 
-        // Set onboarding flag when entering setup flow to prevent auto-discovery conflicts
-        if (onboardingStep == "onboarding" && !settings.isInOnboarding) {
-            viewModel.updateSettings(settings.copy(isInOnboarding = true))
+        // Set onboarding flag when entering setup flow to prevent auto-discovery conflicts.
+        // LaunchedEffect (not a bare call in composition): fires once per state transition
+        // instead of on every recomposition until the async settings write lands.
+        androidx.compose.runtime.LaunchedEffect(onboardingStep, settings.isInOnboarding) {
+            if (onboardingStep == "onboarding" && !settings.isInOnboarding) {
+                viewModel.updateSettings(settings.copy(isInOnboarding = true))
+            }
         }
 
         // Main content is a plain flat background — NO ambient gradient wash here.

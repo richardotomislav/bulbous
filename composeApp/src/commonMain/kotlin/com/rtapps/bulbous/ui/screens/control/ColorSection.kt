@@ -60,6 +60,10 @@ private val PresetColors = listOf(
     Triple(156, 39, 176)
 )
 
+private val ColorWheelSwatchBrush = Brush.sweepGradient(
+    listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
+)
+
 @Composable
 fun TemperatureSection(
     temperature: Int,
@@ -166,11 +170,7 @@ fun ColorSection(
                     .size(40.dp)
                     .alpha(if (enabled) 1f else 0.3f)
                     .clip(CircleShape)
-                    .background(
-                        Brush.sweepGradient(
-                            listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
-                        )
-                    )
+                    .background(ColorWheelSwatchBrush)
                     .border(1.dp, BulbousTheme.colors.chipBorder, CircleShape)
                     .clickable(enabled = enabled) {
                         haptic.clickFeedback()

@@ -32,7 +32,8 @@ class BulbRefresher(
         return try {
             val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
 
-            var result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac)
+            // Capabilities (moduleName/cctRange) are static; only fetch them when still unknown.
+            var result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac, fetchCapabilities = oldBulb.moduleName == null)
 
             // If direct refresh fails, try broadcast discovery as fallback
             if (result.isFailure) {
@@ -61,16 +62,22 @@ class BulbRefresher(
                     cctRange = refreshedBulb.cctRange ?: oldBulb.cctRange,
                     moduleName = refreshedBulb.moduleName ?: oldBulb.moduleName
                 )
-                mutex.withLock {
-                    updateBulbInternal(mac) { finalBulb }
-                    // If IP changed, persist it immediately
-                    if (refreshedBulb.ip != oldBulb.ip) {
-                        saveAllBulbs(bulbs.value)
+                // Skip the update entirely when nothing changed: no StateFlow emission means
+                // no debounced persistence write on quiet periodic-refresh cycles.
+                if (finalBulb != oldBulb) {
+                    mutex.withLock {
+                        updateBulbInternal(mac) { finalBulb }
+                        // If IP changed, persist it immediately
+                        if (refreshedBulb.ip != oldBulb.ip) {
+                            saveAllBulbs(bulbs.value)
+                        }
                     }
                 }
             } else {
-                // Network failure: mark bulb as offline
-                mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
+                // Network failure: mark bulb as offline (skip if already offline — no churn)
+                if (oldBulb.isOnline) {
+                    mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
+                }
             }
             result.map { Unit }
         } catch (e: Exception) {

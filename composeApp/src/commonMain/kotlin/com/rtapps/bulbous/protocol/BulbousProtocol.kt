@@ -45,20 +45,22 @@ class BulbousProtocol(
         WizMessageCodec.parseBulbState(ip, mac, result, systemConfig)
 
     override suspend fun sendCommand(ip: String, method: String, params: JsonObject?): Result<WizResponse> {
+        // Rate-limit check first: when limited, skip payload encoding and socket acquisition.
+        if (!rateLimiter.tryAcquire(ip)) {
+            return Result.failure(CommonErrorHandler.createError(
+                "BulbousProtocol",
+                "sendCommand",
+                WizConstants.ERROR_RATE_LIMIT_EXCEEDED + " for $ip",
+                mapOf("ip" to ip)
+            ))
+        }
+
         val requestId = getNextId()
         val request = WizRequest(method = method, id = requestId, params = params ?: kotlinx.serialization.json.buildJsonObject {})
         val payload = json.encodeToString(WizRequest.serializer(), request).toByteArray()
-        
+
         val socket = socketPool.getSocket()
         try {
-            if (!rateLimiter.tryAcquire(ip)) {
-                return Result.failure(CommonErrorHandler.createError(
-                    "BulbousProtocol",
-                    "sendCommand",
-                    WizConstants.ERROR_RATE_LIMIT_EXCEEDED + " for $ip",
-                    mapOf("ip" to ip)
-                ))
-            }
             
             var currentDelay = WizConstants.RETRY_DELAY_MS
             repeat(WizConstants.MAX_RETRIES) { attempt ->
@@ -141,15 +143,17 @@ class BulbousProtocol(
     override suspend fun sendCommandSingleShot(
         ip: String, method: String, params: JsonObject?
     ): Result<WizResponse> {
+        // Rate-limit check first: when limited, skip payload encoding and socket acquisition.
+        if (!rateLimiter.tryAcquire(ip)) {
+            return Result.failure(WizError.NetworkError("Rate limit exceeded for $ip"))
+        }
+
         val requestId = getNextId()
         val request = WizRequest(method = method, id = requestId, params = params ?: kotlinx.serialization.json.buildJsonObject {})
         val payload = json.encodeToString(WizRequest.serializer(), request).toByteArray()
-        
+
         val socket = socketPool.getSocket()
         return try {
-            if (!rateLimiter.tryAcquire(ip)) {
-                return Result.failure(WizError.NetworkError("Rate limit exceeded for $ip"))
-            }
             
             logger.d("Protocol", "Single-shot $method", mapOf("ip" to ip, "id" to requestId))
             val sendResult = socket.send(ip, WizConstants.COMMAND_PORT, payload)
@@ -322,14 +326,18 @@ class BulbousProtocol(
         }
     }
 
-    override suspend fun refreshBulb(ip: String, mac: String): Result<WizBulb> {
+    override suspend fun refreshBulb(ip: String, mac: String, fetchCapabilities: Boolean): Result<WizBulb> {
         val pilotResult = getPilot(ip)
         if (pilotResult.isFailure) {
             return Result.failure(pilotResult.exceptionOrNull() ?: WizError.UnknownError("Failed to refresh bulb state"))
         }
-        
-        val systemResult = getSystemConfig(ip)
-        val systemConfig = if (systemResult.isSuccess) systemResult.getOrThrow().result else null
+
+        // Capability data (moduleName/cctRange) is static per bulb and already persisted;
+        // callers only request it when unknown, halving steady-state refresh round-trips.
+        val systemConfig = if (fetchCapabilities) {
+            val systemResult = getSystemConfig(ip)
+            if (systemResult.isSuccess) systemResult.getOrThrow().result else null
+        } else null
         
         val response = pilotResult.getOrThrow()
         if (response.result == null) {
@@ -346,10 +354,10 @@ class BulbousProtocol(
     override suspend fun getModelConfig(ip: String): Result<WizResponse> = sendCommand(ip, "getModelConfig")
     private val protocolScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
 
-    override fun resetRateLimiter() {
-        protocolScope.launch {
-            rateLimiter.clear()
-        }
+    // Suspend + await: the old fire-and-forget launch raced the commands sent right after
+    // the reset, making the pre-clear mostly ineffective.
+    override suspend fun resetRateLimiter() {
+        rateLimiter.clear()
     }
     override fun close() {
         protocolScope.cancel()
