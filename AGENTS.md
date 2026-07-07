@@ -1,85 +1,68 @@
-# AGENTS.md — WiZ Bulb Controller (Kotlin/Compose Multiplatform)
+# AGENTS.md — Bulbous: WiZ Bulb Controller (Kotlin/Compose Multiplatform)
 
-> **⚠️ REQUIREMENT**: Before reading this document, YOU MUST read and use [TODO.md](./TODO.md). This file tracks active tasks and MUST be updated for EVERY prompt/run.
+> **REQUIREMENT**: Before reading this document, YOU MUST read and use [TODO.md](./TODO.md). This file tracks active tasks and MUST be updated for EVERY prompt/run.
 
-> **Purpose**: This document is the single source of truth for any LLM or developer working on this project. It contains every technical detail needed to build, extend, and debug the application.
+> **Purpose**: This document is the single source of truth for any LLM or developer working on this project: protocol reference, architecture, and platform integration details. Build-environment specifics (WSL/Gradle/JDK quirks) live in [CLAUDE.md](./CLAUDE.md); repo-wide policies live in `.specs-fire/standards/constitution.md`.
 
-> **⚠️ IMPORTANT**: Always commit changes frequently with meaningful messages. Use the `dev` branch for development and merge to `master` for stable releases. Run `git add .`, `git commit -m "description"`, and `git push` regularly to track progress.
+> **IMPORTANT — Git**: Commit directly to `main` with imperative subject lines (e.g. "Fix background service startup"). No dev/master split, no PR gate. Validate locally (`:composeApp:compileDebugKotlin :composeApp:jvmTest`) before committing. Do not push unless asked.
 
-> **⚠️ IMPORTANT 2**: YOU ARE DEVELOPING ON A WINDOWS ENVIROMENT WITH POWERSHELL. So, USE powershell commands. 
+> **IMPORTANT — Environment**: Development happens from **WSL against the Windows toolchain**. `./gradlew` fails under WSL (CRLF); run Gradle via `cmd.exe /c "set JAVA_HOME=<path>&& gradlew.bat <tasks> --console=plain"`. See CLAUDE.md for JDK paths and the desktop-packaging jpackage gotcha.
 
-> **⚠️ IMPORTANT 3**: NEVER use emojis anywhere in the codebase. This includes UI text, comments, documentation, or any other files.
+> **IMPORTANT — No emojis**: NEVER use emojis anywhere in the codebase. This includes UI text, comments, documentation, commit messages, or any other files.
 
 ---
 
 ## 1. Project Overview
 
-A **multi-bulb WiZ smart-light controller** targeting **Android** and **Windows (Desktop/JVM)** via **Kotlin Compose Multiplatform (CMP)**. The app controls WiZ bulbs over the **local LAN** using a reverse-engineered **UDP + JSON** protocol — no cloud dependency.
+**Bulbous** (package `com.rtapps.bulbous`) is a **multi-bulb WiZ smart-light controller** targeting **Android** and **Windows (Desktop/JVM)** via **Kotlin Compose Multiplatform (CMP)**. The app controls WiZ bulbs over the **local LAN** using a reverse-engineered **UDP + JSON** protocol — no cloud dependency.
 
 ### 1.1 Target Platforms
 
 | Platform | UI Framework | Platform-Specific Features |
 |----------|-------------|---------------------------|
-| Android  | Compose (Jetpack) | Quick Settings tiles, Device Controls, Home Screen widgets |
-| Windows  | Compose Desktop (JVM) | System tray icon with context menu, notifications |
+| Android  | Compose (Jetpack) | Quick Settings tile, Device Controls, Glance home-screen widget |
+| Windows  | Compose Desktop (JVM) | System tray icon with per-bulb context menu, notifications |
 
-### 1.2 Core Requirements
+### 1.2 Core Features
 
-- **Multi-bulb support** — discover and control N bulbs simultaneously.
-- **Shared logic** — WiZ protocol, discovery, state management live in `commonMain`.
-- **Android integrations** — Quick Settings `TileService`, `ControlsProviderService`, `AppWidgetProvider`.
-- **Windows integration** — Compose Desktop `Tray` composable with per-bulb toggle menu items.
-- **Resilient networking** — UDP retries, broadcast on all NICs (Windows multi-adapter fix), background-thread enforcement on Android.
+- **Multi-bulb support** — discover and control N bulbs simultaneously, keyed by MAC.
+- **Homes and groups** — bulbs belong to homes (auto-switched by Wi-Fi network via `HomeAutoSwitcher`); groups are virtual bulbs that fan commands out to members in parallel.
+- **Shared logic** — WiZ protocol, discovery, state management, and all screens live in `commonMain`.
+- **Android integrations** — Quick Settings `TileService`, `ControlsProviderService`, Glance `AppWidget`.
+- **Windows integration** — Compose Desktop `Tray` with per-bulb toggle menu items; window hides to tray on close.
+- **Resilient networking** — UDP retries, rate limiting, broadcast on all NICs (Windows multi-adapter fix), `Dispatchers.IO` enforcement, optimistic updates with rollback.
 
 ---
 
 ## 2. Technology Stack
 
-### 2.1 Kotlin Compose Multiplatform
+Two Gradle modules: `:composeApp` (the KMP app) and `:baselineprofile` (androidx.baselineprofile test module for startup-profile generation; needs a device/emulator).
 
-Use the **Kotlin Multiplatform Wizard** or JetBrains template to scaffold the project. The canonical structure:
+### 2.1 Versions (see `gradle/libs.versions.toml` for the authoritative list)
 
-```
-root/
-├── gradle/
-│   └── libs.versions.toml          # Version catalog
-├── build.gradle.kts                # Root build
-├── settings.gradle.kts
-├── composeApp/                     # Shared KMP module
-│   ├── build.gradle.kts
-│   └── src/
-│       ├── commonMain/             # Shared code (protocol, models, ViewModels, UI)
-│       ├── androidMain/            # Android-specific (Activity, Services, Manifest)
-│       └── desktopMain/            # Desktop JVM entry point (main(), Tray)
-└── ... (optional :core, :feature modules)
-```
+| Component | Version |
+|-----------|---------|
+| Kotlin | 2.3.21 |
+| AGP | 8.9.1 |
+| kotlinx-coroutines | 1.10.2 (+ `-jdk9` for Controls `Flow.asPublisher`) |
+| kotlinx-serialization-json | 1.11.0 |
+| Koin (DI) | 4.1.1 |
+| Glance (widgets) | 1.1.1 |
+| haze + haze-materials (backdrop blur) | 1.7.2 |
+| Android SDK | min 26 / target 36 / compile 36 |
 
-### 2.2 Key Dependencies
+Release builds: R8 minification + resource shrinking on Android (`composeApp/proguard-rules.pro` — kotlinx.serialization and Glance keep rules, Log.v/d stripping); ProGuard-optimized (unobfuscated) desktop release with a jlink-trimmed JRE (`desktop-proguard-rules.pro`).
 
-| Dependency | Purpose | Source Set |
-|-----------|---------|-----------|
-| `org.jetbrains.compose` | Shared Compose UI | `commonMain` |
-| `org.jetbrains.kotlinx:kotlinx-coroutines-core` | Coroutines | `commonMain` |
-| `org.jetbrains.kotlinx:kotlinx-serialization-json` | JSON parsing | `commonMain` |
-| `androidx.lifecycle:lifecycle-viewmodel-compose` | ViewModel | `commonMain` / `androidMain` |
-| `androidx.glance:glance-appwidget` | Compose-based widgets | `androidMain` |
-| Ktor Client (optional) | HTTP if needed | `commonMain` |
+### 2.2 expect/actual Pattern
 
-### 2.3 expect/actual Pattern
+Platform splits use `expect`/`actual` with suffixed files (`Foo.kt` in `commonMain`, `Foo.android.kt` / `Foo.jvm.kt` in the platform source sets). Current expect/actual boundaries:
 
-Use `expect`/`actual` for platform-specific UDP socket access:
+- `network/UdpSocket`, `network/UdpSocketPool` — `java.net.DatagramSocket` on both platforms; JVM adds all-NIC broadcast with a 60s-cached NIC enumeration.
+- `network/WifiManager` — SSID/BSSID access for home auto-switching.
+- `repository/core/BulbStorage` — SharedPreferences on Android; `FileBulbStorage` (JSON file, JVM-only by location, not an `actual`) on desktop.
+- `util/`: `AppLogger`, `HapticFeedback`, `Platform`, `TimeUtils`, `HttpLogServer`, `AppBackHandler`.
 
-```kotlin
-// commonMain
-expect class UdpSocket() {
-    suspend fun send(address: String, port: Int, data: ByteArray)
-    suspend fun receive(timeoutMs: Long): UdpPacket?
-    fun close()
-}
-
-// androidMain — java.net.DatagramSocket
-// desktopMain — java.net.DatagramSocket (same JVM API, but broadcast on all NICs)
-```
+`-Xexpect-actual-classes` is enabled on both targets.
 
 ---
 
@@ -113,6 +96,8 @@ Responses include `"result"` or `"error"`:
 ```json
 { "method": "setPilot", "env": "pro", "result": { "success": true } }
 ```
+
+The app validates the response `id` against the request to prevent UDP cross-talk between concurrent commands.
 
 ### 3.3 Methods Reference
 
@@ -172,7 +157,7 @@ This is the primary control method. Params:
 | `w` | `Int` | 0–255 | Warm white LED |
 | `dimming` | `Int` | 10–100 | Brightness percentage |
 | `temp` | `Int` | 2200–6500 | Color temperature (Kelvin) |
-| `sceneId` | `Int` | 1–35 | Predefined scene ID |
+| `sceneId` | `Int` | 1–35, 40 | Predefined scene ID |
 | `speed` | `Int` | 20–200 | Dynamic scene speed (%) |
 | `schdPsetId` | `Int` | — | Rhythm/schedule preset ID |
 
@@ -207,9 +192,9 @@ This is the primary control method. Params:
 | 9 | Wake Up | 21 | Mojito | 33 | Club |
 | 10 | Bedtime | 22 | Club | 34 | Christmas |
 | 11 | Warm White | 23 | Christmas | 35 | Halloween |
-| 12 | Daylight | 24 | Halloween | | |
+| 12 | Daylight | 24 | Halloween | 40 | Dim to Warm |
 
-> **Note**: Scene IDs vary across bulb firmware versions. Query `getDevInfo` and cross-reference with the [pywizlight scenes.py](https://github.com/sbidy/pywizlight/blob/master/pywizlight/scenes.py) for the canonical mapping.
+> **Note**: Scene IDs vary across bulb firmware versions. Query `getDevInfo` and cross-reference with the [pywizlight scenes.py](https://github.com/sbidy/pywizlight/blob/master/pywizlight/scenes.py) for the canonical mapping. The app implements scenes 1–35 plus 40 (Dim to Warm).
 
 ### 3.6 Discovery
 
@@ -221,7 +206,9 @@ Broadcast a `getPilot` or `registration` message to `255.255.255.255:38899` (or 
 ```
 
 **Critical: Multi-NIC broadcast (Windows)**
-On Windows with multiple network adapters, `255.255.255.255` only goes out on the default route. You MUST enumerate all `NetworkInterface` instances and broadcast on each subnet's broadcast address. Use `java.net.NetworkInterface.getNetworkInterfaces()`.
+On Windows with multiple network adapters, `255.255.255.255` only goes out on the default route. You MUST enumerate all `NetworkInterface` instances and broadcast on each subnet's broadcast address. Implemented in `UdpSocketPool.jvm.kt` with the NIC enumeration cached for 60s.
+
+Discovery runs a 10s time-based loop (not a fixed iteration count). A per-IP subnet deep-scan fallback exists for bulbs that don't answer broadcasts, capped by `WizConstants.SUBNET_SCAN_CONCURRENCY`.
 
 ### 3.7 Error Codes
 
@@ -233,430 +220,181 @@ On Windows with multiple network adapters, `255.255.255.255` only goes out on th
 | -32602 | Invalid params |
 | -32603 | Internal error |
 
-### 3.8 Networking Best Practices
+### 3.8 Networking Rules (enforced in code — keep them intact)
 
-- **Retries**: UDP is lossy. Send each command up to 3–5 times with 200–500ms intervals until a response is received.
-- **Throttling**: On Android, slider changes (brightness, color) must be throttled (~100ms debounce) to avoid flooding the bulb.
-- **Threading**: ALL network I/O must run on `Dispatchers.IO`, never on the main thread. Android will throw `NetworkOnMainThreadException`.
+- **Retries**: UDP is lossy. Commands retry with intervals until a response is received.
+- **Rate limiting**: `network/RateLimiter` guards command floods; the rate-limit check runs BEFORE encode/socket work in `sendCommand`.
+- **Throttling**: Slider changes (brightness, color) are debounced (~100ms); responsive post-control polls are debounced per-MAC.
+- **Threading**: ALL network I/O runs on `Dispatchers.IO`, never the main thread. Android throws `NetworkOnMainThreadException` otherwise.
 - **Timeout**: Wait max 2–5 seconds for a response before declaring the bulb unreachable.
-- **Heartbeat listener**: Bind a UDP socket to port 38900 to receive `syncPilot` broadcasts and keep state up-to-date passively.
+- **Refresh economics**: periodic refresh polls only physical, non-hidden bulbs (1 `getPilot` per bulb steady-state; `getSystemConfig` only when capabilities are missing). No-op refreshes skip emission and persistence.
 
 ---
 
 ## 4. Shared Architecture (commonMain)
 
-### 4.1 Data Models
+All paths below are relative to `composeApp/src/commonMain/kotlin/com/rtapps/bulbous/`.
 
-```kotlin
-// commonMain/model/WizBulb.kt
-@Serializable
-data class WizBulb(
-    val ip: String,
-    val mac: String,
-    var state: Boolean = false,
-    var dimming: Int = 100,
-    var sceneId: Int = 0,
-    var temp: Int? = null,
-    var r: Int? = null, var g: Int? = null, var b: Int? = null,
-    var rssi: Int = 0,
-    var speed: Int? = null,
-    var alias: String = ""      // user-assigned name
-)
+### 4.1 Data Models (`model/`)
 
-@Serializable
-data class WizRequest(val method: String, val params: JsonObject = buildJsonObject {})
+- `WizBulb.kt` — the central entity, `@Immutable` with all-`val` fields (the repository is fully copy-on-write). Key fields beyond bulb state: `alias`, `homeId`, `isHidden`, `isGroup`. Groups are virtual bulbs whose MAC starts with `WizBulb.GROUP_MAC_PREFIX` (`"group_"`); use the `List<WizBulb>.physical()` / `.groups()` extensions instead of string checks.
+- `WizMessages.kt` — request/response DTOs (kotlinx.serialization).
+- `WizHome.kt`, `BulbGroup.kt`, `AppSettings.kt`, `WizError.kt`, `BulbousConstants.kt` (named constants — no magic numbers).
 
-@Serializable
-data class WizResponse(
-    val method: String,
-    val env: String? = null,
-    val result: JsonObject? = null,
-    val error: JsonObject? = null
-)
-```
+### 4.2 Protocol Layer (`protocol/`)
 
-### 4.2 Protocol Layer
+- `WizMessageCodec.kt` — pure JSON encode/decode, the most heavily unit-tested unit.
+- `BulbousProtocol.kt` — public protocol facade.
+- `protocol/core/` — `BulbousDiscovery` (broadcast + subnet scan), `BulbousBulbControl` (setPilot/getPilot per bulb), `BulbousProtocolCore` (send/receive with id validation).
 
-```kotlin
-// commonMain/protocol/WizProtocol.kt
-class WizProtocol(private val socket: UdpSocket) {
+### 4.3 State Management (`repository/`)
 
-    suspend fun getPilot(ip: String): WizResponse { ... }
-    suspend fun setPilot(ip: String, params: Map<String, Any>): Boolean { ... }
-    suspend fun turnOn(ip: String, dimming: Int = 100) { ... }
-    suspend fun turnOff(ip: String) { ... }
-    suspend fun setColor(ip: String, r: Int, g: Int, b: Int, dimming: Int = 100) { ... }
-    suspend fun setTemperature(ip: String, temp: Int, dimming: Int = 100) { ... }
-    suspend fun setScene(ip: String, sceneId: Int) { ... }
-    suspend fun discover(broadcastAddress: String): List<WizBulb> { ... }
-}
-```
+`BulbRepository` owns `StateFlow<List<WizBulb>>` but is deliberately decomposed; do not grow it back into a god class. Collaborators:
 
-### 4.3 State Management
+| Class | Responsibility |
+|-------|---------------|
+| `DiscoveryCoordinator` | discover + refresh-by-IP |
+| `BulbRefresher` | single-bulb refresh with discovery fallback |
+| `BulbCrudOperations` | add/update/remove/clear |
+| `GlobalActionExecutor` | toggleAll / setGlobal* fanout |
+| `HomeGroupManager` | home/group CRUD |
+| `HomeAutoSwitcher` | Wi-Fi (BSSID/SSID) home switching loop with backoff |
+| `GroupVirtualBulb` | pure group-state aggregation |
+| `BulbActionsFacade` | THE single place for active-home + `!isHidden` visibility filtering; all Android platform surfaces consume it (`awaitReady`, `visibleEntities`, `toggleEntity`, `toggleAllVisible`) |
 
-Use a `StateFlow`-based repository:
+Patterns to preserve: optimistic updates with exact-snapshot rollback (`withOptimisticUpdate`), single-lock state mutation (`BulbStateManager`), `applyToGroupOrBulb` fanout helper, repository-owned 300ms responsive poll after control actions (ViewModel must NOT schedule its own refreshes).
 
-```kotlin
-// commonMain/repository/BulbRepository.kt
-class BulbRepository(private val protocol: WizProtocol) {
-    private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
-    val bulbs: StateFlow<List<WizBulb>> = _bulbs.asStateFlow()
+`repository/core/` — `BulbPersistence`, `BulbStateManager`, `BulbStorage` (expect), `BulbStoragePersistenceAdapter`. **Never silently rename persisted keys** (SharedPreferences keys, JSON schema) — breaking storage changes need an explicit migration note.
 
-    suspend fun discoverBulbs() { ... }
-    suspend fun refreshBulb(mac: String) { ... }
-    suspend fun toggleBulb(mac: String) { ... }
-    suspend fun setBrightness(mac: String, dimming: Int) { ... }
-    suspend fun setColor(mac: String, r: Int, g: Int, b: Int) { ... }
-}
-```
+### 4.4 ViewModel (`viewmodel/`)
 
-### 4.4 Persistence
+`BulbViewModel` is a thin delegation layer over `DiscoveryController` and `HomeGroupController` (plain classes constructed inline — not Koin-managed, since they close over `viewModelScope`). `ThemeViewModel` handles theme state.
 
-Store bulb configurations (IP, alias, last-known state) with:
-- **Android**: `SharedPreferences` or DataStore
-- **Desktop**: `java.util.prefs.Preferences` or a JSON file in the user's app data directory
+### 4.5 DI (`di/`)
 
-Use `expect`/`actual` for `BulbStorage` interface.
+Koin. `AppModule.kt` in common, `PlatformModule.android.kt` / `PlatformModule.jvm.kt` per platform. There is ONE `BulbRepository` singleton; never construct repositories ad hoc.
+
+### 4.6 UI (`ui/`)
+
+Token-driven design system (Amber "Calm+Glow", canonical spec in `docs/design/`):
+
+- `ui/theme/` — `Theme.kt` (amber Material3 palette), `ExtendedColors.kt` (`BulbousTheme.colors`: ink2/ink3/chip/glow/statusOnline/...), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact` + squircle), `Spacing.kt`. Use tokens, never literal colors/radii/spacing.
+- `ui/components/` — shared controls replace raw Material equivalents: `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`, `SquircleIconBox`, `OneUiSegmentedTabRow`, `FloatingPillNav`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via `drawWithCache` — keep it that way, it was the worst UI hotspot).
+- **Dialogs**: everything goes through `OneUiDialog` (real backdrop blur via haze; `App.kt` root is the `hazeSource`, `OneUiDialog` the sole `hazeEffect` consumer). Never add a raw `AlertDialog`/`Dialog`.
+- `ui/screens/` — `BulbListScreen`, `BulbControlScreen` (+ `control/` sections), `ManageBulbsScreen` (+ `manage/` sections), `SettingsScreen`, `OnboardingScreen`, `ScanningScreen`.
+- Strings are localized (EN + ES) in `composeResources/values(-es)/strings.xml`; keep both in sync.
 
 ---
 
-## 5. Android Platform Integration
+## 5. Android Platform Integration (androidMain)
 
-### 5.1 Quick Settings Tile (`TileService`)
+Package `com.rtapps.bulbous`; all surfaces resolve dependencies via Koin and await repository readiness (`BulbActionsFacade.awaitReady()`) before acting — never read `bulbs.value` before initialization completes.
 
-**Purpose**: Toggle a bulb on/off directly from the notification shade.
+| Surface | Class | Notes |
+|---------|-------|-------|
+| Quick Settings tile | `tile/BulbousTileService` | Multi-bulb dialog (localized strings), toggle-all support |
+| Device Controls (API 30+) | `controls/BulbousControlsService` | `ToggleTemplate`/`RangeTemplate`; uses kotlinx-coroutines-jdk9 `Flow.asPublisher()` collected on the service scope (do NOT hand-roll Flow→Publisher adapters — the old one leaked scopes) |
+| Home-screen widget | `widget/BulbousWidget` (Glance) + `BulbousWidgetReceiver`, `ToggleBulbAction`, `RefreshAction`, `WidgetUpdater` | Repository subscription is gated on `hasWidgets()` with `onEnabled`/`onDisabled` lifecycle |
+| App entry | `BulbousApplication` (Koin init, logger `appContext`), `MainActivity` (held via `WeakReference`, never a static strong ref) |
 
-**API**: `android.service.quicksettings.TileService` (API 24+)
-
-**Implementation**:
-
-```kotlin
-// androidMain
-class WizTileService : TileService() {
-    override fun onStartListening() {
-        // Update tile state from BulbRepository
-        qsTile.state = if (bulbIsOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-        qsTile.label = "WiZ: ${bulb.alias}"
-        qsTile.updateTile()
-    }
-
-    override fun onClick() {
-        // Toggle the bulb — MUST run network on background thread
-        serviceScope.launch(Dispatchers.IO) {
-            repository.toggleBulb(targetMac)
-        }
-    }
-}
-```
-
-**Manifest registration**:
-```xml
-<service
-    android:name=".WizTileService"
-    android:label="WiZ Light"
-    android:icon="@drawable/ic_bulb"
-    android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
-    android:exported="true">
-    <intent-filter>
-        <action android:name="android.service.quicksettings.action.QS_TILE" />
-    </intent-filter>
-</service>
-```
-
-**Tile states**: `Tile.STATE_ACTIVE`, `Tile.STATE_INACTIVE`, `Tile.STATE_UNAVAILABLE`.
-
-**Prompting user to add tile** (API 33+):
-```kotlin
-StatusBarManager.requestAddTileService(
-    ComponentName(context, WizTileService::class.java),
-    "WiZ Light",
-    Icon.createWithResource(context, R.drawable.ic_bulb),
-    executor,
-    resultCallback
-)
-```
-
-### 5.2 Device Controls (`ControlsProviderService`)
-
-**Purpose**: Expose bulbs in the Android 11+ power-menu device controls panel.
-
-**API**: `android.service.controls.ControlsProviderService` (API 30+)
-
-**Key methods to implement**:
-
-```kotlin
-class WizControlsService : ControlsProviderService() {
-
-    // Called when system wants to enumerate available controls
-    override fun createPublisherForAllAvailable(): Flow.Publisher<Control> {
-        // Return stateless Control objects for each discovered bulb
-        return FlowAdapters.toFlowPublisher(flow {
-            repository.bulbs.value.forEach { bulb ->
-                emit(Control.StatelessBuilder(bulb.mac, pendingIntent)
-                    .setTitle(bulb.alias)
-                    .setSubtitle(bulb.ip)
-                    .setDeviceType(DeviceTypes.TYPE_LIGHT)
-                    .build())
-            }
-        }.asPublisher())
-    }
-
-    // Called for subscribed controls — return stateful controls with current state
-    override fun createPublisherFor(controlIds: List<String>): Flow.Publisher<Control> {
-        // Return Control.StatefulBuilder with ToggleTemplate or RangeTemplate
-    }
-
-    // Called when user interacts with a control
-    override fun performControlAction(controlId: String, action: ControlAction, consumer: Consumer<Int>) {
-        when (action) {
-            is BooleanAction -> { /* toggle on/off */ }
-            is FloatAction -> { /* set brightness */ }
-        }
-        consumer.accept(ControlAction.RESPONSE_OK)
-    }
-}
-```
-
-**Manifest**:
-```xml
-<service
-    android:name=".WizControlsService"
-    android:label="WiZ Lights"
-    android:permission="android.permission.BIND_CONTROLS"
-    android:exported="true">
-    <intent-filter>
-        <action android:name="android.service.controls.ControlsProviderService" />
-    </intent-filter>
-</service>
-```
-
-**Control templates**:
-- `ToggleTemplate` — on/off switch
-- `RangeTemplate` — brightness slider (min=10, max=100, step=1)
-- `ToggleRangeTemplate` — combined toggle + slider
-
-### 5.3 Home Screen Widgets (`AppWidgetProvider`)
-
-**Purpose**: Persistent home-screen widget with per-bulb toggle buttons.
-
-**Two approaches**:
-
-1. **Traditional**: `AppWidgetProvider` + `RemoteViews` XML layouts
-2. **Modern (recommended)**: Jetpack Glance (`androidx.glance:glance-appwidget`) — write widget UI in Compose
-
-**Glance approach**:
-
-```kotlin
-class WizWidget : GlanceAppWidget() {
-    override suspend fun provideGlance(context: Context, id: GlanceId) {
-        provideContent {
-            val bulbs = // load from storage
-            Column {
-                bulbs.forEach { bulb ->
-                    Row {
-                        Text(bulb.alias)
-                        Switch(
-                            checked = bulb.state,
-                            onCheckedChange = actionRunCallback<ToggleBulbAction>(
-                                actionParametersOf(macKey to bulb.mac)
-                            )
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-class ToggleBulbAction : ActionCallback {
-    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val mac = parameters[macKey]
-        // Toggle via BulbRepository on Dispatchers.IO
-    }
-}
-```
-
-**Manifest** (for both approaches):
-```xml
-<receiver android:name=".WizWidgetReceiver" android:exported="true">
-    <intent-filter>
-        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-    </intent-filter>
-    <meta-data
-        android:name="android.appwidget.provider"
-        android:resource="@xml/wiz_widget_info" />
-</receiver>
-```
-
-**`res/xml/wiz_widget_info.xml`**:
-```xml
-<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
-    android:minWidth="180dp"
-    android:minHeight="40dp"
-    android:updatePeriodMillis="1800000"
-    android:initialLayout="@layout/wiz_widget_initial" />
-```
-
-### 5.4 Android Permissions
+**Permissions** (manifest — keep minimal):
 
 ```xml
 <uses-permission android:name="android.permission.INTERNET" />
 <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
-<uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
+<uses-permission android:name="android.permission.VIBRATE" />
 ```
 
----
+`CHANGE_WIFI_MULTICAST_STATE` was deliberately removed (no MulticastLock exists) — do not re-add without one.
 
-## 6. Windows/Desktop Platform Integration
-
-### 6.1 Compose Desktop Entry Point
-
-```kotlin
-// desktopMain/Main.kt
-fun main() = application {
-    val repository = remember { BulbRepository(WizProtocol(UdpSocketDesktop())) }
-
-    // System Tray (runs even when window is hidden)
-    val trayState = rememberTrayState()
-    Tray(
-        state = trayState,
-        icon = painterResource("icon.png"),
-        tooltip = "WiZ Controller",
-        menu = {
-            repository.bulbs.collectAsState().value.forEach { bulb ->
-                CheckboxItem(
-                    text = "${bulb.alias} (${if (bulb.state) "ON" else "OFF"})",
-                    checked = bulb.state,
-                    onCheckedChange = { scope.launch { repository.toggleBulb(bulb.mac) } }
-                )
-            }
-            Separator()
-            Item("Refresh", onClick = { scope.launch { repository.discoverBulbs() } })
-            Item("Exit", onClick = ::exitApplication)
-        }
-    )
-
-    // Optional main window
-    var showWindow by remember { mutableStateOf(true) }
-    if (showWindow) {
-        Window(
-            onCloseRequest = { showWindow = false }, // hide, don't exit
-            title = "WiZ Controller",
-            icon = painterResource("icon.png")
-        ) {
-            App(repository) // shared Compose UI from commonMain
-        }
-    }
-}
-```
-
-### 6.2 System Tray Features
-
-The Compose Desktop `Tray` composable provides:
-- Tray icon (custom `Painter` or resource image)
-- Right-click context menu with `Item`, `CheckboxItem`, `Separator`, `Menu` (sub-menus)
-- `TrayState.sendNotification(Notification)` — native OS toast notifications (3 types: `notify`, `warn`, `error`)
-- Tray-only mode (no window) is supported
-
-### 6.3 Desktop-Specific Considerations
-
-- **Multi-NIC broadcast**: Enumerate all `NetworkInterface` instances and send discovery broadcast on each subnet.
-- **Window minimize-to-tray**: On close request, hide the window instead of exiting. The app continues running in the tray.
-- **Packaging**: Use `jpackage` Gradle task for `.msi`/`.exe` distribution.
+Visibility rule: platform surfaces must NOT re-derive `bulbs.filter { it.homeId == activeHomeId && !it.isHidden }` locally — that filter lives only in `BulbActionsFacade`.
 
 ---
 
-## 7. Lessons from Previous Implementation
+## 6. Windows/Desktop Platform Integration (jvmMain)
 
-Based on the previous Flutter-based WiZ app (conversation `5bbfea3e`), these issues were encountered and must be avoided:
-
-| Issue | Root Cause | Fix in KMP |
-|-------|-----------|------------|
-| Windows discovery failure | Broadcasting only on default NIC | Broadcast on ALL `NetworkInterface` addresses |
-| Android slider crashes | Network calls on main thread | Enforce `Dispatchers.IO` + 100ms debounce |
-| Single-bulb limitation | Hardcoded single-bulb state | Use `List<WizBulb>` from the start, keyed by MAC |
-| Flutter native interop bugs | Platform channel instability | Pure Kotlin — no interop layer needed |
+- `main.kt` — entry point (`com.rtapps.bulbous.MainKt`), Koin init, HiDPI setup (`sun.java2d.dpiaware=true` for Windows multi-monitor scaling), loads persisted bulbs on launch.
+- `BulbousTray.kt` — system tray with per-bulb toggle menu (`TrayBulbEntry` projection + `distinctUntilChanged` so the menu only rebuilds on real changes). Window close hides to tray; Exit quits.
+- `FileBulbStorage.kt` — JSON persistence in the user's app-data directory; all I/O on `Dispatchers.IO` (first-frame jank fix — keep it off the main thread).
+- **Packaging**: `packagePortableRelease` (portable ZIP), `packageMsi`. Needs a full JDK with jpackage — Android Studio JBR lacks it; see CLAUDE.md. The trimmed JRE modules (`java.instrument`, `jdk.unsupported`) come from `:composeApp:suggestRuntimeModules` — re-run it after adding dependencies that touch new JDK modules.
 
 ---
 
-## 8. Project Initialization
+## 7. Lessons from Previous Implementations
 
-### 8.1 Creating the Project
+From the earlier Flutter-based WiZ app and later audits — these regressions must not come back:
 
-Use the **Kotlin Multiplatform Wizard**: https://kmp.jetbrains.com/
+| Issue | Root Cause | Fix in place |
+|-------|-----------|--------------|
+| Windows discovery failure | Broadcasting only on default NIC | Broadcast on ALL `NetworkInterface` addresses (`UdpSocketPool.jvm.kt`) |
+| Android slider crashes | Network calls on main thread | `Dispatchers.IO` + 100ms debounce everywhere |
+| Single-bulb limitation | Hardcoded single-bulb state | `List<WizBulb>` keyed by MAC from the start |
+| UDP cross-talk | Concurrent responses misattributed | Request/response `id` validation in protocol core |
+| Coroutine leaks | Scopes never cancelled | `close()` propagation across repository/persistence/protocol; per-subscription jobs cancelled in Controls service |
+| ColorWheel drag jank | ~1480 HSV computations per drag frame | Rasterized once per size via `drawWithCache` + `ImageBitmap` |
+| Stale platform surfaces | Reading repository before init | `awaitReady()` gate in tile/controls/widget |
 
-Select targets:
-- ✅ Android
-- ✅ Desktop (JVM)
-- ❌ iOS (not needed)
-- ❌ Web (not needed)
+---
 
-This generates the scaffold with `composeApp/src/{commonMain,androidMain,desktopMain}`.
+## 8. Build & Run
 
-### 8.2 Build & Run
+Run via `cmd.exe` from WSL (see CLAUDE.md for JAVA_HOME specifics):
 
 ```bash
+# Validation gate — run before every commit
+gradlew.bat :composeApp:compileDebugKotlin :composeApp:jvmTest
+
 # Android
-./gradlew :composeApp:installDebug
+gradlew.bat :composeApp:assembleDebug
+gradlew.bat :composeApp:assembleRelease      # R8 minified
 
 # Desktop
-./gradlew :composeApp:run
+gradlew.bat :composeApp:run
+gradlew.bat :composeApp:packagePortableRelease
 
-# Package desktop for distribution
-./gradlew :composeApp:packageMsi   # Windows
+# Mock bulb (end-to-end UDP testing without hardware)
+go run tools/mock-wiz/main.go
 ```
 
-### 8.3 Minimum Android SDK
-
-- `minSdk = 26` (API 26 for basic features)
-- Quick Settings tiles: API 24+ (`TileService`)
-- Device Controls: API 30+ (`ControlsProviderService`)
-- Widget prompt: API 33+ (`requestAddTileService`)
-- Glance widgets: Works on API 26+
+Tests: `kotlin-test` in `commonTest`, run through `jvmTest`. Standards (naming, required coverage paths) in `.specs-fire/standards/testing-standards.md`. Usually no Android device is attached — flag on-device verification steps as pending rather than skipping them silently.
 
 ---
 
-## 9. File & Module Layout (Recommended)
+## 9. File & Module Layout (actual)
 
 ```
 composeApp/src/
-├── commonMain/kotlin/com/wiz/controller/
-│   ├── model/
-│   │   ├── WizBulb.kt
-│   │   ├── WizRequest.kt
-│   │   └── WizResponse.kt
-│   ├── protocol/
-│   │   ├── WizProtocol.kt          # All setPilot/getPilot/discovery logic
-│   │   └── UdpSocket.kt            # expect declaration
-│   ├── repository/
-│   │   ├── BulbRepository.kt       # StateFlow-based state management
-│   │   └── BulbStorage.kt          # expect declaration for persistence
-│   ├── viewmodel/
-│   │   └── BulbViewModel.kt        # Shared ViewModel
-│   └── ui/
-│       ├── App.kt                   # Root composable
-│       ├── BulbListScreen.kt
-│       ├── BulbControlScreen.kt
-│       └── theme/
-│           └── Theme.kt
-├── androidMain/kotlin/com/wiz/controller/
-│   ├── MainActivity.kt
-│   ├── platform/
-│   │   ├── UdpSocketAndroid.kt      # actual implementation
-│   │   └── BulbStorageAndroid.kt    # actual implementation
-│   ├── tile/
-│   │   └── WizTileService.kt
-│   ├── controls/
-│   │   └── WizControlsService.kt
-│   └── widget/
-│       ├── WizWidget.kt
-│       └── WizWidgetReceiver.kt
-├── desktopMain/kotlin/com/wiz/controller/
-│   ├── Main.kt                      # fun main(), Tray setup
-│   └── platform/
-│       ├── UdpSocketDesktop.kt      # actual implementation
-│       └── BulbStorageDesktop.kt    # actual implementation
-└── commonMain/composeResources/     # Shared icons, strings
+├── commonMain/kotlin/com/rtapps/bulbous/
+│   ├── App.kt                       # Root composable, hazeSource, navigation
+│   ├── di/AppModule.kt              # Koin module (single BulbRepository)
+│   ├── model/                       # WizBulb, WizHome, BulbGroup, AppSettings, WizMessages, constants
+│   ├── network/                     # UdpSocket/UdpSocketPool (expect), RateLimiter, WifiManager (expect)
+│   ├── protocol/                    # BulbousProtocol, WizMessageCodec, core/ (discovery, control, protocol core)
+│   ├── repository/                  # BulbRepository + collaborators, BulbActionsFacade, core/ (persistence, storage)
+│   ├── ui/
+│   │   ├── components/              # BulbousSwitch/Slider, OneUiDialog, ColorWheel, BulbCard, ...
+│   │   ├── screens/                 # BulbList, BulbControl (+control/), ManageBulbs (+manage/), Settings, Onboarding, Scanning
+│   │   └── theme/                   # Theme, ExtendedColors, Shapes, Spacing
+│   ├── util/                        # AppLogger (expect), HttpLogServer (expect, debug-gated), haptics, error handling
+│   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeGroupController, ThemeViewModel
+├── commonMain/composeResources/     # Shared strings (values + values-es), drawables, fonts
+├── commonTest/kotlin/com/rtapps/bulbous/
+│   ├── protocol/                    # WizMessageCodecTest
+│   ├── repository/                  # BulbRepositoryTest, BulbActionsFacadeTest, HomeAutoSwitcherTest, fakes
+│   └── util/                        # MemoryLogStorageTest
+├── androidMain/kotlin/com/rtapps/bulbous/
+│   ├── BulbousApplication.kt, MainActivity.kt
+│   ├── controls/, tile/, widget/    # Platform surfaces (section 5)
+│   ├── di/, network/, repository/core/, util/   # actual implementations
+│   └── res/                         # values + values-es strings, icons, widget XML
+└── jvmMain/kotlin/com/rtapps/bulbous/
+    ├── main.kt, BulbousTray.kt
+    └── di/, network/, repository/core/, util/   # actual implementations
+
+baselineprofile/                     # Baseline-profile generator (needs device/emulator)
+tools/mock-wiz/main.go               # Go mock bulb: UDP 38899, registration/getPilot/setPilot
+docs/design/                         # One UI design kit + Bulbous redesign spec (canonical tokens)
+.specs-fire/                         # FIRE workflow: intents/, standards/ (constitution, coding, testing), runs/
 ```
 
 ---

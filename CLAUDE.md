@@ -1,0 +1,82 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project
+
+**Bulbous** — a multi-bulb WiZ smart-light controller built with Kotlin Compose Multiplatform, targeting **Android** and **Desktop/JVM (Windows)**. Bulbs are controlled over the local LAN via a reverse-engineered **UDP + JSON** protocol (command port 38899, heartbeat port 38900) — no cloud, no authentication (by protocol design, not a bug). The complete protocol reference (methods, `setPilot` params, scene IDs, error codes) lives in `AGENTS.md` §3.
+
+## Build environment (critical)
+
+The repo lives on `/mnt/c` and is developed from **WSL against the Windows toolchain**. `./gradlew` fails under WSL (`/bin/sh^M: bad interpreter` — CRLF). Run Gradle through `cmd.exe`:
+
+```bash
+cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat <tasks> --console=plain"
+```
+
+- No space before `&&`, and avoid escaped inner quotes (cmd mangles them into task names).
+- **Android builds**: Android Studio JBR (path above) works.
+- **Desktop packaging** (`createReleaseDistributable`, `packageMsi`, `suggestRuntimeModules`) needs jpackage, which JBR **lacks** — use the full JDK at `%USERPROFILE%\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`. The daemon and configuration cache pin the old JVM: run `gradlew --stop` first (add `--no-configuration-cache` if the wrong JDK persists).
+- Usually **no device is attached** (`adb devices` empty). On-device steps must be flagged as pending, never silently skipped.
+- R8/lint emit kotlin-metadata "incompatible version" warnings with Kotlin 2.3.21 — noise; judge by the build result.
+
+## Commands
+
+```bash
+# Validation gate (run before every commit — per project constitution)
+gradlew.bat :composeApp:compileDebugKotlin :composeApp:jvmTest
+
+# Single test class
+gradlew.bat :composeApp:jvmTest --tests "com.rtapps.bulbous.repository.BulbRepositoryTest"
+
+# Desktop compile check / run
+gradlew.bat :composeApp:compileKotlinJvm
+gradlew.bat :composeApp:run
+
+# Android APKs
+gradlew.bat :composeApp:assembleDebug
+gradlew.bat :composeApp:assembleRelease   # R8 minified + resource shrinking
+
+# Desktop distribution
+gradlew.bat :composeApp:packagePortableRelease   # portable ZIP (release, ProGuard)
+gradlew.bat :composeApp:packageMsi               # needs full JDK, see above
+
+# Compose compiler skippability/recomposition reports (opt-in)
+gradlew.bat :composeApp:compileDebugKotlin -PcomposeReports   # → build/compose_reports
+
+# Mock WiZ bulb for end-to-end UDP testing without hardware
+go run tools/mock-wiz/main.go
+```
+
+Tests are `kotlin-test` in `composeApp/src/commonTest`, executed via `jvmTest` (the primary gate — there is no CI). Test names use backtick-quoted sentences: `` `toggleBulb rolls back optimistic state on network failure`() ``. Fakes live alongside tests (`FakeBulbousProtocol`, `FakeBulbPersistence`).
+
+## Architecture
+
+Two Gradle modules: `:composeApp` (the KMP app) and `:baselineprofile` (androidx.baselineprofile test module; generating profiles needs a device/emulator). Package root is `com.rtapps.bulbous`. Almost everything lives in `commonMain`; `androidMain`/`jvmMain` hold `actual` implementations and platform surfaces.
+
+Layering in `commonMain` (bottom-up):
+
+- **`network/`** — `UdpSocket` + `UdpSocketPool` (expect/actual), `RateLimiter`, `WifiManager`. All I/O on `Dispatchers.IO`; UDP is lossy so commands retry; slider changes are debounced (~100ms). On JVM, discovery must broadcast on **all** NICs (Windows multi-adapter), with the NIC enumeration cached.
+- **`protocol/`** — `WizMessageCodec` (JSON encode/decode, pure — well tested), `BulbousProtocol`, and `protocol/core/` (`BulbousDiscovery`, `BulbousBulbControl`, `BulbousProtocolCore`). Response `id` validation prevents UDP cross-talk.
+- **`repository/`** — `BulbRepository` is the state owner (`StateFlow<List<WizBulb>>`) but is deliberately decomposed into collaborators: `DiscoveryCoordinator`, `BulbRefresher`, `BulbCrudOperations`, `GlobalActionExecutor`, `HomeGroupManager`, `HomeAutoSwitcher` (Wi-Fi-based home switching), `GroupVirtualBulb` (pure aggregation). `repository/core/` holds persistence (`BulbStorage` expect/actual + adapter). **`BulbActionsFacade`** is the single place where active-home + `!isHidden` visibility filtering happens — all Android platform surfaces consume it; never re-derive that filter locally.
+- **`viewmodel/`** — `BulbViewModel` delegates to `DiscoveryController` and `HomeGroupController` (plain classes closing over `viewModelScope`, not Koin-managed).
+- **`ui/`** — Compose screens + shared components. Theme is token-driven: `Theme.kt` (amber palette), `ExtendedColors.kt` (`BulbousTheme.colors`), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact`), `Spacing.kt`. Use tokens, not literal colors/radii/dp. Shared controls (`BulbousSwitch`, `BulbousSlider`, `SquircleIconBox`) replace raw Material equivalents. All dialogs go through `OneUiDialog` (real backdrop blur via haze; `App.kt` root is the `hazeSource`, `OneUiDialog` the only `hazeEffect` consumer) — never add a raw `AlertDialog`/`Dialog`.
+
+**DI**: Koin — `di/AppModule.kt` (common) + `di/PlatformModule.android.kt` / `.jvm.kt`.
+
+**Groups** are virtual bulbs: `WizBulb.isGroup`, MACs prefixed `group_` (`WizBulb.GROUP_MAC_PREFIX`). Use `List<WizBulb>.physical()`/`.groups()` extensions; commands fan out to members in parallel.
+
+**Android surfaces** (`androidMain`): `MainActivity`, Quick Settings tile (`tile/BulbousTileService`), Device Controls (`controls/BulbousControlsService`), Glance widget (`widget/`). All await repository initialization (`awaitReady()`) before acting.
+
+**Desktop** (`jvmMain`): `main.kt` + `BulbousTray` system tray; window close hides to tray rather than exiting.
+
+## Conventions (from `.specs-fire/standards/constitution.md` and `AGENTS.md`)
+
+- **Update `TODO.md` every run** — hard repo convention, not optional.
+- **No emojis anywhere**: not in code, UI text, comments, commit messages, or docs.
+- Commits: imperative subject, no Conventional Commits prefix, direct to `main` (no PR gate). Validate locally (compile + jvmTest gate) before committing. Don't push unless asked.
+- Never silently rename persisted keys (SharedPreferences keys, JSON storage schema) — breaking storage changes need an explicit migration note.
+- Debug/diagnostic servers (`HttpLogServer`) must stay gated behind debug builds or an explicit settings toggle.
+- User-facing strings are localized: keep `values/strings.xml` + `values-es/strings.xml` (Android) and `composeResources/values(-es)/strings.xml` (common) in sync.
+- The repo uses the **FIRE workflow** (`.specs-fire/`): intents and work items under `.specs-fire/intents/`, standards under `.specs-fire/standards/` (coding, testing, architecture docs live there). `AGENTS.md` is the detailed protocol/platform reference.
+- Design references live in `docs/design/` (One UI design kit + redesign mockups) — link to them, don't duplicate.
