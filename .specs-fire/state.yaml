@@ -644,10 +644,12 @@ intents:
         completed_at: 2026-07-07T14:19:58.976Z
       - id: enable-release-minification
         title: Enable R8 minification + resource shrinking for release
-        status: pending
+        status: completed
         complexity: high
         mode: validate
         depends_on: []
+        run_id: run-wiz-v3-jetpackcompose-029
+        completed_at: 2026-07-07T15:05:10.888Z
       - id: logging-overhead-cleanup
         title: Kill logging overhead on hot paths and in release
         status: completed
@@ -686,11 +688,13 @@ intents:
         completed_at: 2026-07-07T14:19:58.976Z
       - id: baseline-profile-setup
         title: Baseline profile for Android startup and scroll
-        status: pending
+        status: completed
         complexity: medium
         mode: confirm
         depends_on:
           - enable-release-minification
+        run_id: run-wiz-v3-jetpackcompose-029
+        completed_at: 2026-07-07T15:05:10.888Z
 runs:
   active: []
   completed:
@@ -1021,3 +1025,14 @@ runs:
           mode: confirm
       started: 2026-07-07T11:24:50.319Z
       completed: 2026-07-07T14:19:58.976Z
+    - id: run-wiz-v3-jetpackcompose-029
+      scope: batch
+      work_items:
+        - id: enable-release-minification
+          intent: codebase-optimization-sweep
+          mode: validate
+        - id: baseline-profile-setup
+          intent: codebase-optimization-sweep
+          mode: confirm
+      started: 2026-07-07T14:27:54.336Z
+      completed: 2026-07-07T15:05:10.888Z

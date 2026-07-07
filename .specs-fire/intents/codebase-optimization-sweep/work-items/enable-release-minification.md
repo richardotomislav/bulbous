@@ -4,9 +4,11 @@ title: Enable R8 minification + resource shrinking for release
 intent: codebase-optimization-sweep
 complexity: high
 mode: validate
-status: pending
+status: completed
 depends_on: []
 created: 2026-07-07T00:00:00Z
+run_id: run-wiz-v3-jetpackcompose-029
+completed_at: 2026-07-07T15:05:08.076Z
 ---
 
 # Work Item: Enable R8 minification + resource shrinking for release

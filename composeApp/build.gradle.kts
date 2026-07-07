@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
     alias(libs.plugins.kotlinSerialization)
+    alias(libs.plugins.baselineprofile)
 }
 
 kotlin {
@@ -33,6 +34,8 @@ kotlin {
             implementation(libs.glance.material3)
             implementation(libs.koin.android)
             implementation(libs.kotlinx.coroutinesJdk9)
+            // ART consumes the bundled baseline-prof.txt at install time.
+            implementation(libs.androidx.profileinstaller)
         }
         commonMain.dependencies {
             implementation(libs.compose.runtime)
@@ -46,7 +49,6 @@ kotlin {
             implementation(libs.androidx.lifecycle.runtimeCompose)
             implementation(libs.kotlinx.coroutinesCore)
             implementation(libs.kotlinx.serializationJson)
-            implementation(libs.kotlinx.datetime)
             implementation(libs.koin.core)
             implementation(libs.haze)
             implementation(libs.haze.materials)
@@ -78,9 +80,21 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    // Strip the Play dependency-metadata block from artifacts (smaller, reproducible).
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
+    }
     buildTypes {
         getByName("release") {
-            isMinifyEnabled = false
+            // R8 code shrinking + resource shrinking. Keep rules for the reflection
+            // boundaries (kotlinx.serialization, Glance actions) live in proguard-rules.pro.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
     }
     compileOptions {
@@ -91,16 +105,39 @@ android {
 
 dependencies {
     debugImplementation(libs.compose.uiTooling)
+    // Baseline profile producer: :baselineprofile's generator output lands in
+    // src/androidMain/generated/baselineProfiles and ships in release builds.
+    "baselineProfile"(project(":baselineprofile"))
+}
+
+// Compose compiler diagnostics, opt-in: ./gradlew ... -PcomposeReports
+// Reports land in build/compose_reports (skippability/restartability per composable)
+// and build/compose_metrics (module-level stats).
+composeCompiler {
+    if (project.hasProperty("composeReports")) {
+        reportsDestination = layout.buildDirectory.dir("compose_reports")
+        metricsDestination = layout.buildDirectory.dir("compose_metrics")
+    }
 }
 
 compose.desktop {
     application {
         mainClass = "com.rtapps.bulbous.MainKt"
 
+        buildTypes.release.proguard {
+            optimize.set(true)
+            // Keep stack traces readable and serialization intact on desktop.
+            obfuscate.set(false)
+            configurationFiles.from(project.file("desktop-proguard-rules.pro"))
+        }
+
         nativeDistributions {
             targetFormats(TargetFormat.Dmg, TargetFormat.Msi, TargetFormat.Deb)
             packageName = "Bulbous"
             packageVersion = "1.0.0"
+            // Trimmed JRE image: output of :composeApp:suggestRuntimeModules.
+            // Re-run that task after adding dependencies that touch new JDK modules.
+            modules("java.instrument", "jdk.unsupported")
         }
     }
 }

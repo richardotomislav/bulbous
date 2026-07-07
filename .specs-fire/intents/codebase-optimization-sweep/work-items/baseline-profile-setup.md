@@ -4,9 +4,12 @@ title: Baseline profile for Android startup and scroll
 intent: codebase-optimization-sweep
 complexity: medium
 mode: confirm
-status: pending
-depends_on: [enable-release-minification]
+status: completed
+depends_on:
+  - enable-release-minification
 created: 2026-07-07T00:00:00Z
+run_id: run-wiz-v3-jetpackcompose-029
+completed_at: 2026-07-07T15:05:10.888Z
 ---
 
 # Work Item: Baseline profile for Android startup and scroll
