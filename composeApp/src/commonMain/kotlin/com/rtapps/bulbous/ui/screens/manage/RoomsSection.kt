@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -28,6 +29,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.ui.components.EntityCard
+import com.rtapps.bulbous.ui.components.bulbIconPainter
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
@@ -35,13 +37,18 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
 /**
- * Rooms header + list card (or empty state). Self-contained block meant to be
- * placed inside a single `item { }` of the Manage tab's LazyColumn.
+ * Rooms header + list card (or empty state). Self-contained block meant to be placed inside a
+ * single `item { }` of the Overview tab's LazyColumn.
+ *
+ * Rows open the Room editor ([onEditRoom], same dialog as creation) to rename it or change which
+ * bulbs belong to it — assigning a bulb there takes it out of whatever Room held it, so a bulb
+ * never belongs to two Rooms.
  */
 @Composable
 fun RoomsSection(
     rooms: List<Room>,
     onCreateRoomClick: () -> Unit,
+    onEditRoom: (Room) -> Unit,
     onDeleteRoom: (Room) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
@@ -76,7 +83,11 @@ fun RoomsSection(
             ) {
                 Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                     rooms.forEachIndexed { index, room ->
-                        RoomRow(room = room, onDelete = { onDeleteRoom(room) })
+                        RoomRow(
+                            room = room,
+                            onEdit = { onEditRoom(room) },
+                            onDelete = { onDeleteRoom(room) }
+                        )
                         if (index < rooms.size - 1) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = Spacing.MD),
@@ -91,11 +102,11 @@ fun RoomsSection(
 }
 
 @Composable
-private fun RoomRow(room: Room, onDelete: () -> Unit) {
+private fun RoomRow(room: Room, onEdit: () -> Unit, onDelete: () -> Unit) {
     EntityCard(
         icon = {
             Icon(
-                Icons.Default.Folder,
+                painter = bulbIconPainter(room.iconType),
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
                 modifier = Modifier.size(24.dp)
@@ -114,10 +125,25 @@ private fun RoomRow(room: Room, onDelete: () -> Unit) {
             Text(
                 text = stringResource(Res.string.room_bulb_count, room.bulbMacs.size),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         },
         trailing = {
+            IconButton(
+                onClick = {
+                    haptic.lightFeedback()
+                    onEdit()
+                },
+                modifier = Modifier.size(36.dp)
+            ) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = stringResource(Res.string.rename_room),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             IconButton(
                 onClick = {
                     haptic.mediumFeedback()
@@ -127,7 +153,7 @@ private fun RoomRow(room: Room, onDelete: () -> Unit) {
             ) {
                 Icon(
                     Icons.Default.Delete,
-                    contentDescription = stringResource(Res.string.delete),
+                    contentDescription = stringResource(Res.string.delete_room),
                     tint = MaterialTheme.colorScheme.error,
                     modifier = Modifier.size(18.dp)
                 )

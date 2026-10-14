@@ -15,9 +15,10 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Owns home-reassignment and Room CRUD ([moveBulbsFromHome], [updateBulbHome], [createRoom],
- * [renameRoom], [assignBulbsToRoom], [deleteRoom]) — extracted out of [BulbRepository], which
- * still exposes these as its own public/override methods (thin delegation) since two of them
- * ([moveBulbsFromHome]/[updateBulbHome]) are part of the [com.rtapps.bulbous.repository.core.BulbStateManager]
+ * [renameRoom], [assignBulbsToRoom], [setBulbRoom], [updateRoom], [deleteRoom]) — extracted out of
+ * [BulbRepository], which still exposes these as its own public/override methods (thin delegation)
+ * since two of them ([moveBulbsFromHome]/[updateBulbHome]) are part of the
+ * [com.rtapps.bulbous.repository.core.BulbStateManager]
  * interface contract.
  *
  * Takes the repository's bulb list/mutex/settings directly (rather than duplicating state) plus
@@ -101,6 +102,42 @@ class HomeRoomManager(
             return@persistRooms Result.failure(WizError.BulbError("Room $roomId not found"))
         }
         Result.success(current.rooms.assignBulbs(roomId, bulbMacs))
+    }
+
+    /**
+     * Assigns the single bulb [mac] to [roomId], taking it out of whatever Room held it, or —
+     * when [roomId] is null — out of every Room. Succeeds even if no Room currently holds [mac];
+     * an unknown [roomId] fails and leaves the Rooms untouched.
+     */
+    suspend fun setBulbRoom(mac: String, roomId: String?): Result<Unit> = persistRooms("setBulbRoom") { current ->
+        when (roomId) {
+            null -> Result.success(current.rooms.map { it.copy(bulbMacs = it.bulbMacs.filterNot { m -> m == mac }) })
+            else -> {
+                val room = current.rooms.firstOrNull { it.id == roomId }
+                    ?: return@persistRooms Result.failure(WizError.BulbError("Room $roomId not found"))
+                Result.success(current.rooms.assignBulbs(roomId, room.bulbMacs + mac))
+            }
+        }
+    }
+
+    /**
+     * Applies [name], [iconType] and the membership of [roomId] in ONE settings write, so a Room
+     * edit can neither partially apply nor lose a concurrent rename. Membership goes through
+     * [assignBulbs], keeping one Room per Bulb; an unknown [roomId] fails and changes nothing.
+     */
+    suspend fun updateRoom(
+        roomId: String,
+        name: String,
+        iconType: BulbIconType,
+        bulbMacs: List<String>
+    ): Result<Unit> = persistRooms("updateRoom") { current ->
+        if (current.rooms.none { it.id == roomId }) {
+            return@persistRooms Result.failure(WizError.BulbError("Room $roomId not found"))
+        }
+        val edited = current.rooms.map {
+            if (it.id == roomId) it.copy(name = name, iconType = iconType) else it
+        }
+        Result.success(edited.assignBulbs(roomId, bulbMacs))
     }
 
     suspend fun deleteRoom(roomId: String): Result<Unit> = persistRooms("deleteRoom") { current ->

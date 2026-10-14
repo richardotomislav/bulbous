@@ -106,7 +106,6 @@
     <string name="save">Guardar</string>
     <string name="cancel">Cancelar</string>
     <string name="close">Cerrar</string>
-    <string name="reset">Restablecer</string>
 
     <!-- Dialogs -->
     <string name="rename_bulb">Renombrar bombilla</string>
@@ -133,9 +132,20 @@
     <string name="haptic_feedback">Retroalimentación háptica</string>
     <string name="haptic_feedback_description">Vibración táctil en ajustes de controles deslizantes y pulsaciones de botones</string>
     <string name="app_version">Versión de la aplicación</string>
-    <string name="reset_settings">Restablecer ajustes</string>
-    <string name="reset_settings_description">Restaurar todos los ajustes por defecto</string>
-    <string name="reset_settings_confirm">¿Estás seguro de que quieres restablecer todos los ajustes por defecto?</string>
+    <string name="settings_language">Idioma</string>
+    <string name="language_system">Sistema</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="hidden_bulbs">Bombillas ocultas</string>
+    <string name="hidden_bulbs_description">Las bombillas ocultas no aparecen en ninguna lista (Luces, sus habitaciones ni las superficies del sistema) hasta que las vuelvas a mostrar.</string>
+    <string name="no_hidden_bulbs">No hay bombillas ocultas en este hogar</string>
+    <string name="local_communication">Comunicación local</string>
+    <string name="local_communication_description">Bulbous controla tus bombillas directamente por tu red local, sin ninguna cuenta en la nube. Las bombillas WiZ solo aceptan esas órdenes mientras la comunicación local esté permitida.</string>
+    <string name="local_communication_steps">En la aplicación oficial de WiZ:\n1. Abre Ajustes y entra en Seguridad.\n2. Abre Configuración de comunicación local.\n3. Activa Permitir local.\n4. Mantén este dispositivo en la misma red Wi-Fi que las bombillas.</string>
+    <string name="local_communication_note">Si las bombillas dejaron de responder tras actualizar el firmware o cambiar de router, casi siempre basta con volver a activar este interruptor.</string>
+    <string name="logs">Registros</string>
+    <string name="export">Exportar</string>
+    <string name="export_logs_description">Guarda los registros de la aplicación en un archivo para adjuntarlo a un informe de errores.</string>
     
     <!-- Signal strength -->
     <string name="signal_excellent">Excelente</string>
@@ -149,8 +159,6 @@
     
     <!-- Networking -->
     <string name="networking">Redes</string>
-    <string name="mesh_networking">Red de Malla (Mesh)</string>
-    <string name="mesh_networking_description">Activa la agrupación automática de bombillas y comandos grupales. No recomendado para redes domésticas estándar.</string>
 
     <!-- Setup Screen -->
     <string name="setup">Configurar</string>
@@ -195,7 +203,7 @@
     <string name="home_name_label">Nombre del hogar</string>
     <string name="rename_home">Renombrar hogar</string>
     <string name="delete_home">Eliminar hogar</string>
-    <string name="delete_home_confirm">¿Eliminar \"%1$s\"? %2$s</string>
+    <string name="delete_home_confirm">¿Eliminar "%1$s"? %2$s</string>
     <string name="create_home">Crear hogar</string>
     <string name="home_active_status">Activo</string>
     <string name="move_to_home">Mover a hogar</string>
@@ -210,6 +218,15 @@
     <string name="room_bulb_count">%1$d bombilla(s)</string>
     <string name="no_rooms_found">Aún no se han creado salas en este hogar.</string>
     <string name="delete_room">Eliminar sala</string>
+    <string name="delete_room_confirm">¿Eliminar "%1$s"? Sus bombillas se quedan en tu hogar.</string>
+    <string name="rename_room">Renombrar sala</string>
+    <string name="assign_room">Asignar sala</string>
+    <string name="assign_room_title">Asignar "%1$s"</string>
+    <string name="no_room">Sin sala</string>
+    <string name="room_single_hint">Una bombilla pertenece a una sola sala; asignarla aquí la quita de la actual.</string>
+    <string name="move_up">Subir</string>
+    <string name="move_down">Bajar</string>
+    <string name="invalid_ip">Introduce una dirección IP válida</string>
 
     <!-- Captured Scenes -->
     <string name="scenes">Escenas</string>
@@ -231,8 +248,12 @@
     <string name="manage_bulbs">Gestionar bombillas</string>
     <string name="manage_lights_hint">Gestiona tus luces WiZ</string>
     <string name="manage_title">Gestionar</string>
-    <string name="move_bulb_title">Mover \"%1$s\"</string>
-    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a \"%2$s\".</string>
+    <!-- Multi-selection (Luces bulk bar) -->
+    <string name="select">Seleccionar</string>
+    <string name="exit_selection">Salir de la selección</string>
+    <string name="control">Control</string>
+    <string name="move_bulb_title">Mover "%1$s"</string>
+    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a "%2$s"</string>
     <string name="no_bulbs_added">Aún no se han añadido bombillas.</string>
     <string name="no_bulbs_in_home">No hay bombillas disponibles en este hogar.</string>
     <string name="rename_bulb_description">Introduce un nuevo nombre para esta bombilla.</string>

@@ -88,7 +88,6 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
-    <string name="reset">Reset</string>
 
     <!-- Dialogs -->
     <string name="rename_bulb">Rename Bulb</string>
@@ -115,9 +114,20 @@
     <string name="haptic_feedback">Haptic Feedback</string>
     <string name="haptic_feedback_description">Tactile vibration on slider adjustments and button presses</string>
     <string name="app_version">App Version</string>
-    <string name="reset_settings">Reset Settings</string>
-    <string name="reset_settings_description">Restore all settings to default</string>
-    <string name="reset_settings_confirm">Are you sure you want to reset all settings to default?</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="hidden_bulbs">Hidden bulbs</string>
+    <string name="hidden_bulbs_description">Hidden bulbs stay out of every list - Luces, its rooms and the platform surfaces - until you show them again.</string>
+    <string name="no_hidden_bulbs">No hidden bulbs in this home</string>
+    <string name="local_communication">Local communication</string>
+    <string name="local_communication_description">Bulbous controls your bulbs directly over your local network, with no cloud account. WiZ bulbs only accept those commands while local communication is allowed.</string>
+    <string name="local_communication_steps">In the official WiZ app:\n1. Open Settings, then Security.\n2. Open Local communication settings.\n3. Turn on Allow local.\n4. Keep this device on the same Wi-Fi network as the bulbs.</string>
+    <string name="local_communication_note">Bulbs that stopped answering after a firmware update or a router change usually need this switch turned back on.</string>
+    <string name="logs">Logs</string>
+    <string name="export">Export</string>
+    <string name="export_logs_description">Save the app's logs to a file so you can attach them to a bug report.</string>
     
     <!-- Signal strength -->
     <string name="signal_excellent">Excellent</string>
@@ -213,6 +223,10 @@
     <string name="manage_lights_hint">Manage your WiZ lights</string>
     
     <string name="manage_title">Manage</string>
+    <!-- Multi-selection (Luces bulk bar) -->
+    <string name="select">Select</string>
+    <string name="exit_selection">Exit selection</string>
+    <string name="control">Control</string>
     <string name="auto_switch_title">Auto-switch home via Wi-Fi</string>
     <string name="auto_switch_description">Automatically switch active home when connecting to a known Wi-Fi BSSID.</string>
     <string name="create_home">Create Home</string>
@@ -223,9 +237,9 @@
     <string name="wifi_bssid_label">Wi-Fi BSSID (Optional)</string>
     <string name="wifi_bssid_placeholder">00:00:00:00:00:00</string>
     <string name="wifi_auto_switch_hint">App will switch to this home when this Wi-Fi is detected.</string>
-    <string name="delete_home_confirm">Delete \"%1$s\"? %2$s</string>
-    <string name="move_bulbs_hint">%1$d bulb(s) will be moved to \"%2$s\".</string>
-    <string name="move_bulb_title">Move \"%1$s\"</string>
+    <string name="delete_home_confirm">Delete "%1$s"? %2$s</string>
+    <string name="move_bulbs_hint">%1$d bulb(s) will be moved to "%2$s".</string>
+    <string name="move_bulb_title">Move "%1$s"</string>
     <string name="select_home_hint">Select a home:</string>
     <string name="no_other_homes">No other homes available. Create a new home first.</string>
     <string name="auto_switch_format">Auto-switch: %1$s</string>
@@ -264,6 +278,12 @@
     <string name="select_bulbs">Select bulbs</string>
     <string name="no_bulbs_in_home">No bulbs available in this home.</string>
     <string name="delete_room">Delete Room</string>
+    <string name="delete_room_confirm">Delete "%1$s"? Its bulbs stay in your home.</string>
+    <string name="rename_room">Rename Room</string>
+    <string name="assign_room">Assign Room</string>
+    <string name="assign_room_title">Assign "%1$s"</string>
+    <string name="no_room">No Room</string>
+    <string name="room_single_hint">A bulb belongs to exactly one Room; assigning it here takes it out of its current one.</string>
 
     <!-- Captured Scenes -->
     <string name="scenes">Scenes</string>
@@ -279,6 +299,9 @@
     <string name="identify_bulb">Identify</string>
     <string name="flash_bulb">Flash</string>
     <string name="save_order">Save Order</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="invalid_ip">Enter a valid IP address</string>
     <string name="tab_manage">Manage</string>
     <string name="tab_add_bulbs">Add Bulbs</string>
 

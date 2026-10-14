@@ -111,6 +111,28 @@ class BulbActionsFacadeTest {
         assertEquals(listOf(bulb.mac), snapshot.map { it.mac })
     }
 
+    // ── hiddenEntities filtering ───────────────────────────────────────
+
+    @Test
+    fun `hiddenEntities returns exactly the hidden bulbs of the active home`() = runFacadeTest { fixture ->
+        val hidden = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", isHidden = true)
+        val visible = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", isHidden = false)
+        val hiddenInAnotherHome = testBulb(
+            mac = "CCCCCCCCCCCC",
+            ip = "192.168.1.3",
+            isHidden = true,
+            homeId = "other-home"
+        )
+        fixture.repository.addBulb(hidden)
+        fixture.repository.addBulb(visible)
+        fixture.repository.addBulb(hiddenInAnotherHome)
+        runCurrent()
+
+        val entities = fixture.facade.hiddenEntities().first()
+
+        assertEquals(listOf(hidden.mac), entities.map { it.mac })
+    }
+
     // ── toggleAllVisible skips hidden ──────────────────────────────────
 
     @Test

@@ -54,10 +54,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.screens.BulbControlScreen
 import com.rtapps.bulbous.ui.screens.LucesScreen
-import com.rtapps.bulbous.ui.screens.ManageBulbsScreen
+import com.rtapps.bulbous.ui.screens.LucesSelectionState
+import com.rtapps.bulbous.ui.screens.ManageScreen
 import com.rtapps.bulbous.ui.screens.SettingsScreen
 import com.rtapps.bulbous.ui.theme.LocalReduceMotion
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -93,16 +93,19 @@ private sealed interface ShellDestination {
 fun AppShell(
     viewModel: BulbViewModel,
     themeViewModel: ThemeViewModel,
-    settings: AppSettings,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Hoisted so a language switch (which re-keys the content below `App`) does not drop the
+    // user back to the Luces tab; the default keeps the shell self-contained for other callers.
+    nav: ShellNavState = remember { ShellNavState() }
 ) {
-    val nav = remember { ShellNavState() }
+    val selection = remember { LucesSelectionState() }
     var quickActionsOpen by remember { mutableStateOf(false) }
 
     val destination: ShellDestination =
         nav.current?.let(ShellDestination::Pushed) ?: ShellDestination.Tab(nav.tab)
 
-    // Android back: pushed route -> pop; other tab -> Luces; Luces root -> system default (exit).
+    // Android back: pushed route -> pop; other tab -> Luces; selection -> leave selection;
+    // Luces root -> system default (exit).
     val popRoute: () -> Unit = {
         nav.current?.let { route ->
             if (route is ShellRoute.Control) viewModel.selectBulb(null)
@@ -110,9 +113,10 @@ fun AppShell(
         }
     }
     AppBackHandler(enabled = nav.current != null) { popRoute() }
-    AppBackHandler(enabled = nav.current == null && nav.tab != ShellTab.Luces) {
+    AppBackHandler(enabled = nav.current == null && !selection.isActive && nav.tab != ShellTab.Luces) {
         nav.selectTab(ShellTab.Luces)
     }
+    AppBackHandler(enabled = nav.current == null && selection.isActive) { selection.clear() }
 
     val reduceMotion = LocalReduceMotion.current
     val motionScheme = MaterialTheme.motionScheme
@@ -158,22 +162,20 @@ fun AppShell(
                 is ShellDestination.Tab -> when (shown.tab) {
                     ShellTab.Luces -> LucesScreen(
                         viewModel = viewModel,
+                        selection = selection,
                         onEntityClick = { entity ->
                             viewModel.selectBulb(entity)
                             nav.push(ShellRoute.Control(entity.mac))
                         },
-                        onSetupClick = { nav.push(ShellRoute.Manage(startOnAddTab = true)) },
+                        onSelectionControl = { macs -> nav.push(ShellRoute.Control(macs)) },
+                        onSetupClick = { nav.push(ShellRoute.Manage(ManageSection.AddBulbs)) },
                         onManageClick = { nav.push(ShellRoute.Manage()) },
                         bottomContentPadding = ShellBarClearance
                     )
 
                     ShellTab.Ajustes -> SettingsScreen(
+                        viewModel = viewModel,
                         themeViewModel = themeViewModel,
-                        isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
-                        onGlassmorphismEnabledChange = { viewModel.setGlassmorphismEnabled(it) },
-                        isHapticFeedbackEnabled = settings.isHapticFeedbackEnabled,
-                        onHapticFeedbackEnabledChange = { viewModel.setHapticFeedbackEnabled(it) },
-                        onBack = { nav.selectTab(ShellTab.Luces) },
                         bottomContentPadding = ShellBarClearance
                     )
                 }
@@ -188,9 +190,9 @@ fun AppShell(
                         }
                     )
 
-                    is ShellRoute.Manage -> ManageBulbsScreen(
+                    is ShellRoute.Manage -> ManageScreen(
                         viewModel = viewModel,
-                        startOnAddTab = route.startOnAddTab,
+                        startSection = route.section,
                         onBack = { nav.popIfCurrent(route) }
                     )
                 }
