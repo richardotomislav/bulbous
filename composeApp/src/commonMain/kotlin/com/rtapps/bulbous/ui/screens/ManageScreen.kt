@@ -164,6 +164,7 @@ fun ManageScreen(
                     homes = homes,
                     activeHomeId = activeHomeId,
                     allBulbs = allBulbs,
+                    scopeBulbs = bulbs,
                     autoSwitchEnabled = settings.autoSwitchHome,
                     orderedRooms = orderedRooms,
                     orderedBulbs = orderedBulbs,
@@ -211,6 +212,7 @@ private fun OverviewSection(
     homes: List<WizHome>,
     activeHomeId: String,
     allBulbs: List<WizBulb>,
+    scopeBulbs: List<WizBulb>,
     autoSwitchEnabled: Boolean,
     orderedRooms: List<Room>,
     orderedBulbs: List<WizBulb>,
@@ -268,7 +270,9 @@ private fun OverviewSection(
         item(key = "scenes") {
             ScenesSection(
                 scenes = scenes,
-                bulbs = allBulbs,
+                // Every bulb entity, virtual Rooms included: a Scene's scope may be a Room id,
+                // which only the derived list carries (allBulbs is physical-only by design).
+                bulbs = scopeBulbs,
                 onApply = { viewModel.applyScene(it) },
                 onRename = { dialogs.renamingScene = it },
                 onDelete = { dialogs.deletingScene = it }
