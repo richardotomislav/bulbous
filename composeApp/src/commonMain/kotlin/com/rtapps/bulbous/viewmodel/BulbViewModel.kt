@@ -26,20 +26,12 @@ import bulbous.composeapp.generated.resources.*
  * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageBulbsScreen) are unaffected.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
+class BulbViewModel(val repository: BulbRepository) : ViewModel() {
 
     private val log = AppLogger("BulbViewModel", false)
 
-    // Current active repository.
-    // Using a MutableStateFlow to allow swapping (needed for Android lifecycle)
-    private val _repositoryFlow = MutableStateFlow(repositoryParam)
-
-    val repository: BulbRepository get() = _repositoryFlow.value
-
-    // Reactive bulbs list that follows the active repository
-    val bulbs: StateFlow<List<WizBulb>> = _repositoryFlow
-        .flatMapLatest { it.bulbs }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+    /** Reactive bulbs list, fed by the single process-wide repository instance. */
+    val bulbs: StateFlow<List<WizBulb>> = repository.bulbs
 
     // Filtered bulbs based on active home and visibility
     val homeFilteredBulbs: StateFlow<List<WizBulb>> = combine(bulbs, repository.settings) { list, settings ->
@@ -314,9 +306,9 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
         }
     }
 
-    fun updateSettings(newSettings: AppSettings) {
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
-            repository.updateSettings(newSettings)
+            repository.updateSettings(transform)
         }
     }
 
@@ -428,7 +420,7 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
     private fun updateSettingsCatching(settingName: String, transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
             try {
-                repository.updateSettings(transform(repository.settings.value))
+                repository.updateSettings(transform)
                 log.i("BulbViewModel", "Updated $settingName setting")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
