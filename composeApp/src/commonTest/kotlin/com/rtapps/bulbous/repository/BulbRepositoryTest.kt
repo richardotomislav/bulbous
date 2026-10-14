@@ -7,6 +7,7 @@ import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
+import com.rtapps.bulbous.repository.backup.BackupService
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -1178,6 +1179,56 @@ class BulbRepositoryTest {
 
             assertEquals(listOf(kept), persistence.loadSettings().getOrThrow().scenes)
             assertEquals(listOf(kept), fixture.repository.settings.value.scenes)
+        }
+    }
+
+    // ── backup restore ───────────────────────────────────────────────
+
+    @Test
+    fun `importBackup shows the restored setup without a restart`() {
+        val persistence = FakeBulbPersistence()
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 42, homeId = "home-2")
+        persistence.seedBulbs(listOf(bulb))
+        persistence.seedSettings(
+            AppSettings(
+                activeHomeId = "home-2",
+                homes = listOf(WizHome.DEFAULT, WizHome(id = "home-2", name = "Casa"))
+            )
+        )
+        runRepositoryTest(persistence = persistence) { fixture ->
+            val backup = BackupService(persistence).export().getOrThrow()
+
+            // Wipe the store the way a fresh install starts, then restore from the file.
+            persistence.clearAllBulbs()
+            persistence.seedSettings(AppSettings())
+            runCurrent()
+
+            assertTrue(fixture.repository.importBackup(backup).isSuccess)
+            runCurrent()
+
+            // Storage AND the in-memory state the UI reads, without a restart.
+            assertEquals(listOf(bulb), persistence.loadAllBulbs().getOrThrow())
+            assertEquals(listOf(bulb), fixture.repository.bulbs.value)
+            assertEquals("home-2", fixture.repository.settings.value.activeHomeId)
+            assertEquals(listOf(WizHome.DEFAULT, WizHome(id = "home-2", name = "Casa")), fixture.repository.settings.value.homes)
+        }
+    }
+
+    @Test
+    fun `importBackup refuses a file it cannot read without touching memory or storage`() {
+        val persistence = FakeBulbPersistence()
+        val bulb = testBulb(mac = "AABBCCDDEEFF")
+        persistence.seedBulbs(listOf(bulb))
+        runRepositoryTest(persistence = persistence) { fixture ->
+            fixture.repository.loadPersistedBulbs()
+            runCurrent()
+
+            val result = fixture.repository.importBackup("""{"version":0,"bulbs":[]}""")
+            runCurrent()
+
+            assertTrue(result.isFailure)
+            assertEquals(listOf("AABBCCDDEEFF"), fixture.repository.bulbs.value.map { it.mac })
+            assertEquals(listOf("AABBCCDDEEFF"), persistence.loadAllBulbs().getOrThrow().map { it.mac })
         }
     }
 }
