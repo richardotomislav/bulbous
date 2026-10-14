@@ -204,7 +204,7 @@ class BulbViewModel(val repository: BulbRepository) : ViewModel() {
 
     // ── Discovery Actions (delegated to DiscoveryController — see that class for behavior) ────
 
-    fun discover(forceRefresh: Boolean = false) = discoveryController.discover(forceRefresh)
+    fun discover() = discoveryController.discover()
     fun setupDiscovery() = discoveryController.setupDiscovery()
     fun addBulbToMain(bulb: WizBulb) = discoveryController.addBulbToMain(bulb)
     fun removeBulbFromMain(mac: String) = discoveryController.removeBulbFromMain(mac)

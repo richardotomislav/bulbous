@@ -621,6 +621,84 @@ class BulbRepositoryTest {
         assertEquals(baseline + 1, fixture.persistence.saveAllBulbsCallCount)
     }
 
+    // ── close = flush-on-exit (ticket #4) ────────────────────────────
+
+    @Test
+    fun `close flushes pending bulb changes to persistence`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF")
+        fixture.repository.loadPersistedBulbs()
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        fixture.repository.setBulbHidden(bulb.mac, true)
+        runCurrent()
+
+        // No virtual-time advance: the 1s debounced write has not fired. Closing the repository
+        // (the desktop tray Exit path) must flush the change instead of losing the window.
+        fixture.repository.close()
+
+        val persisted = fixture.persistence.loadAllBulbs().getOrThrow()
+        assertEquals(true, persisted.first { it.mac == bulb.mac }.isHidden)
+    }
+
+    @Test
+    fun `hidden flag and Room membership survive a repository restart`() {
+        val persistence = FakeBulbPersistence()
+        val bulb = testBulb(mac = "AABBCCDDEEFF", ip = "192.168.1.10")
+
+        runRepositoryTest(persistence = persistence) { fixture ->
+            fixture.repository.loadPersistedBulbs()
+            fixture.repository.addBulb(bulb)
+            runCurrent()
+            fixture.repository.setBulbHidden(bulb.mac, true)
+            fixture.repository.createRoom(name = "Sala", bulbMacs = listOf(bulb.mac))
+            runCurrent()
+            fixture.repository.close()
+        }
+
+        // A fresh repository over the same persisted store = app restart.
+        runRepositoryTest(persistence = persistence) { fixture ->
+            fixture.repository.loadPersistedBulbs()
+            runCurrent()
+
+            val restored = fixture.repository.bulbs.value.first { !it.isRoom }
+            assertEquals(bulb.mac, restored.mac)
+            assertEquals(true, restored.isHidden)
+            val room = fixture.repository.settings.value.rooms.single()
+            assertEquals(listOf(bulb.mac), room.bulbMacs)
+            assertTrue(fixture.repository.bulbs.value.any { it.isRoom && it.mac == room.id })
+        }
+    }
+
+    // ── discovery merge (ticket #4) ──────────────────────────────────
+
+    @Test
+    fun `discover preserves metadata for a known bulb missing the broadcast`() {
+        val protocol = FakeBulbousProtocol()
+        val persistence = FakeBulbPersistence()
+        val known = testBulb(mac = "AABBCCDDEEFF", ip = "192.168.1.10").copy(
+            alias = "Cocina",
+            homeId = "home-2",
+            isOnline = false
+        )
+        persistence.seedBulbs(listOf(known))
+        protocol.discoveredBulbs = listOf(
+            WizBulb(ip = "192.168.1.99", mac = "112233445566", state = true, dimming = 80)
+        )
+
+        runRepositoryTest(protocol = protocol, persistence = persistence) { fixture ->
+            fixture.repository.loadPersistedBulbs()
+            runCurrent()
+
+            fixture.repository.discoverBulbs()
+            runCurrent()
+
+            val kept = fixture.repository.bulbs.value.first { it.mac == known.mac }
+            assertEquals("Cocina", kept.alias)
+            assertEquals("home-2", kept.homeId)
+            assertTrue(fixture.repository.bulbs.value.any { it.mac == "112233445566" })
+        }
+    }
+
     // ── settings serialization (single write path) ───────────────────
 
     @Test
