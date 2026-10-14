@@ -31,8 +31,8 @@ private val ThumbBorderWidth = 2.dp
 /**
  * Shared One UI 8.5 slider: 5dp pill track, ringed circular thumb.
  * Absorbs the haptic snap/tick logic previously duplicated as
- * `HapticControlSlider` (BulbControlScreen) and the inline sliders in
- * BulbCard/BulbListScreen — value is rounded to the nearest step (or int)
+ * `HapticControlSlider` (BulbControlScreen) and the old inline row sliders —
+ * value is rounded to the nearest step (or int)
  * and a tick haptic fires only when the rounded value actually changes.
  *
  * Uses M3 `Slider` with custom `thumb`/`track` composables (not full custom
@@ -139,9 +139,8 @@ fun BulbousGradientSlider(
 }
 
 /**
- * Shared brightness control built on [BulbousSlider], used by both BulbCard
- * and BulbControlScreen's BrightnessControlCard to eliminate the duplicated
- * brightness-slider implementations.
+ * Shared brightness control built on [BulbousSlider], used by the Control screen's
+ * brightness card and bulb sections to avoid duplicated brightness-slider implementations.
  */
 @Composable
 fun BrightnessSliderControl(

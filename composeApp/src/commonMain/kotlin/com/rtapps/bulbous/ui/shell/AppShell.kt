@@ -56,7 +56,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.screens.BulbControlScreen
-import com.rtapps.bulbous.ui.screens.BulbListScreen
+import com.rtapps.bulbous.ui.screens.LucesScreen
 import com.rtapps.bulbous.ui.screens.ManageBulbsScreen
 import com.rtapps.bulbous.ui.screens.SettingsScreen
 import com.rtapps.bulbous.ui.theme.LocalReduceMotion
@@ -156,13 +156,12 @@ fun AppShell(
         ) { shown ->
             when (shown) {
                 is ShellDestination.Tab -> when (shown.tab) {
-                    ShellTab.Luces -> BulbListScreen(
+                    ShellTab.Luces -> LucesScreen(
                         viewModel = viewModel,
-                        onBulbClick = { bulb ->
-                            viewModel.selectBulb(bulb)
-                            nav.push(ShellRoute.Control(bulb.mac))
+                        onEntityClick = { entity ->
+                            viewModel.selectBulb(entity)
+                            nav.push(ShellRoute.Control(entity.mac))
                         },
-                        onSettingsClick = { nav.selectTab(ShellTab.Ajustes) },
                         onSetupClick = { nav.push(ShellRoute.Manage(startOnAddTab = true)) },
                         onManageClick = { nav.push(ShellRoute.Manage()) },
                         bottomContentPadding = ShellBarClearance
