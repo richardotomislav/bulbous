@@ -1,29 +1,19 @@
 <resources>
     <string name="app_name">Bulbous</string>
     <string name="widget_title">Bulbous</string>
+    <string name="widget_description">Control bulbs and rooms from the home screen</string>
     <string name="widget_loading">Loading...</string>
     <string name="bulb_off">Off</string>
     <string name="no_bulbs_discovered">No bulbs discovered</string>
-    <string name="bulbs_on">%d on</string>
-    <string name="bulbs_off">%d off</string>
     <string name="bulbs_on_off">%1$d/%2$d on</string>
     <string name="tile_label">Bulbous</string>
     <string name="tile_all_on">All bulbs on</string>
     <string name="tile_all_off">All bulbs off</string>
-    <string name="bulbs_found_count">%d bulbs found</string>
     <string name="no_bulbs_found">No bulbs found</string>
-    <string name="tap_to_select">Tap to select</string>
+    <string name="tap_to_scan">Tap to scan</string>
     <string name="scanning">Scanning...</string>
-    <string name="rooms">Rooms</string>
-    <string name="new_room">New Room</string>
-    <string name="no_rooms_found">No rooms created in this home yet.</string>
-    <string name="room_bulb_count">%1$d bulb(s)</string>
-    <string name="room_name_label">Room name</string>
-    <string name="select_bulbs">Select bulbs</string>
-    <string name="no_bulbs_in_home">No bulbs available in this home.</string>
-    <string name="delete_room">Delete Room</string>
     <string name="tile_loading">Loading...</string>
-    <string name="tile_dialog_title">Control WiZ Devices</string>
+    <string name="tile_dialog_title">Control bulbs and rooms</string>
     <string name="tile_dialog_all_bulbs_on">All Bulbs (On)</string>
     <string name="tile_dialog_all_bulbs_off">All Bulbs (Off)</string>
     <string name="tile_dialog_room_item">Room: %1$s (%2$s)</string>
@@ -36,4 +26,13 @@
     <string name="controls_room_on_subtitle">Room | On (%1$d%%)</string>
     <string name="controls_room_off_subtitle">Room | Off</string>
     <string name="controls_bulb_on_subtitle">On | %1$d%%</string>
+    <string name="controls_action_turn_on">Turn on</string>
+    <string name="controls_action_turn_off">Turn off</string>
+    <string name="widget_room_suffix">%1$s (Room)</string>
+    <string name="widget_room_state_on">Room | On</string>
+    <string name="widget_room_state_off">Room | Off</string>
+    <string name="widget_a11y_open_app">Open Bulbous</string>
+    <string name="widget_a11y_entity_on">%1$s, on, %2$d%%</string>
+    <string name="widget_a11y_entity_off">%1$s, off</string>
+    <string name="widget_a11y_scan_now">No bulbs found. Tap to scan.</string>
 </resources>

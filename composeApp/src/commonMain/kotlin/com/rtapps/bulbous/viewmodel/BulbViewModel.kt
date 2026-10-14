@@ -45,11 +45,13 @@ class BulbViewModel(
     val hiddenBulbs: StateFlow<List<WizBulb>> = facade.hiddenEntities()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Filtered bulbs based on active home and visibility
-    val homeFilteredBulbs: StateFlow<List<WizBulb>> = combine(bulbs, repository.settings) { list, settings ->
-        val activeHomeId = settings.activeHomeId
-        list.filter { it.homeId == activeHomeId && !it.isHidden }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /**
+     * Entities visible in the active home — active-home + `!isHidden` filtering is delegated to
+     * [BulbActionsFacade.visibleEntities], the single definition of that filter; do NOT re-derive
+     * it here or at any call site. Consumed by the Luces surface and the desktop tray.
+     */
+    val homeFilteredBulbs: StateFlow<List<WizBulb>> = facade.visibleEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isInitializing = MutableStateFlow(true)
     val isInitializing: StateFlow<Boolean> = _isInitializing.asStateFlow()

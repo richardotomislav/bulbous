@@ -106,14 +106,20 @@ fun App(
                 val isInitializing by viewModel.isInitializing.collectAsState()
                 val reduceMotion = LocalReduceMotion.current
 
-                // Internal onboarding flow state
-                var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
+                // Internal onboarding flow state. Keyed on the persisted flag so a restart re-derives the
+                // step from the LOADED settings instead of freezing the pre-load default (which sent every
+                // restart back into onboarding).
+                var onboardingStep by remember(settings.isOnboardingCompleted) {
+                    mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding")
+                }
 
                 // Set onboarding flag when entering setup flow to prevent auto-discovery conflicts.
                 // LaunchedEffect (not a bare call in composition): fires once per state transition
-                // instead of on every recomposition until the async settings write lands.
-                LaunchedEffect(onboardingStep, settings.isInOnboarding) {
-                    if (onboardingStep == "onboarding" && !settings.isInOnboarding) {
+                // instead of on every recomposition until the async settings write lands. Guarded on
+                // initialization: a write from the pre-load default state would overwrite the stored
+                // settings (rooms, homes, activeHomeId) before they are ever read back.
+                LaunchedEffect(onboardingStep, settings.isInOnboarding, isInitializing) {
+                    if (!isInitializing && onboardingStep == "onboarding" && !settings.isInOnboarding) {
                         viewModel.updateSettings { it.copy(isInOnboarding = true) }
                     }
                 }

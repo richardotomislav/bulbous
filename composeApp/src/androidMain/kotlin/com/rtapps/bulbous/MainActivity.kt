@@ -9,6 +9,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
+import com.rtapps.bulbous.repository.BulbActionsFacade
+import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import java.lang.ref.WeakReference
@@ -25,14 +27,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Resolves [BulbViewModel] with the Koin-provided [BulbRepository] singleton, while still
-     * letting Android's `ViewModelStore` own the instance's lifecycle (survives config changes)
-     * — avoids pulling in koin-compose-viewmodel for a single call site.
+     * Resolves [BulbViewModel] with the Koin-provided repository and visibility facade
+     * singletons, while still letting Android's `ViewModelStore` own the instance's lifecycle
+     * (survives config changes) — avoids pulling in koin-compose-viewmodel for a single call site.
      */
     private val viewModelFactory = object : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return BulbViewModel(get(), get()) as T
+            return BulbViewModel(get<BulbRepository>(), get<BulbActionsFacade>()) as T
         }
     }
 

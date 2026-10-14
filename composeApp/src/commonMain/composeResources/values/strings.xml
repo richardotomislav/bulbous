@@ -251,9 +251,9 @@
     <string name="error_flash_bulb_failed">Failed to flash bulb: %s</string>
     <string name="deep_scan_starting">Starting deep scan...</string>
     <string name="error_deep_scan_failed">Deep scan failed: %s</string>
-    <string name="tray_tooltip_format">%1$s — %2$d bulbs found</string>
-    <string name="tray_bulb_status_on">%1$s — %2$d%%</string>
-    <string name="tray_bulb_status_off">%1$s — Off</string>
+    <string name="tray_tooltip_format">%1$s — %2$d bulbs and rooms</string>
+    <string name="tray_bulb_status_on">%1$s - On, %2$s</string>
+    <string name="tray_bulb_status_off">%1$s - Off</string>
     <string name="rooms">Rooms</string>
     <string name="new_room">New Room</string>
     <string name="no_rooms_found">No rooms created in this home yet.</string>
