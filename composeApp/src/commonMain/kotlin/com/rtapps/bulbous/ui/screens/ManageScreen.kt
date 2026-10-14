@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
@@ -36,6 +37,7 @@ import com.rtapps.bulbous.ui.screens.manage.HomesSection
 import com.rtapps.bulbous.ui.screens.manage.ManageDialogs
 import com.rtapps.bulbous.ui.screens.manage.ManageDialogState
 import com.rtapps.bulbous.ui.screens.manage.RoomsSection
+import com.rtapps.bulbous.ui.screens.manage.ScenesSection
 import com.rtapps.bulbous.ui.shell.ManageSection
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
@@ -162,9 +164,11 @@ fun ManageScreen(
                     homes = homes,
                     activeHomeId = activeHomeId,
                     allBulbs = allBulbs,
+                    scopeBulbs = bulbs,
                     autoSwitchEnabled = settings.autoSwitchHome,
                     orderedRooms = orderedRooms,
                     orderedBulbs = orderedBulbs,
+                    scenes = settings.scenes,
                     roomNameFor = { mac -> roomNameByBulb[mac] },
                     dialogs = dialogs
                 )
@@ -199,9 +203,8 @@ fun ManageScreen(
 }
 
 /**
- * The Manage sections, in fixed order: Homes, Rooms, Bulbs. A Scenes section (captured Scenes:
- * list / rename / delete) is ticket #13's and slots in as one more item at the end of this list
- * once that model exists — it needs no new plumbing here.
+ * The Manage sections, in fixed order: Homes, Rooms, Bulbs, Scenes (captured Scenes: apply,
+ * rename, delete — ticket #13).
  */
 @Composable
 private fun OverviewSection(
@@ -209,9 +212,11 @@ private fun OverviewSection(
     homes: List<WizHome>,
     activeHomeId: String,
     allBulbs: List<WizBulb>,
+    scopeBulbs: List<WizBulb>,
     autoSwitchEnabled: Boolean,
     orderedRooms: List<Room>,
     orderedBulbs: List<WizBulb>,
+    scenes: List<CapturedScene>,
     roomNameFor: (String) -> String?,
     dialogs: ManageDialogState
 ) {
@@ -259,6 +264,18 @@ private fun OverviewSection(
                 onToggleHidden = { viewModel.toggleBulbHidden(it.mac) },
                 onForget = { viewModel.removeBulbFromMain(it.mac) },
                 onMoveHome = { dialogs.movingBulb = it }
+            )
+        }
+
+        item(key = "scenes") {
+            ScenesSection(
+                scenes = scenes,
+                // Every bulb entity, virtual Rooms included: a Scene's scope may be a Room id,
+                // which only the derived list carries (allBulbs is physical-only by design).
+                bulbs = scopeBulbs,
+                onApply = { viewModel.applyScene(it) },
+                onRename = { dialogs.renamingScene = it },
+                onDelete = { dialogs.deletingScene = it }
             )
         }
     }

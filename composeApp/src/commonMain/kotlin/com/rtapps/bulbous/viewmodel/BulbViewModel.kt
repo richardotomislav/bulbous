@@ -331,9 +331,10 @@ class BulbViewModel(
     }
 
     /**
-     * Captures the current scope's applied protocol parameters as a Scene and persists them
-     * (ticket #10; #13 adds listing, applying, renaming and deleting). [sceneCaptured] flips true
-     * briefly on success so the screen can confirm it.
+     * Captures the current scope's applied protocol parameters as a Scene and persists them.
+     * [sceneCaptured] flips true briefly on success so the screen can confirm it. The Scene's
+     * name comes from the caller's naming dialog; its scope keeps a Room id as one id, so the
+     * Scene follows that Room's membership (see [CapturedScene]).
      */
     fun captureScene(macs: List<String>, name: String) {
         viewModelScope.launch {
@@ -362,6 +363,31 @@ class BulbViewModel(
     private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource) =
         result.exceptionOrNull() as? WizError
             ?: WizError.BulbError(getString(errorRes, result.exceptionOrNull()?.message ?: ""))
+
+    /**
+     * Applies a stored Scene to the scope it was captured from. Goes through
+     * [BulbRepository.applyScene] so a Scene re-uses the exact seam a Modo de luz uses.
+     */
+    fun applyScene(scene: CapturedScene) {
+        viewModelScope.launch {
+            val result = repository.applyScene(scene)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_apply_scene)
+        }
+    }
+
+    fun renameScene(sceneId: String, name: String) {
+        viewModelScope.launch {
+            val result = repository.renameScene(sceneId, name)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_rename_scene)
+        }
+    }
+
+    fun deleteScene(sceneId: String) {
+        viewModelScope.launch {
+            val result = repository.deleteScene(sceneId)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_delete_scene)
+        }
+    }
 
     // ── Bulk selection (Luces multi-selection bar, ticket #11) ───────────────────────────────
 

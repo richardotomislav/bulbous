@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
@@ -58,6 +59,7 @@ import com.rtapps.bulbous.network.WifiManager
 import com.rtapps.bulbous.ui.components.OneUiAlertDialog
 import com.rtapps.bulbous.ui.components.OneUiDialog
 import com.rtapps.bulbous.ui.components.RenameDialog
+import com.rtapps.bulbous.ui.components.SceneNameDialog
 import com.rtapps.bulbous.ui.components.SquircleIconBox
 import com.rtapps.bulbous.ui.components.bulbIconPainter
 import com.rtapps.bulbous.ui.theme.BulbousShapes
@@ -95,6 +97,10 @@ class ManageDialogState {
 
     /** A discovered bulb waiting for its name/icon before it is added. */
     var pendingAddBulb by mutableStateOf<WizBulb?>(null)
+
+    /** Captured Scenes (#13). */
+    var renamingScene by mutableStateOf<CapturedScene?>(null)
+    var deletingScene by mutableStateOf<CapturedScene?>(null)
 }
 
 /**
@@ -321,6 +327,35 @@ fun ManageDialogs(
                 dialogs.reorderingHomeId = null
             },
             onDismiss = { dialogs.reorderingHomeId = null }
+        )
+    }
+
+    dialogs.renamingScene?.let { scene ->
+        SceneNameDialog(
+            title = stringResource(Res.string.rename_scene),
+            initialName = scene.name,
+            confirmLabel = stringResource(Res.string.save),
+            isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onConfirm = { name ->
+                viewModel.renameScene(scene.id, name)
+                dialogs.renamingScene = null
+            },
+            onDismiss = { dialogs.renamingScene = null }
+        )
+    }
+
+    dialogs.deletingScene?.let { scene ->
+        OneUiAlertDialog(
+            onDismissRequest = { dialogs.deletingScene = null },
+            title = stringResource(Res.string.delete_scene),
+            message = stringResource(Res.string.delete_scene_confirm, scene.name),
+            confirmText = stringResource(Res.string.delete),
+            isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onConfirm = {
+                viewModel.deleteScene(scene.id)
+                dialogs.deletingScene = null
+            },
+            dismissText = stringResource(Res.string.cancel)
         )
     }
 }

@@ -1,7 +1,9 @@
 package com.rtapps.bulbous.repository.core
 
 import com.rtapps.bulbous.model.AppSettings
+import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.Room
+import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -89,6 +91,44 @@ class FileBulbStorageTest {
             assertEquals(1, loaded.size)
             assertEquals("Cocina", loaded.single().alias)
             assertFalse(loaded.single().isHidden)
+        }
+    }
+
+    @Test
+    fun `captured Scenes round-trip through the settings file`() = runTest {
+        withStorageHome {
+            val storage = FileBulbStorage()
+            val settings = AppSettings(
+                scenes = listOf(
+                    CapturedScene(
+                        id = "scene_2",
+                        name = "Noche",
+                        scopeMacs = listOf("AABBCCDDEEFF", "112233445566"),
+                        params = SceneParams(state = false, dimming = 100, r = 255, g = 0, b = 0, sceneId = 5)
+                    ),
+                    CapturedScene(
+                        id = "scene_1",
+                        name = "Salon relajado",
+                        scopeMacs = listOf("room_1"),
+                        params = SceneParams(state = true, dimming = 60, temp = 2700)
+                    )
+                )
+            )
+
+            storage.saveSettings(settings)
+
+            // A fresh storage instance over the same file: the restart path, JSON included.
+            assertEquals(settings.scenes, FileBulbStorage().loadSettings().scenes)
+        }
+    }
+
+    @Test
+    fun `legacy settings file without scenes still decodes`() = runTest {
+        withStorageHome {
+            // Settings payload from before ticket #10 added `scenes` (additive schema note there).
+            storageFile("settings.json").writeText("""{"isOnboarded":true,"activeHomeId":"default"}""")
+
+            assertTrue(FileBulbStorage().loadSettings().scenes.isEmpty())
         }
     }
 

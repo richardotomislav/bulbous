@@ -560,11 +560,32 @@ class BulbRepository(
         }
 
     /**
-     * Appends a captured Scene to the persisted settings (#10 capture end-to-end). #13 lists,
-     * applies, renames and deletes on top of `settings.scenes`.
+     * Stores a captured Scene in the persisted settings. `settings.scenes` is kept
+     * newest-capture-first and keyed by [CapturedScene.id]: re-capturing an existing id replaces
+     * that entry instead of adding a second one, so the list never carries two entries with the
+     * same id (which would also be a duplicate LazyColumn key) and persisted order == display
+     * order for every consumer (Manage, the quick-actions Guardadas row).
      */
     suspend fun captureScene(scene: CapturedScene): Result<Unit> =
-        updateSettings { it.copy(scenes = it.scenes + scene) }
+        updateSettings { settings ->
+            settings.copy(scenes = listOf(scene) + settings.scenes.filterNot { it.id == scene.id })
+        }
+
+    /** Applies a stored Scene to the scope it was captured from (bulb MAC(s) and/or Room id(s)). */
+    suspend fun applyScene(scene: CapturedScene): Result<Unit> =
+        applyParams(scene.scopeMacs, scene.params)
+
+    /** Renames the Scene with [sceneId]; unknown ids are a no-op. */
+    suspend fun renameScene(sceneId: String, name: String): Result<Unit> =
+        updateSettings { settings ->
+            settings.copy(scenes = settings.scenes.map { if (it.id == sceneId) it.copy(name = name) else it })
+        }
+
+    /** Removes the Scene with [sceneId]; unknown ids are a no-op. */
+    suspend fun deleteScene(sceneId: String): Result<Unit> =
+        updateSettings { settings ->
+            settings.copy(scenes = settings.scenes.filterNot { it.id == sceneId })
+        }
 
     /**
      * Fans [action] out to every MAC in [macs] in parallel and aggregates like the Room fan-out:

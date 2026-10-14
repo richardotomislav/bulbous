@@ -19,7 +19,13 @@ data class CapturedScene(
     val params: SceneParams
 )
 
-/** The `setPilot` parameters a captured Scene — or a [LightMode] — re-applies. */
+/**
+ * The `setPilot` parameters a captured Scene — or a [LightMode] — re-applies.
+ *
+ * Rhythm (`schdPsetId`) and dynamic-scene `speed` are deliberately absent: rhythm authoring is
+ * out of scope (docs/redesign-brief.md) and the app never sends `speed`, so nothing here could
+ * round-trip them.
+ */
 @Serializable
 data class SceneParams(
     val state: Boolean,

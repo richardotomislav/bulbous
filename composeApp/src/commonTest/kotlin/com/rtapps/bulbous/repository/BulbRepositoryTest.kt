@@ -4,6 +4,7 @@ import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import kotlinx.coroutines.CompletableDeferred
@@ -1008,6 +1009,175 @@ class BulbRepositoryTest {
             assertTrue(result.isSuccess)
             // Read back through persistence, not just the in-memory flow: #13 loads from here.
             assertEquals(listOf(scene), persistence.loadSettings().getOrThrow().scenes)
+        }
+    }
+
+    // ── Captured Scenes (#13) ───────────────────────────────────────────
+
+    private fun testScene(
+        id: String = "scene_1",
+        name: String = "Escena",
+        scopeMacs: List<String> = listOf("AAAAAAAAAAAA"),
+        params: SceneParams = LightMode.RELAX.params
+    ) = CapturedScene(id = id, name = name, scopeMacs = scopeMacs, params = params)
+
+    @Test
+    fun `captured scenes survive a restart through the settings seam`() {
+        val persistence = FakeBulbPersistence()
+        val roomScene = testScene(id = "scene_room", name = "Cocina", scopeMacs = listOf("room_cocina"))
+        val bulbScene = testScene(id = "scene_bulb", name = "Escritorio", scopeMacs = listOf("AAAAAAAAAAAA"))
+
+        // First app run: capture both scopes.
+        runRepositoryTest(persistence = persistence) { fixture ->
+            assertTrue(fixture.repository.captureScene(roomScene).isSuccess)
+            assertTrue(fixture.repository.captureScene(bulbScene).isSuccess)
+            runCurrent()
+        }
+
+        // Second app run over the SAME storage: a fresh repository knows nothing but persistence.
+        runRepositoryTest(persistence = persistence) { fixture ->
+            fixture.repository.loadPersistedBulbs()
+            runCurrent()
+
+            assertEquals(listOf(bulbScene, roomScene), fixture.repository.settings.value.scenes)
+        }
+    }
+
+    @Test
+    fun `captureScene keeps scenes newest first and replaces a re-captured id`() {
+        runRepositoryTest { fixture ->
+            fixture.repository.captureScene(testScene(id = "scene_1", name = "Primera"))
+            fixture.repository.captureScene(testScene(id = "scene_2", name = "Segunda"))
+            runCurrent()
+            assertEquals(listOf("scene_2", "scene_1"), fixture.repository.settings.value.scenes.map { it.id })
+
+            // Same id (a re-capture) must replace in place, never append a second entry: duplicate
+            // ids would also be duplicate LazyColumn keys.
+            fixture.repository.captureScene(
+                testScene(id = "scene_1", name = "Primera otra vez", params = LightMode.FOCUS.params)
+            )
+            runCurrent()
+
+            val scenes = fixture.repository.settings.value.scenes
+            assertEquals(listOf("scene_1", "scene_2"), scenes.map { it.id })
+            assertEquals("Primera otra vez", scenes.first().name)
+            assertEquals(LightMode.FOCUS.params, scenes.first().params)
+        }
+    }
+
+    @Test
+    fun `applyScene re-applies a captured bulb Scene through the apply seam`() {
+        val protocol = FakeBulbousProtocol()
+        val bulb = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false, dimming = 10)
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulb)
+            runCurrent()
+
+            val result = fixture.repository.applyScene(testScene(scopeMacs = listOf(bulb.mac)))
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            assertEquals(listOf(bulb.ip to LightMode.RELAX.dimming), protocol.turnOnCalls)
+            assertEquals(
+                listOf(Triple(bulb.ip, LightMode.RELAX.temp, LightMode.RELAX.dimming)),
+                protocol.setTemperatureCalls
+            )
+        }
+    }
+
+    @Test
+    fun `applyScene fans a captured Room Scene out to the Room's members`() {
+        val protocol = FakeBulbousProtocol()
+        val first = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = true, dimming = 100)
+        val second = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false, dimming = 100)
+        protocol.refreshableByMac[first.mac] = first
+        protocol.refreshableByMac[second.mac] = second
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(first)
+            fixture.repository.addBulb(second)
+            runCurrent()
+            fixture.repository.createRoom(name = "Salon", bulbMacs = listOf(first.mac, second.mac))
+            runCurrent()
+            val roomId = fixture.repository.settings.value.rooms.first().id
+            protocol.turnOnCalls.clear()
+            protocol.setSceneCalls.clear()
+
+            // A Scene captured from a Room keeps the Room id, so applying it follows the Room's
+            // current membership instead of a frozen member list.
+            val scene = testScene(
+                id = "scene_room",
+                scopeMacs = listOf(roomId),
+                params = SceneParams(state = true, dimming = 80, temp = null, sceneId = 5)
+            )
+            val result = fixture.repository.applyScene(scene)
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            assertTrue(protocol.turnOnCalls.any { it.first == first.ip })
+            assertTrue(protocol.turnOnCalls.any { it.first == second.ip })
+            assertTrue(protocol.setSceneCalls.contains(first.ip to 5))
+            assertTrue(protocol.setSceneCalls.contains(second.ip to 5))
+        }
+    }
+
+    @Test
+    fun `applyScene turns an off Scene's scope off`() {
+        val protocol = FakeBulbousProtocol()
+        val bulb = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = true, dimming = 100)
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulb)
+            runCurrent()
+
+            val scene = testScene(params = SceneParams(state = false, dimming = 100))
+            assertTrue(fixture.repository.applyScene(scene).isSuccess)
+            runCurrent()
+
+            assertEquals(listOf(bulb.ip), protocol.turnOffCalls)
+            assertTrue(protocol.turnOnCalls.isEmpty())
+        }
+    }
+
+    @Test
+    fun `renameScene renames one Scene and leaves the others alone`() {
+        val persistence = FakeBulbPersistence()
+        runRepositoryTest(persistence = persistence) { fixture ->
+            val first = testScene(id = "scene_1", name = "Uno")
+            val second = testScene(id = "scene_2", name = "Dos", params = LightMode.FOCUS.params)
+            fixture.repository.captureScene(first)
+            fixture.repository.captureScene(second)
+            runCurrent()
+
+            assertTrue(fixture.repository.renameScene("scene_1", "Renombrada").isSuccess)
+            assertTrue(fixture.repository.renameScene("scene_missing", "Ignorada").isSuccess)
+            runCurrent()
+
+            val persisted = persistence.loadSettings().getOrThrow().scenes
+            // Newest first, so "Dos" (captured second) leads; the rename only changed the name.
+            assertEquals(listOf("Dos", "Renombrada"), persisted.map { it.name })
+            // The Scene's scope and params are not touched by a rename.
+            assertEquals(first.copy(name = "Renombrada"), persisted.find { it.id == "scene_1" })
+            assertEquals(second, persisted.find { it.id == "scene_2" })
+        }
+    }
+
+    @Test
+    fun `deleteScene removes one Scene and persists the rest`() {
+        val persistence = FakeBulbPersistence()
+        runRepositoryTest(persistence = persistence) { fixture ->
+            val kept = testScene(id = "scene_1", name = "Uno")
+            fixture.repository.captureScene(kept)
+            fixture.repository.captureScene(testScene(id = "scene_2", name = "Dos"))
+            runCurrent()
+
+            assertTrue(fixture.repository.deleteScene("scene_2").isSuccess)
+            assertTrue(fixture.repository.deleteScene("scene_missing").isSuccess)
+            runCurrent()
+
+            assertEquals(listOf(kept), persistence.loadSettings().getOrThrow().scenes)
+            assertEquals(listOf(kept), fixture.repository.settings.value.scenes)
         }
     }
 }
