@@ -36,8 +36,8 @@ private fun List<com.rtapps.bulbous.model.WizBulb>.toTrayEntries(): List<TrayBul
     map { TrayBulbEntry(it.mac, it.displayName, it.state, it.dimming) }
 
 /**
- * System tray integration for the WiZ Controller.
- * Shows a tray icon with a context menu containing per-bulb toggle items,
+ * System tray integration for Bulbous.
+ * Shows a tray icon with a context menu containing one toggle item per visible bulb/room,
  * all-on/all-off controls, and discovery trigger.
  *
  * [onExit] is invoked by the Exit item; `exitApplication()` = `exitProcess(0)` skips Compose's
