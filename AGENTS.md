@@ -276,7 +276,7 @@ Koin. `AppModule.kt` in common, `PlatformModule.android.kt` / `PlatformModule.jv
 
 ### 4.6 UI (`ui/`)
 
-Token-driven design system (Amber "Calm+Glow", canonical spec in `docs/design/`):
+Design system v2 — Material 3 Expressive (canonical decision in `docs/adr/0001-m3-expressive-design-system.md`; the One UI 8.5 / "Calm+Glow" spec in `docs/design/` is historical):
 
 - `ui/theme/` — `Theme.kt` (amber Material3 palette), `ExtendedColors.kt` (`BulbousTheme.colors`: ink2/ink3/chip/glow/statusOnline/...), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact` + squircle), `Spacing.kt`. Use tokens, never literal colors/radii/spacing.
 - `ui/components/` — shared controls replace raw Material equivalents: `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`, `SquircleIconBox`, `OneUiSegmentedTabRow`, `FloatingPillNav`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via `drawWithCache` — keep it that way, it was the worst UI hotspot).

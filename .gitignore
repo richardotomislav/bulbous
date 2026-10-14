@@ -21,4 +21,5 @@ node_modules/
 kotlin-lsp/
 KOTLIN_LSP_STATUS.md
 .agents/
+.scratch/
 *.msi

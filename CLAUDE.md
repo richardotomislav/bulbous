@@ -78,5 +78,19 @@ Layering in `commonMain` (bottom-up):
 - Never silently rename persisted keys (SharedPreferences keys, JSON storage schema) — breaking storage changes need an explicit migration note.
 - Debug/diagnostic servers (`HttpLogServer`) must stay gated behind debug builds or an explicit settings toggle.
 - User-facing strings are localized: keep `values/strings.xml` + `values-es/strings.xml` (Android) and `composeResources/values(-es)/strings.xml` (common) in sync.
-- The repo uses the **FIRE workflow** (`.specs-fire/`): intents and work items under `.specs-fire/intents/`, standards under `.specs-fire/standards/` (coding, testing, architecture docs live there). `AGENTS.md` is the detailed protocol/platform reference.
-- Design references live in `docs/design/` (One UI design kit + redesign mockups) — link to them, don't duplicate.
+- The repo's FIRE work items (`.specs-fire/intents/`) are **legacy** — GitHub Issues is the tracker of record (see `docs/agents/issue-tracker.md`). Standards under `.specs-fire/standards/` remain in force. `AGENTS.md` is the detailed protocol/platform reference.
+- Design references live in `docs/design/` (One UI design kit + redesign mockups) — historical: superseded for new work by `docs/adr/0001-m3-expressive-design-system.md` (full M3E).
+
+## Agent skills
+
+### Issue tracker
+
+Issues live in this repo's GitHub Issues, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+Default five-role vocabulary: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` + `docs/adr/` at the repo root. See `docs/agents/domain.md`.
