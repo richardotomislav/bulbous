@@ -33,8 +33,12 @@ import org.koin.core.component.inject
 import java.util.concurrent.Flow as JFlow
 
 /**
- * ControlsProviderService for exposing WiZ bulbs in the Android 11+ power-menu
- * device controls panel. Each bulb appears as a light with toggle + brightness slider.
+ * ControlsProviderService exposing the active home's bulbs and rooms in the Android 11+ power-menu
+ * device controls panel. Each entity appears as a light with a toggle button plus brightness
+ * slider; the toggle button's action description is what TalkBack reads for the control.
+ *
+ * The visible set comes from [BulbActionsFacade]; the repository is only used for the brightness
+ * writes, which the facade deliberately does not own.
  *
  * API Level: 30+ (ControlsProviderService)
  */
@@ -102,7 +106,15 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                             .setControlTemplate(
                                 ToggleRangeTemplate(
                                     "toggle_range_${bulb.mac}",
-                                    ControlButton(bulb.state, bulb.state.toString()),
+                                    // The button's action description is the label TalkBack reads
+                                    // ("Turn off"), so it must be text, not the raw boolean.
+                                    ControlButton(
+                                        bulb.state,
+                                        getString(
+                                            if (bulb.state) R.string.controls_action_turn_off
+                                            else R.string.controls_action_turn_on
+                                        )
+                                    ),
                                     RangeTemplate(
                                         "range_${bulb.mac}",
                                         WizConstants.MIN_DIMMING.toFloat(),

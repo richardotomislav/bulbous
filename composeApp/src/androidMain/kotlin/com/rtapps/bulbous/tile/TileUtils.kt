@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
+import com.rtapps.bulbous.R
 import java.util.concurrent.Executor
 import java.util.function.Consumer
 
@@ -33,7 +34,7 @@ object TileUtils {
             
             statusBarManager?.requestAddTileService(
                 componentName,  // The tile service to add
-                "WiZ Lights",   // Label to show in the prompt
+                context.getString(R.string.tile_label),  // Label to show in the prompt
                 icon,            // Icon to show
                 context.mainExecutor,  // Executor for callback
                 Consumer { result -> // Callback with result

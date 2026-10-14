@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.window.*
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -35,8 +36,8 @@ private fun List<com.rtapps.bulbous.model.WizBulb>.toTrayEntries(): List<TrayBul
     map { TrayBulbEntry(it.mac, it.displayName, it.state, it.dimming) }
 
 /**
- * System tray integration for the WiZ Controller.
- * Shows a tray icon with a context menu containing per-bulb toggle items,
+ * System tray integration for Bulbous.
+ * Shows a tray icon with a context menu containing one toggle item per visible bulb/room,
  * all-on/all-off controls, and discovery trigger.
  *
  * [onExit] is invoked by the Exit item; `exitApplication()` = `exitProcess(0)` skips Compose's
@@ -45,15 +46,18 @@ private fun List<com.rtapps.bulbous.model.WizBulb>.toTrayEntries(): List<TrayBul
 @Composable
 fun ApplicationScope.BulbousTray(
     viewModel: BulbViewModel,
+    facade: BulbActionsFacade,
     trayState: TrayState,
     onShowWindow: () -> Unit,
     onExit: () -> Unit
 ) {
-    val bulbs by remember(viewModel) {
-        viewModel.homeFilteredBulbs
+    // Bulbs and rooms of the active, non-hidden set come straight from the facade — the tray never
+    // re-derives the visibility filter (see BulbActionsFacade.visibleEntities).
+    val bulbs by remember(facade) {
+        facade.visibleEntities()
             .map { list -> list.toTrayEntries() }
             .distinctUntilChanged()
-    }.collectAsState(initial = viewModel.homeFilteredBulbs.value.toTrayEntries())
+    }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     // Use official app icon
@@ -70,7 +74,9 @@ fun ApplicationScope.BulbousTray(
                 bulbs.forEach { bulb ->
                     CheckboxItem(
                         text = if (bulb.state)
-                            stringResource(Res.string.tray_bulb_status_on, bulb.name, bulb.dimming)
+                            // The percent sign travels as an argument: the desktop resource
+                            // formatter does not collapse an escaped "%%" (it renders "30%%").
+                            stringResource(Res.string.tray_bulb_status_on, bulb.name, "${bulb.dimming}%")
                         else
                             stringResource(Res.string.tray_bulb_status_off, bulb.name),
                         checked = bulb.state,
