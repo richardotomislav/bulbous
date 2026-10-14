@@ -26,7 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rtapps.bulbous.model.BulbGroup
+import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.ui.components.EntityCard
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -35,14 +35,14 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
 /**
- * Groups header + list card (or empty state). Self-contained block meant to be
+ * Rooms header + list card (or empty state). Self-contained block meant to be
  * placed inside a single `item { }` of the Manage tab's LazyColumn.
  */
 @Composable
-fun GroupsSection(
-    groups: List<BulbGroup>,
-    onCreateGroupClick: () -> Unit,
-    onDeleteGroup: (BulbGroup) -> Unit
+fun RoomsSection(
+    rooms: List<Room>,
+    onCreateRoomClick: () -> Unit,
+    onDeleteRoom: (Room) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
         Row(
@@ -50,20 +50,20 @@ fun GroupsSection(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            SectionLabel(stringResource(Res.string.groups), Icons.Default.Folder)
+            SectionLabel(stringResource(Res.string.rooms), Icons.Default.Folder)
             TextButton(onClick = {
                 haptic.clickFeedback()
-                onCreateGroupClick()
+                onCreateRoomClick()
             }) {
                 Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(Spacing.XXS))
-                Text(stringResource(Res.string.new_group))
+                Text(stringResource(Res.string.new_room))
             }
         }
 
-        if (groups.isEmpty()) {
+        if (rooms.isEmpty()) {
             Text(
-                text = stringResource(Res.string.no_groups_found),
+                text = stringResource(Res.string.no_rooms_found),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = Spacing.XS)
@@ -75,9 +75,9 @@ fun GroupsSection(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
             ) {
                 Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
-                    groups.forEachIndexed { index, group ->
-                        GroupRow(group = group, onDelete = { onDeleteGroup(group) })
-                        if (index < groups.size - 1) {
+                    rooms.forEachIndexed { index, room ->
+                        RoomRow(room = room, onDelete = { onDeleteRoom(room) })
+                        if (index < rooms.size - 1) {
                             HorizontalDivider(
                                 modifier = Modifier.padding(horizontal = Spacing.MD),
                                 color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
@@ -91,7 +91,7 @@ fun GroupsSection(
 }
 
 @Composable
-private fun GroupRow(group: BulbGroup, onDelete: () -> Unit) {
+private fun RoomRow(room: Room, onDelete: () -> Unit) {
     EntityCard(
         icon = {
             Icon(
@@ -103,7 +103,7 @@ private fun GroupRow(group: BulbGroup, onDelete: () -> Unit) {
         },
         title = {
             Text(
-                text = group.name,
+                text = room.name,
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -112,7 +112,7 @@ private fun GroupRow(group: BulbGroup, onDelete: () -> Unit) {
         },
         subtitle = {
             Text(
-                text = stringResource(Res.string.group_bulb_count, group.bulbMacs.size),
+                text = stringResource(Res.string.room_bulb_count, room.bulbMacs.size),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

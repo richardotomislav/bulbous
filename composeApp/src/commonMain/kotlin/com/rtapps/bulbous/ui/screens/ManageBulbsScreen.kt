@@ -37,7 +37,7 @@ import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.ui.components.OneUiSegmentedTabRow
 import com.rtapps.bulbous.ui.screens.manage.AddBulbsSection
 import com.rtapps.bulbous.ui.screens.manage.BulbsSection
-import com.rtapps.bulbous.ui.screens.manage.GroupsSection
+import com.rtapps.bulbous.ui.screens.manage.RoomsSection
 import com.rtapps.bulbous.ui.screens.manage.HomesSection
 import com.rtapps.bulbous.ui.screens.manage.ManageBulbsDialogs
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -47,14 +47,14 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
 /**
- * Merged screen for managing and setting up bulbs, groups, and homes.
+ * Merged screen for managing and setting up bulbs, rooms, and homes.
  * Features a tabbed layout:
- * - Manage Tab: switch homes, manage groups, reorder/delete bulbs.
+ * - Manage Tab: switch homes, manage rooms, reorder/delete bulbs.
  * - Add Bulbs Tab: manually add bulbs by IP, scan network, flash to identify, and rename before adding.
  *
  * This file is a slim scaffold only (Scaffold/TopBar/tabs/state hoisting + LazyColumn
  * wiring). The actual section content lives in `ui/screens/manage/{HomesSection,
- * GroupsSection, BulbsSection, ManageDialogs}.kt`; the shared `EntityCard`/
+ * RoomsSection, BulbsSection, ManageDialogs}.kt`; the shared `EntityCard`/
  * `OneUiSegmentedTabRow` live in `ui/components/`.
  *
  * NOTE: this screen is one of the always-composed tabs in the host TabHost (kept
@@ -72,7 +72,7 @@ fun ManageBulbsScreen(
     pillNavConnection: NestedScrollConnection? = null
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
-    // 2026-05-23 duplicate-key LazyColumn crash fix: filter out virtual group
+    // 2026-05-23 duplicate-key LazyColumn crash fix: filter out virtual room
     // "bulbs" so their ids never collide with real bulb macs further down.
     val physicalBulbs = remember(bulbs) { bulbs.physical() }
     val settings by viewModel.repository.settings.collectAsState()
@@ -89,11 +89,11 @@ fun ManageBulbsScreen(
 
     // Dialog-trigger state, hoisted here and passed by reference to ManageBulbsDialogs.
     val showCreateHomeDialog = remember { mutableStateOf(false) }
-    val showCreateGroupDialog = remember { mutableStateOf(false) }
+    val showCreateRoomDialog = remember { mutableStateOf(false) }
     val showReorderDialog = remember { mutableStateOf(false) }
     val editingHome = remember { mutableStateOf<WizHome?>(null) }
     val deletingHome = remember { mutableStateOf<WizHome?>(null) }
-    val deletingGroupId = remember { mutableStateOf<String?>(null) }
+    val deletingRoomId = remember { mutableStateOf<String?>(null) }
     val movingBulb = remember { mutableStateOf<WizBulb?>(null) }
     val pendingAddBulb = remember { mutableStateOf<WizBulb?>(null) }
 
@@ -158,8 +158,8 @@ fun ManageBulbsScreen(
                         )
                     }
                 }
-                val homeGroups = remember(settings.groups, activeHomeId) {
-                    settings.groups.filter { it.homeId == activeHomeId }
+                val homeRooms = remember(settings.rooms, activeHomeId) {
+                    settings.rooms.filter { it.homeId == activeHomeId }
                 }
 
                 LazyColumn(
@@ -187,10 +187,10 @@ fun ManageBulbsScreen(
                     }
 
                     item {
-                        GroupsSection(
-                            groups = homeGroups,
-                            onCreateGroupClick = { showCreateGroupDialog.value = true },
-                            onDeleteGroup = { deletingGroupId.value = it.id }
+                        RoomsSection(
+                            rooms = homeRooms,
+                            onCreateRoomClick = { showCreateRoomDialog.value = true },
+                            onDeleteRoom = { deletingRoomId.value = it.id }
                         )
                     }
 
@@ -243,7 +243,7 @@ fun ManageBulbsScreen(
         bulbs = bulbs,
         homes = homes,
         physicalBulbs = physicalBulbs,
-        groups = settings.groups,
+        rooms = settings.rooms,
         activeHomeId = activeHomeId,
         customOrder = customOrder,
         isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
@@ -253,7 +253,7 @@ fun ManageBulbsScreen(
         editingHome = editingHome,
         deletingHome = deletingHome,
         movingBulb = movingBulb,
-        showCreateGroupDialog = showCreateGroupDialog,
-        deletingGroupId = deletingGroupId
+        showCreateRoomDialog = showCreateRoomDialog,
+        deletingRoomId = deletingRoomId
     )
 }

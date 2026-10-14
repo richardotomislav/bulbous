@@ -21,7 +21,7 @@ import kotlin.test.assertTrue
 
 /**
  * Tests for [BulbRepository] state transitions: persistence round-trip, optimistic
- * toggle + rollback, group fanout, and hidden-bulb filtering in [BulbRepository.toggleAll].
+ * toggle + rollback, room fanout, and hidden-bulb filtering in [BulbRepository.toggleAll].
  *
  * Uses hand-rolled fakes ([FakeBulbousProtocol], [FakeBulbPersistence]) injected via
  * [BulbRepository]'s existing 3-interface + persistence + scope constructor — no mocking
@@ -192,16 +192,16 @@ class BulbRepositoryTest {
         assertTrue(result.isFailure)
     }
 
-    // ── group toggle fanout ──────────────────────────────────────────
+    // ── room toggle fanout ──────────────────────────────────────────
 
     @Test
-    fun `toggleBulb on group fans out to member bulbs`() {
+    fun `toggleBulb on room fans out to member bulbs`() {
         val protocol = FakeBulbousProtocol()
         val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
         val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
         // addBulb fires a proactive background refresh; seed the fake so it succeeds and the
         // bulb stays marked online (a failed refresh would flip isOnline to false, which the
-        // group-fanout filter checks).
+        // room-fanout filter checks).
         protocol.refreshableByMac[bulbA.mac] = bulbA
         protocol.refreshableByMac[bulbB.mac] = bulbB
 
@@ -210,11 +210,11 @@ class BulbRepositoryTest {
             fixture.repository.addBulb(bulbB)
             runCurrent()
 
-            fixture.repository.createGroup(name = "Living Room", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            fixture.repository.createRoom(name = "Living Room", bulbMacs = listOf(bulbA.mac, bulbB.mac))
             runCurrent()
-            val groupId = fixture.repository.settings.value.groups.first().id
+            val roomId = fixture.repository.settings.value.rooms.first().id
 
-            val result = fixture.repository.toggleBulb(groupId)
+            val result = fixture.repository.toggleBulb(roomId)
             runCurrent()
 
             assertTrue(result.isSuccess)
@@ -223,7 +223,7 @@ class BulbRepositoryTest {
     }
 
     @Test
-    fun `group toggle skips offline members`() = runRepositoryTest { fixture ->
+    fun `room toggle skips offline members`() = runRepositoryTest { fixture ->
         val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
         fixture.repository.addBulb(bulbA)
         runCurrent()
@@ -231,11 +231,11 @@ class BulbRepositoryTest {
         fixture.repository.updateBulb(bulbA.mac) { it.copy(isOnline = false) }
         runCurrent()
 
-        fixture.repository.createGroup(name = "Solo", bulbMacs = listOf(bulbA.mac))
+        fixture.repository.createRoom(name = "Solo", bulbMacs = listOf(bulbA.mac))
         runCurrent()
-        val groupId = fixture.repository.settings.value.groups.first().id
+        val roomId = fixture.repository.settings.value.rooms.first().id
 
-        val result = fixture.repository.toggleBulb(groupId)
+        val result = fixture.repository.toggleBulb(roomId)
         runCurrent()
 
         assertTrue(result.isSuccess)
@@ -243,18 +243,18 @@ class BulbRepositoryTest {
     }
 
     @Test
-    fun `group toggle fails when group id not found`() = runRepositoryTest { fixture ->
-        val result = fixture.repository.toggleBulb("group_does_not_exist")
+    fun `room toggle fails when room id not found`() = runRepositoryTest { fixture ->
+        val result = fixture.repository.toggleBulb("room_does_not_exist")
         runCurrent()
 
         assertTrue(result.isFailure)
     }
 
-    // ── applyToGroupOrBulb aggregation semantics ──────────────────────
+    // ── applyToRoomOrBulb aggregation semantics ──────────────────────
     // (success if AT LEAST ONE member succeeds; failure only if EVERY member fails)
 
     @Test
-    fun `group control succeeds when only some members fail`() {
+    fun `room control succeeds when only some members fail`() {
         val protocol = FakeBulbousProtocol()
         val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
         val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
@@ -268,21 +268,21 @@ class BulbRepositoryTest {
             fixture.repository.addBulb(bulbB)
             runCurrent()
 
-            fixture.repository.createGroup(name = "Mixed", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            fixture.repository.createRoom(name = "Mixed", bulbMacs = listOf(bulbA.mac, bulbB.mac))
             runCurrent()
-            val groupId = fixture.repository.settings.value.groups.first().id
+            val roomId = fixture.repository.settings.value.rooms.first().id
 
-            val result = fixture.repository.toggleBulb(groupId)
+            val result = fixture.repository.toggleBulb(roomId)
             runCurrent()
 
-            assertTrue(result.isSuccess, "Group op should succeed when at least one member succeeds")
+            assertTrue(result.isSuccess, "Room op should succeed when at least one member succeeds")
             assertTrue(fixture.protocol.turnOnCalls.any { it.first == bulbA.ip })
             assertTrue(fixture.protocol.turnOnCalls.any { it.first == bulbB.ip })
         }
     }
 
     @Test
-    fun `group control fails only when every member fails`() {
+    fun `room control fails only when every member fails`() {
         val protocol = FakeBulbousProtocol()
         val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
         val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
@@ -294,22 +294,22 @@ class BulbRepositoryTest {
             fixture.repository.addBulb(bulbB)
             runCurrent()
 
-            fixture.repository.createGroup(name = "AllFail", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            fixture.repository.createRoom(name = "AllFail", bulbMacs = listOf(bulbA.mac, bulbB.mac))
             runCurrent()
-            val groupId = fixture.repository.settings.value.groups.first().id
+            val roomId = fixture.repository.settings.value.rooms.first().id
 
-            // Fail every member AFTER group creation/addBulb (which also issue control-adjacent calls).
+            // Fail every member AFTER room creation/addBulb (which also issue control-adjacent calls).
             fixture.protocol.failControlCalls = true
 
-            val result = fixture.repository.toggleBulb(groupId)
+            val result = fixture.repository.toggleBulb(roomId)
             runCurrent()
 
-            assertTrue(result.isFailure, "Group op should fail only when every member fails")
+            assertTrue(result.isFailure, "Room op should fail only when every member fails")
         }
     }
 
     @Test
-    fun `group setBrightness fanout resolves members once and applies to all online physical members`() {
+    fun `room setBrightness fanout resolves members once and applies to all online physical members`() {
         val protocol = FakeBulbousProtocol()
         val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", dimming = 50)
         val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", dimming = 50)
@@ -321,11 +321,11 @@ class BulbRepositoryTest {
             fixture.repository.addBulb(bulbB)
             runCurrent()
 
-            fixture.repository.createGroup(name = "Brightness", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            fixture.repository.createRoom(name = "Brightness", bulbMacs = listOf(bulbA.mac, bulbB.mac))
             runCurrent()
-            val groupId = fixture.repository.settings.value.groups.first().id
+            val roomId = fixture.repository.settings.value.rooms.first().id
 
-            val result = fixture.repository.setBrightness(groupId, 80)
+            val result = fixture.repository.setBrightness(roomId, 80)
             runCurrent()
 
             assertTrue(result.isSuccess)
@@ -334,6 +334,104 @@ class BulbRepositoryTest {
             assertEquals(80, fixture.repository.bulbs.value.first { it.mac == bulbA.mac }.dimming)
             assertEquals(80, fixture.repository.bulbs.value.first { it.mac == bulbB.mac }.dimming)
         }
+    }
+
+    // ── Room CRUD (repository seam) ──────────────────────────────────
+
+    @Test
+    fun `createRoom assigns member bulbs and exposes the Room as a virtual bulb`() = runRepositoryTest { fixture ->
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1")
+        fixture.repository.addBulb(bulbA)
+        runCurrent()
+
+        val result = fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf(bulbA.mac))
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val room = fixture.repository.settings.value.rooms.single()
+        assertTrue(room.id.startsWith(WizBulb.ROOM_MAC_PREFIX), "Room id must use the Rooms mac prefix")
+        assertEquals("Cocina", room.name)
+        assertEquals(listOf(bulbA.mac), room.bulbMacs)
+        val virtualBulb = fixture.repository.bulbs.value.single { it.isRoom }
+        assertEquals(room.id, virtualBulb.mac)
+        assertEquals("Cocina", virtualBulb.alias)
+    }
+
+    @Test
+    fun `two Rooms created back to back get distinct ids`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = emptyList())
+        fixture.repository.createRoom(name = "Comedor", bulbMacs = emptyList())
+        runCurrent()
+
+        val ids = fixture.repository.settings.value.rooms.map { it.id }
+        assertEquals(2, ids.toSet().size, "Room ids must stay unique: $ids")
+    }
+
+    @Test
+    fun `creating a Room takes its bulbs away from the Room that held them`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf("AAAAAAAAAAAA"))
+        runCurrent()
+        val firstRoomId = fixture.repository.settings.value.rooms.single().id
+
+        fixture.repository.createRoom(name = "Comedor", bulbMacs = listOf("AAAAAAAAAAAA"))
+        runCurrent()
+
+        val rooms = fixture.repository.settings.value.rooms
+        assertEquals(emptyList(), rooms.first { it.id == firstRoomId }.bulbMacs)
+        assertEquals(listOf("AAAAAAAAAAAA"), rooms.first { it.name == "Comedor" }.bulbMacs)
+    }
+
+    @Test
+    fun `assignBulbsToRoom replaces membership and takes those bulbs from other Rooms`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf("AAAAAAAAAAAA", "BBBBBBBBBBBB"))
+        fixture.repository.createRoom(name = "Comedor", bulbMacs = emptyList())
+        runCurrent()
+        val rooms = fixture.repository.settings.value.rooms
+        val cocinaId = rooms.first { it.name == "Cocina" }.id
+        val comedorId = rooms.first { it.name == "Comedor" }.id
+
+        val result = fixture.repository.assignBulbsToRoom(comedorId, listOf("BBBBBBBBBBBB"))
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val updated = fixture.repository.settings.value.rooms
+        assertEquals(listOf("AAAAAAAAAAAA"), updated.first { it.id == cocinaId }.bulbMacs)
+        assertEquals(listOf("BBBBBBBBBBBB"), updated.first { it.id == comedorId }.bulbMacs)
+    }
+
+    @Test
+    fun `renameRoom renames the Room and its virtual bulb`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = emptyList())
+        runCurrent()
+        val roomId = fixture.repository.settings.value.rooms.single().id
+
+        val result = fixture.repository.renameRoom(roomId, "Comedor")
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertEquals("Comedor", fixture.repository.settings.value.rooms.single().name)
+        assertEquals("Comedor", fixture.repository.bulbs.value.single { it.mac == roomId }.alias)
+    }
+
+    @Test
+    fun `renameRoom and assignBulbsToRoom fail for an unknown Room`() = runRepositoryTest { fixture ->
+        assertTrue(fixture.repository.renameRoom("room_unknown", "Comedor").isFailure)
+        assertTrue(fixture.repository.assignBulbsToRoom("room_unknown", listOf("AAAAAAAAAAAA")).isFailure)
+        assertTrue(fixture.repository.settings.value.rooms.isEmpty())
+    }
+
+    @Test
+    fun `deleteRoom removes the Room and its virtual bulb`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = emptyList())
+        runCurrent()
+        val roomId = fixture.repository.settings.value.rooms.single().id
+
+        val result = fixture.repository.deleteRoom(roomId)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertTrue(fixture.repository.settings.value.rooms.isEmpty())
+        assertTrue(fixture.repository.bulbs.value.none { it.mac == roomId })
     }
 
     // ── withOptimisticUpdate exact-snapshot rollback ──────────────────
@@ -591,7 +689,7 @@ class BulbRepositoryTest {
             runCurrent()
 
             // The three writes a single ManageBulbs home edit fires (rename + BSSID + SSID), each
-            // from its own coroutine the way HomeGroupController issues them.
+            // from its own coroutine the way HomeRoomController issues them.
             val edits = listOf(
                 launch {
                     repository.updateSettings { settings ->

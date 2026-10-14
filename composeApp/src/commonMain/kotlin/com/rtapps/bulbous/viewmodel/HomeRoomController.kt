@@ -8,31 +8,31 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
- * Owns home CRUD, active-home switching, and (virtual) group CRUD — extracted out of
+ * Owns home CRUD, active-home switching, and (virtual) room CRUD — extracted out of
  * [BulbViewModel], which still exposes the SAME public methods (thin delegation) so screens
- * (ManageBulbsScreen) keep calling `viewModel.createHome(...)`, `viewModel.deleteGroup(...)`,
+ * (ManageBulbsScreen) keep calling `viewModel.createHome(...)`, `viewModel.deleteRoom(...)`,
  * etc. unchanged.
  *
- * Named `HomeGroupController` (not `HomeGroupManager`) to avoid colliding with
- * [com.rtapps.bulbous.repository.HomeGroupManager], which owns the repository-side
- * home-reassignment/group-CRUD primitives this class calls into.
+ * Named `HomeRoomController` (not `HomeRoomManager`) to avoid colliding with
+ * [com.rtapps.bulbous.repository.HomeRoomManager], which owns the repository-side
+ * home-reassignment/room-CRUD primitives this class calls into.
  *
  * Takes the owning ViewModel's [scope] (so launched work is cancelled with the ViewModel).
  */
-class HomeGroupController(
+class HomeRoomController(
     private val repository: BulbRepository,
     private val scope: CoroutineScope
 ) {
-    private val log = AppLogger("HomeGroupController", false)
+    private val log = AppLogger("HomeRoomController", false)
 
     fun setActiveHome(homeId: String) {
         scope.launch {
             try {
                 repository.updateSettings { it.copy(activeHomeId = homeId) }
-                log.i("HomeGroupController", "Active home set to: $homeId")
+                log.i("HomeRoomController", "Active home set to: $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to set active home", null, e)
+                log.e("HomeRoomController", "Failed to set active home", null, e)
             }
         }
     }
@@ -47,10 +47,10 @@ class HomeGroupController(
                     ssid = ssid
                 )
                 repository.updateSettings { it.copy(homes = it.homes + newHome) }
-                log.i("HomeGroupController", "Created home: ${newHome.name} (${newHome.id})")
+                log.i("HomeRoomController", "Created home: ${newHome.name} (${newHome.id})")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to create home", null, e)
+                log.e("HomeRoomController", "Failed to create home", null, e)
             }
         }
     }
@@ -65,10 +65,10 @@ class HomeGroupController(
                         }
                     )
                 }
-                log.i("HomeGroupController", "Updated BSSID for home $homeId")
+                log.i("HomeRoomController", "Updated BSSID for home $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to update home BSSID", null, e)
+                log.e("HomeRoomController", "Failed to update home BSSID", null, e)
             }
         }
     }
@@ -83,10 +83,10 @@ class HomeGroupController(
                         }
                     )
                 }
-                log.i("HomeGroupController", "Updated SSID for home $homeId")
+                log.i("HomeRoomController", "Updated SSID for home $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to update home SSID", null, e)
+                log.e("HomeRoomController", "Failed to update home SSID", null, e)
             }
         }
     }
@@ -101,10 +101,10 @@ class HomeGroupController(
                         }
                     )
                 }
-                log.i("HomeGroupController", "Renamed home $homeId to: $newName")
+                log.i("HomeRoomController", "Renamed home $homeId to: $newName")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to rename home", null, e)
+                log.e("HomeRoomController", "Failed to rename home", null, e)
             }
         }
     }
@@ -122,10 +122,10 @@ class HomeGroupController(
                         activeHomeId = if (current.activeHomeId == homeId) "default" else current.activeHomeId
                     )
                 }
-                log.i("HomeGroupController", "Deleted home: $homeId")
+                log.i("HomeRoomController", "Deleted home: $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to delete home", null, e)
+                log.e("HomeRoomController", "Failed to delete home", null, e)
             }
         }
     }
@@ -134,34 +134,34 @@ class HomeGroupController(
         scope.launch {
             try {
                 repository.updateBulbHome(mac, homeId)
-                log.i("HomeGroupController", "Moved bulb $mac to home: $homeId")
+                log.i("HomeRoomController", "Moved bulb $mac to home: $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to move bulb to home", null, e)
+                log.e("HomeRoomController", "Failed to move bulb to home", null, e)
             }
         }
     }
 
-    fun createGroup(name: String, bulbMacs: List<String>, iconType: BulbIconType = BulbIconType.CEILING) {
+    fun createRoom(name: String, bulbMacs: List<String>, iconType: BulbIconType = BulbIconType.CEILING) {
         scope.launch {
             try {
-                repository.createGroup(name, bulbMacs, iconType)
-                log.i("HomeGroupController", "Created group $name with ${bulbMacs.size} bulbs")
+                repository.createRoom(name, bulbMacs, iconType)
+                log.i("HomeRoomController", "Created room $name with ${bulbMacs.size} bulbs")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to create group", null, e)
+                log.e("HomeRoomController", "Failed to create room", null, e)
             }
         }
     }
 
-    fun deleteGroup(groupId: String) {
+    fun deleteRoom(roomId: String) {
         scope.launch {
             try {
-                repository.deleteGroup(groupId)
-                log.i("HomeGroupController", "Deleted group $groupId")
+                repository.deleteRoom(roomId)
+                log.i("HomeRoomController", "Deleted room $roomId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to delete group", null, e)
+                log.e("HomeRoomController", "Failed to delete room", null, e)
             }
         }
     }
@@ -176,10 +176,10 @@ class HomeGroupController(
                         }
                     )
                 }
-                log.i("HomeGroupController", "Updated custom order for home $homeId")
+                log.i("HomeRoomController", "Updated custom order for home $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeGroupController", "Failed to update home order", null, e)
+                log.e("HomeRoomController", "Failed to update home order", null, e)
             }
         }
     }

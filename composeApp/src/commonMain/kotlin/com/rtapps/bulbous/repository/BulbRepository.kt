@@ -55,7 +55,7 @@ class BulbRepository(
         activeHomeId = { _settings.value.activeHomeId },
         bulbControl = bulbControl
     )
-    private val homeGroupManager = HomeGroupManager(
+    private val homeRoomManager = HomeRoomManager(
         bulbs = _bulbs,
         mutex = mutex,
         settings = _settings,
@@ -112,7 +112,7 @@ class BulbRepository(
     }
 
     override val bulbs: StateFlow<List<WizBulb>> = combine(_bulbs, _settings) { actualBulbs, settings ->
-        val virtualBulbs = settings.groups.map { group -> buildVirtualGroupBulb(group, actualBulbs) }
+        val virtualBulbs = settings.rooms.map { room -> buildVirtualRoomBulb(room, actualBulbs) }
         actualBulbs + virtualBulbs
     }
         // Settings emissions that don't change the combined list (and no-op refresh cycles)
@@ -164,19 +164,19 @@ class BulbRepository(
     // BulbStateManager specific methods
     
     override suspend fun refreshBulb(mac: String): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return runCatchingCancellable("refreshBulbGroup") {
-                val group = _settings.value.groups.find { it.id == mac }
-                    ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Group $mac not found"))
-                // Unlike applyToGroupOrBulb, ALL members are refreshed (not just currently-online
+        if (WizBulb.isRoomId(mac)) {
+            return runCatchingCancellable("refreshBulbRoom") {
+                val room = _settings.value.rooms.find { it.id == mac }
+                    ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Room $mac not found"))
+                // Unlike applyToRoomOrBulb, ALL members are refreshed (not just currently-online
                 // ones) — refresh is how an offline bulb is detected as having come back online.
                 val results = coroutineScope {
-                    group.bulbMacs.map { memberMac ->
+                    room.bulbMacs.map { memberMac ->
                         async { refreshBulb(memberMac) }
                     }.awaitAll()
                 }
                 if (results.all { it.isFailure }) {
-                    Result.failure(WizError.BulbError("All bulbs in group failed to refresh"))
+                    Result.failure(WizError.BulbError("All bulbs in room failed to refresh"))
                 } else {
                     Result.success(Unit)
                 }
@@ -201,13 +201,13 @@ class BulbRepository(
     }
     
     override suspend fun toggleBulb(mac: String): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            val groupVirtualBulb = bulbs.value.find { it.mac == mac }
-                ?: return Result.failure(WizError.BulbError("Group bulb $mac not found"))
-            val targetState = !groupVirtualBulb.state
-            return applyToGroupOrBulb(mac, "toggle") { memberMac ->
+        if (WizBulb.isRoomId(mac)) {
+            val roomVirtualBulb = bulbs.value.find { it.mac == mac }
+                ?: return Result.failure(WizError.BulbError("Room bulb $mac not found"))
+            val targetState = !roomVirtualBulb.state
+            return applyToRoomOrBulb(mac, "toggle") { memberMac ->
                 val memberBulb = _bulbs.value.find { it.mac == memberMac }
-                    ?: return@applyToGroupOrBulb Result.failure(WizError.BulbError("Bulb $memberMac not found"))
+                    ?: return@applyToRoomOrBulb Result.failure(WizError.BulbError("Bulb $memberMac not found"))
                 if (targetState) turnOn(memberMac, memberBulb.dimming) else turnOff(memberMac)
             }
         }
@@ -225,8 +225,8 @@ class BulbRepository(
     }
 
     override suspend fun setBrightness(mac: String, dimming: Int): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set brightness") { memberMac -> setBrightness(memberMac, dimming) }
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "set brightness") { memberMac -> setBrightness(memberMac, dimming) }
         }
         val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
 
@@ -241,8 +241,8 @@ class BulbRepository(
     }
 
     override suspend fun setTemperature(mac: String, temp: Int, dimming: Int?): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set temperature") { memberMac -> setTemperature(memberMac, temp, dimming) }
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "set temperature") { memberMac -> setTemperature(memberMac, temp, dimming) }
         }
         val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
         val targetDimming = dimming ?: oldBulb.dimming
@@ -258,8 +258,8 @@ class BulbRepository(
     }
 
     override suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int?): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set color") { memberMac -> setColor(memberMac, r, g, b, dimming) }
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "set color") { memberMac -> setColor(memberMac, r, g, b, dimming) }
         }
         val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
         val targetDimming = dimming ?: oldBulb.dimming
@@ -275,8 +275,8 @@ class BulbRepository(
     }
 
     override suspend fun setScene(mac: String, sceneId: Int): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set scene") { memberMac -> setScene(memberMac, sceneId) }
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "set scene") { memberMac -> setScene(memberMac, sceneId) }
         }
         return runCatchingCancellable("setScene") {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Bulb $mac not found"))
@@ -290,8 +290,8 @@ class BulbRepository(
     }
 
     override suspend fun turnOn(mac: String, dimming: Int?): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "turn on") { memberMac -> turnOn(memberMac, dimming) }
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "turn on") { memberMac -> turnOn(memberMac, dimming) }
         }
         return runCatchingCancellable("turnOn") {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Bulb $mac not found"))
@@ -306,8 +306,8 @@ class BulbRepository(
     }
 
     override suspend fun turnOff(mac: String): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "turn off") { memberMac -> turnOff(memberMac) }
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "turn off") { memberMac -> turnOff(memberMac) }
         }
         return runCatchingCancellable("turnOff") {
             val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Bulb $mac not found"))
@@ -417,35 +417,35 @@ class BulbRepository(
     }
 
     /**
-     * Generic group command fan-out. Replaces the 7 near-identical
-     * `if (isGroup) { resolve members -> coroutineScope { async }.awaitAll() -> aggregate }`
+     * Generic Room command fan-out. Replaces the 7 near-identical
+     * `if (isRoom) { resolve members -> coroutineScope { async }.awaitAll() -> aggregate }`
      * blocks previously copy-pasted in toggleBulb/setBrightness/setTemperature/setColor/
      * setScene/turnOn/turnOff.
      *
-     * Resolves group members ONCE from current settings + bulb state (online physical bulbs
-     * only — a member that is itself a group is a data inconsistency; it's asserted+logged and
-     * skipped rather than recursed into, so a group can never fan out into another group).
+     * Resolves Room members ONCE from current settings + bulb state (online physical bulbs
+     * only — a member that is itself a Room is a data inconsistency; it's asserted+logged and
+     * skipped rather than recursed into, so a Room can never fan out into another Room).
      *
      * [action] is invoked once per member MAC, in parallel (`async`/`awaitAll`), and results are
      * aggregated as: failure (with the first error) only if EVERY member failed; otherwise
      * success — matching the exact "success if any bulb succeeded" semantics the 7 original
      * call sites all shared.
      */
-    private suspend fun applyToGroupOrBulb(
-        groupMac: String,
+    private suspend fun applyToRoomOrBulb(
+        roomMac: String,
         operationName: String,
         action: suspend (memberMac: String) -> Result<Unit>
-    ): Result<Unit> = runCatchingCancellable("${operationName}Group") {
-        val group = _settings.value.groups.find { it.id == groupMac }
-            ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Group $groupMac not found"))
+    ): Result<Unit> = runCatchingCancellable("${operationName}Room") {
+        val room = _settings.value.rooms.find { it.id == roomMac }
+            ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Room $roomMac not found"))
 
-        val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
-        val physicalMembers = members.filter { !it.isGroup }
+        val members = _bulbs.value.filter { it.mac in room.bulbMacs && it.isOnline }
+        val physicalMembers = members.filter { !it.isRoom }
         if (physicalMembers.size != members.size) {
             logger.w(
                 "BulbRepository",
-                "Group $groupMac contains a nested group member — skipping it, no recursion",
-                context = mapOf("group" to groupMac)
+                "Room $roomMac contains a nested room member — skipping it, no recursion",
+                context = mapOf("room" to roomMac)
             )
         }
         if (physicalMembers.isEmpty()) return@runCatchingCancellable Result.success(Unit)
@@ -456,7 +456,7 @@ class BulbRepository(
             }.awaitAll()
         }
         if (results.all { it.isFailure }) {
-            Result.failure(WizError.BulbError("All bulbs in group failed to $operationName"))
+            Result.failure(WizError.BulbError("All bulbs in room failed to $operationName"))
         } else {
             Result.success(Unit)
         }
@@ -572,21 +572,29 @@ class BulbRepository(
     }
 
     // ── Home Management ─────────────────────────────────────────────
-    // (moveBulbsFromHome/updateBulbHome/createGroup/deleteGroup delegate to homeGroupManager)
+    // (moveBulbsFromHome/updateBulbHome/createRoom/renameRoom/assignBulbsToRoom/deleteRoom
+    // delegate to homeRoomManager)
 
     override suspend fun moveBulbsFromHome(fromHomeId: String, toHomeId: String): Result<Unit> =
-        homeGroupManager.moveBulbsFromHome(fromHomeId, toHomeId)
+        homeRoomManager.moveBulbsFromHome(fromHomeId, toHomeId)
 
     override suspend fun updateBulbHome(mac: String, homeId: String): Result<Unit> =
-        homeGroupManager.updateBulbHome(mac, homeId)
+        homeRoomManager.updateBulbHome(mac, homeId)
 
-    suspend fun createGroup(
+    suspend fun createRoom(
         name: String,
         bulbMacs: List<String>,
         iconType: BulbIconType = BulbIconType.CEILING
-    ): Result<Unit> = homeGroupManager.createGroup(name, bulbMacs, iconType)
+    ): Result<Unit> = homeRoomManager.createRoom(name, bulbMacs, iconType)
 
-    suspend fun deleteGroup(groupId: String): Result<Unit> = homeGroupManager.deleteGroup(groupId)
+    suspend fun renameRoom(roomId: String, name: String): Result<Unit> =
+        homeRoomManager.renameRoom(roomId, name)
+
+    /** Replaces [roomId]'s membership; a bulb belongs to exactly one Room, so it leaves any other. */
+    suspend fun assignBulbsToRoom(roomId: String, bulbMacs: List<String>): Result<Unit> =
+        homeRoomManager.assignBulbsToRoom(roomId, bulbMacs)
+
+    suspend fun deleteRoom(roomId: String): Result<Unit> = homeRoomManager.deleteRoom(roomId)
 
     /**
      * Cleans up repository resources and cancels background coroutines.

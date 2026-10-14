@@ -124,7 +124,7 @@ class FileBulbStorage {
         try {
             if (settingsFile.exists()) {
                 val jsonString = settingsFile.readText()
-                json.decodeFromString(jsonString)
+                decodeStoredSettings(jsonString)
             } else {
                 com.rtapps.bulbous.model.AppSettings()
             }

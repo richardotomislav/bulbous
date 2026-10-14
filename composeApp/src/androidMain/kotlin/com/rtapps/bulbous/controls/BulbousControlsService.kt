@@ -65,7 +65,7 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
             facade.awaitReady()
             // Emit current bulbs and complete (excluding hidden ones)
             facade.visibleEntitiesNow().forEach { bulb ->
-                val subtitle = if (bulb.isGroup) getString(R.string.controls_bulb_group_subtitle) else bulb.ip
+                val subtitle = if (bulb.isRoom) getString(R.string.controls_bulb_room_subtitle) else bulb.ip
                 emit(Control.StatelessBuilder(bulb.mac, getPendingIntent())
                     .setTitle(bulb.displayName)
                     .setSubtitle(subtitle)
@@ -88,9 +88,9 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                 controlIds.forEach { mac ->
                     val bulb = bulbs.find { it.mac == mac }
                     if (bulb != null) {
-                        val isGroup = bulb.isGroup
-                        val subtitle = if (isGroup) {
-                            if (bulb.state) getString(R.string.controls_group_on_subtitle, bulb.dimming) else getString(R.string.controls_group_off_subtitle)
+                        val isRoom = bulb.isRoom
+                        val subtitle = if (isRoom) {
+                            if (bulb.state) getString(R.string.controls_room_on_subtitle, bulb.dimming) else getString(R.string.controls_room_off_subtitle)
                         } else {
                             if (bulb.state) getString(R.string.controls_bulb_on_subtitle, bulb.dimming) else getString(R.string.bulb_off)
                         }

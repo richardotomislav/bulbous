@@ -105,7 +105,7 @@ actual class BulbStorage actual constructor() {
         val jsonString = prefs.getString(KEY_SETTINGS, "") ?: ""
         return try {
             if (jsonString.isNotEmpty()) {
-                json.decodeFromString(jsonString)
+                decodeStoredSettings(jsonString)
             } else {
                 com.rtapps.bulbous.model.AppSettings()
             }

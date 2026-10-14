@@ -16,7 +16,7 @@ import androidx.compose.ui.graphics.Color
 import com.rtapps.bulbous.ui.theme.Spacing
 
 /**
- * Shared row layout for Manage-tab entity lists (homes, groups, bulbs).
+ * Shared row layout for Manage-tab entity lists (homes, rooms, bulbs).
  *
  * Lays out a leading [icon] slot, a weighted title/subtitle text column, and a
  * trailing action slot. The title/subtitle column is always given `weight(1f)`

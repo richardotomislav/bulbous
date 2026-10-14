@@ -49,7 +49,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.rtapps.bulbous.model.BulbGroup
+import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
@@ -67,14 +67,14 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
 /**
- * Hosts every Manage-tab dialog (rename/add-bulb/reorder/home/group/move/delete
+ * Hosts every Manage-tab dialog (rename/add-bulb/reorder/home/room/move/delete
  * confirmations). All visibility state is hoisted in [ManageBulbsScreen] and
  * passed down as [MutableState] so this composable stays a pure function of
  * that state — no new state, no new side-effecting LaunchedEffect/DisposableEffect.
  *
  * Preserves the 2026-05-23 duplicate-key LazyColumn crash fix: [physicalBulbs]
- * (the caller's `bulbs.physical()` filter, i.e. bulbs with `!isGroup`) is what
- * keeps the reorder dialog's combined groups+bulbs list free of key collisions;
+ * (the caller's `bulbs.physical()` filter, i.e. bulbs with `!isRoom`) is what
+ * keeps the reorder dialog's combined rooms+bulbs list free of key collisions;
  * this file only consumes that already-filtered list, it never re-derives it
  * from the raw (unfiltered) bulb list.
  */
@@ -84,7 +84,7 @@ fun ManageBulbsDialogs(
     bulbs: List<WizBulb>,
     homes: List<WizHome>,
     physicalBulbs: List<WizBulb>,
-    groups: List<BulbGroup>,
+    rooms: List<Room>,
     activeHomeId: String,
     customOrder: List<String>,
     isGlassmorphismEnabled: Boolean,
@@ -94,8 +94,8 @@ fun ManageBulbsDialogs(
     editingHome: MutableState<WizHome?>,
     deletingHome: MutableState<WizHome?>,
     movingBulb: MutableState<WizBulb?>,
-    showCreateGroupDialog: MutableState<Boolean>,
-    deletingGroupId: MutableState<String?>
+    showCreateRoomDialog: MutableState<Boolean>,
+    deletingRoomId: MutableState<String?>
 ) {
     val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
     renamingBulbMac?.let { mac ->
@@ -136,12 +136,12 @@ fun ManageBulbsDialogs(
 
     if (showReorderDialog.value) {
         val homeBulbs = physicalBulbs.filter { it.homeId == activeHomeId }
-        val homeGroups = groups.filter { it.homeId == activeHomeId }
-        val allReorderItems = remember(homeBulbs, homeGroups, customOrder) {
-            val combined = (homeGroups.map { WizBulb(ip = "", mac = it.id, alias = it.name, iconType = it.iconType) } + homeBulbs)
+        val homeRooms = rooms.filter { it.homeId == activeHomeId }
+        val allReorderItems = remember(homeBulbs, homeRooms, customOrder) {
+            val combined = (homeRooms.map { WizBulb(ip = "", mac = it.id, alias = it.name, iconType = it.iconType) } + homeBulbs)
             if (customOrder.isEmpty()) {
                 combined.sortedWith(
-                    compareByDescending<WizBulb> { it.isGroup }
+                    compareByDescending<WizBulb> { it.isRoom }
                         .thenBy { it.displayName }
                 )
             } else {
@@ -266,31 +266,31 @@ fun ManageBulbsDialogs(
         )
     }
 
-    if (showCreateGroupDialog.value) {
+    if (showCreateRoomDialog.value) {
         val homeBulbs = physicalBulbs.filter { it.homeId == activeHomeId }
-        GroupDialog(
+        RoomDialog(
             bulbs = homeBulbs,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             onConfirm = { name, macs, icon ->
-                viewModel.createGroup(name, macs, icon)
-                showCreateGroupDialog.value = false
+                viewModel.createRoom(name, macs, icon)
+                showCreateRoomDialog.value = false
             },
-            onDismiss = { showCreateGroupDialog.value = false }
+            onDismiss = { showCreateRoomDialog.value = false }
         )
     }
 
-    deletingGroupId.value?.let { groupId ->
-        val group = groups.find { it.id == groupId }
-        if (group != null) {
+    deletingRoomId.value?.let { roomId ->
+        val room = rooms.find { it.id == roomId }
+        if (room != null) {
             OneUiAlertDialog(
-                onDismissRequest = { deletingGroupId.value = null },
-                title = stringResource(Res.string.delete_group),
-                message = stringResource(Res.string.delete_home_confirm, group.name, ""),
+                onDismissRequest = { deletingRoomId.value = null },
+                title = stringResource(Res.string.delete_room),
+                message = stringResource(Res.string.delete_home_confirm, room.name, ""),
                 confirmText = stringResource(Res.string.delete),
                 isGlassmorphismEnabled = isGlassmorphismEnabled,
                 onConfirm = {
-                    viewModel.deleteGroup(groupId)
-                    deletingGroupId.value = null
+                    viewModel.deleteRoom(roomId)
+                    deletingRoomId.value = null
                 },
                 dismissText = stringResource(Res.string.cancel)
             )
@@ -402,7 +402,7 @@ private fun HomeDialog(
 private const val HOME_NAME_MAX_LENGTH = 24
 
 @Composable
-private fun GroupDialog(
+private fun RoomDialog(
     bulbs: List<WizBulb>,
     isGlassmorphismEnabled: Boolean = true,
     onConfirm: (String, List<String>, BulbIconType) -> Unit,
@@ -414,14 +414,14 @@ private fun GroupDialog(
 
     OneUiDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.new_group),
+        title = stringResource(Res.string.new_room),
         isGlassmorphismEnabled = isGlassmorphismEnabled,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.MD)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text(stringResource(Res.string.group_name_label)) },
+                    label = { Text(stringResource(Res.string.room_name_label)) },
                     singleLine = true,
                     shape = BulbousShapes.compact,
                     modifier = Modifier.fillMaxWidth()
@@ -492,14 +492,14 @@ private fun GroupDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            GroupIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            GroupIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
                         }
                     }
                 }
@@ -529,7 +529,7 @@ private fun GroupDialog(
 }
 
 @Composable
-private fun GroupIconOption(
+private fun RoomIconOption(
     iconType: BulbIconType,
     isSelected: Boolean,
     onClick: (BulbIconType) -> Unit
@@ -552,7 +552,7 @@ private fun GroupIconOption(
         containerColor = backgroundColor
     ) {
         Icon(
-            painter = getGroupIconPainter(iconType),
+            painter = getRoomIconPainter(iconType),
             contentDescription = null,
             tint = iconTint,
             modifier = Modifier.size(28.dp)
@@ -561,7 +561,7 @@ private fun GroupIconOption(
 }
 
 @Composable
-private fun getGroupIconPainter(iconType: BulbIconType) = when (iconType) {
+private fun getRoomIconPainter(iconType: BulbIconType) = when (iconType) {
     BulbIconType.STANDARD -> painterResource(Res.drawable.ic_bulb_standard)
     BulbIconType.CEILING -> painterResource(Res.drawable.ic_bulb_ceiling)
     BulbIconType.FLOOR -> painterResource(Res.drawable.ic_bulb_floor)
@@ -622,14 +622,14 @@ private fun AddBulbDialog(
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            GroupIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
                         }
                         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            GroupIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
-                            GroupIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
+                            RoomIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
                         }
                     }
                 }
@@ -702,7 +702,7 @@ private fun ReorderDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        painter = getGroupIconPainter(item.iconType),
+                                        painter = getRoomIconPainter(item.iconType),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)

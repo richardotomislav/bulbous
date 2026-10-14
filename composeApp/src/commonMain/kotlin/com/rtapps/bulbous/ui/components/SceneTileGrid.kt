@@ -39,7 +39,7 @@ private const val GridColumns = 3
 
 /**
  * Scene picker as a gradient tile grid: square tiles in [GridColumns] columns,
- * grouped under small category headers ([SceneCategory] order). Non-lazy —
+ * listed under small category headers ([SceneCategory] order). Non-lazy —
  * chunked Rows so it can sit inside the screen's existing scroll container.
  * Tile gradients come from the [SceneStyles] data table beside the scene
  * definitions; the selected tile gets a `primary` ring. Tap-to-apply routes

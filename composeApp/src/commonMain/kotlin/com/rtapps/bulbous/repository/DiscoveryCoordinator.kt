@@ -87,7 +87,7 @@ class DiscoveryCoordinator(
             // Discovery already parsed full getPilot state for every found bulb; the only
             // reason to refresh right after is fetching still-unknown capability data
             // (moduleName). Cap the fan-out so many bulbs don't open unbounded sockets.
-            val needingCapabilities = result.getOrThrow().filter { !it.isGroup && it.moduleName == null }
+            val needingCapabilities = result.getOrThrow().filter { !it.isRoom && it.moduleName == null }
             if (needingCapabilities.isNotEmpty()) {
                 supervisorScope {
                     val semaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY)

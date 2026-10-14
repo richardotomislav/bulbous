@@ -44,7 +44,7 @@ import bulbous.composeapp.generated.resources.*
 
 /**
  * Small eyebrow label (icon + bold title) used above each Manage-tab list
- * section. Defined once here and reused by [GroupsSection]/[BulbsSection]
+ * section. Defined once here and reused by [RoomsSection]/[BulbsSection]
  * (same package, no import needed).
  */
 @Composable
