@@ -79,9 +79,7 @@ import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.Res
 import bulbous.composeapp.generated.resources.add_first_bulb
-import bulbous.composeapp.generated.resources.bulb_off
 import bulbous.composeapp.generated.resources.bulb_offline
-import bulbous.composeapp.generated.resources.bulb_on
 import bulbous.composeapp.generated.resources.bulbs_active
 import bulbous.composeapp.generated.resources.control
 import bulbous.composeapp.generated.resources.exit_selection
@@ -99,6 +97,8 @@ import bulbous.composeapp.generated.resources.scanning_network
 import bulbous.composeapp.generated.resources.searching_nearby
 import bulbous.composeapp.generated.resources.select
 import bulbous.composeapp.generated.resources.selected_lights
+import bulbous.composeapp.generated.resources.turn_off
+import bulbous.composeapp.generated.resources.turn_on
 
 /**
  * Luces — the home surface: the active home's Rooms (cards with a master toggle and an aggregate
@@ -726,7 +726,7 @@ private fun BulkSelectionBar(
                     modifier = Modifier.weight(1f).height(44.dp),
                     shape = BulbousShapes.pill
                 ) {
-                    Text(stringResource(Res.string.bulb_on))
+                    Text(stringResource(Res.string.turn_on))
                 }
                 FilledTonalButton(
                     onClick = {
@@ -736,7 +736,7 @@ private fun BulkSelectionBar(
                     modifier = Modifier.weight(1f).height(44.dp),
                     shape = BulbousShapes.pill
                 ) {
-                    Text(stringResource(Res.string.bulb_off))
+                    Text(stringResource(Res.string.turn_off))
                 }
             }
 
