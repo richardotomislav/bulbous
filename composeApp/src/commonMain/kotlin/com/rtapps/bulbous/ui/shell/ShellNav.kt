@@ -20,8 +20,13 @@ enum class ManageSection {
 
 /** Pushed (stacked) destinations — never tabs. */
 sealed interface ShellRoute {
-    /** Control for one bulb (multi-selection arrives with ticket #11). */
-    data class Control(val mac: String) : ShellRoute
+    /**
+     * Control for one or many targets: a bulb's MAC, a Room id, or the MACs/ids of a
+     * multi-selection (#11 pushes the list form from the Luces bulk bar).
+     */
+    data class Control(val macs: List<String>) : ShellRoute {
+        constructor(mac: String) : this(listOf(mac))
+    }
 
     /**
      * The Manage surface, opening on [section]. Every entry point names its section in the

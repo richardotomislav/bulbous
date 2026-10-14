@@ -181,7 +181,7 @@ fun AppShell(
                 is ShellDestination.Pushed -> when (val route = shown.route) {
                     is ShellRoute.Control -> BulbControlScreen(
                         viewModel = viewModel,
-                        bulbMac = route.mac,
+                        targetMacs = route.macs,
                         onBack = {
                             viewModel.selectBulb(null)
                             nav.popIfCurrent(route)
