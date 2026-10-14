@@ -41,11 +41,6 @@ class ThemeViewModel(private val repository: BulbRepository) : ViewModel() {
      */
     fun setFollowSystem(follow: Boolean) = updateSettings { it.copy(followSystem = follow) }
 
-    /**
-     * Reset theme to default (System Follow).
-     */
-    fun resetToDefault() = updateSettings { it.copy(darkTheme = false, followSystem = true) }
-
     private fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch { repository.updateSettings(transform) }
     }

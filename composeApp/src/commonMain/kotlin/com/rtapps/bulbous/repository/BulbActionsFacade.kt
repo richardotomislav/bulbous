@@ -35,6 +35,16 @@ class BulbActionsFacade(
         }
 
     /**
+     * Live stream of the bulbs [visibleEntities] leaves out because they are marked
+     * [WizBulb.isHidden] in the active home — the same filter rule, opposite verdict, so the
+     * Ajustes "Hidden bulbs" section can offer to show them again without re-deriving it.
+     */
+    fun hiddenEntities(): Flow<List<WizBulb>> =
+        combine(repository.bulbs, repository.settings) { allEntities, settings ->
+            allEntities.filter { it.homeId == settings.activeHomeId && it.isHidden }
+        }
+
+    /**
      * One-shot snapshot of [visibleEntities] for call sites that need a synchronous-feeling read
      * (e.g. building a dialog's item list) rather than a subscription.
      */

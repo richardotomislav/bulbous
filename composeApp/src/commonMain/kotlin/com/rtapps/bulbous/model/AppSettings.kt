@@ -22,8 +22,22 @@ data class AppSettings(
      */
     val scenes: List<CapturedScene> = emptyList(),
     val isGlassmorphismEnabled: Boolean = true,
-    val isHapticFeedbackEnabled: Boolean = true
-)
+    val isHapticFeedbackEnabled: Boolean = true,
+    /**
+     * Language of the app UI: [LANGUAGE_SYSTEM] follows the device, anything else is a BCP 47
+     * language tag ("en", "es"). Deliberately a String rather than an enum — a persisted value
+     * naming a language a future build dropped must degrade to the system language instead of
+     * failing the whole settings decode (same reasoning as the JSON-null tolerance work).
+     */
+    val language: String = LANGUAGE_SYSTEM
+) {
+    /** Language tag to apply, or null to keep following the device locale. */
+    val languageTag: String? get() = language.takeIf { it != LANGUAGE_SYSTEM }
+
+    companion object {
+        const val LANGUAGE_SYSTEM = "system"
+    }
+}
 
 
 

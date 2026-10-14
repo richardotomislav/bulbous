@@ -37,7 +37,7 @@ val appModule = module {
 
     single { BulbActionsFacade(get<BulbRepository>()) }
 
-    factoryOf(::BulbViewModel)
+    factory { BulbViewModel(get(), get()) }
     factoryOf(::ThemeViewModel)
 }
 
