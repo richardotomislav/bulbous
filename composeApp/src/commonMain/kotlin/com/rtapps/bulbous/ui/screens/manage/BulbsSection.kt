@@ -4,25 +4,22 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.SwapHoriz
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -57,18 +54,22 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
 /**
- * "All Bulbs" header + reorder button + list card for the Manage tab. Fixes the
- * vertical one-character-per-line text wrap bug: the IP/home-name subtitle line
- * is now a Row where the home-name Text carries `weight(1f)` + `maxLines = 1` +
- * `TextOverflow.Ellipsis`, so it is always measured with a bounded width instead
- * of being squeezed to near-zero width by the (now single, kebab) trailing menu.
+ * "All bulbs" header + reorder button + the active home's bulb rows. Every row carries the
+ * per-bulb actions: rename, assign Room, hide/unhide, move to another home, forget. Hidden bulbs
+ * stay listed here (this is the surface that unhides them) with a Hidden marker.
+ *
+ * The subtitle keeps the reported vertical one-character-per-line text-wrap bug fixed: each Text
+ * is `maxLines = 1` and the Room name carries `weight(1f)`, so it is always measured with a
+ * bounded width instead of being squeezed to near-zero by the trailing menu.
  */
 @Composable
 fun BulbsSection(
     bulbs: List<WizBulb>,
-    homeNameFor: (String?) -> String,
+    roomNameFor: (String) -> String?,
+    canReorder: Boolean,
     onReorderClick: () -> Unit,
     onRename: (WizBulb) -> Unit,
+    onAssignRoom: (WizBulb) -> Unit,
     onToggleHidden: (WizBulb) -> Unit,
     onForget: (WizBulb) -> Unit,
     onMoveHome: (WizBulb) -> Unit
@@ -80,10 +81,13 @@ fun BulbsSection(
             verticalAlignment = Alignment.CenterVertically
         ) {
             SectionLabel(stringResource(Res.string.all_bulbs), Icons.Default.Lightbulb)
-            TextButton(onClick = {
-                haptic.clickFeedback()
-                onReorderClick()
-            }) {
+            TextButton(
+                onClick = {
+                    haptic.clickFeedback()
+                    onReorderClick()
+                },
+                enabled = canReorder
+            ) {
                 Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(Spacing.XXS))
                 Text(stringResource(Res.string.reorder_bulbs))
@@ -92,7 +96,7 @@ fun BulbsSection(
 
         if (bulbs.isEmpty()) {
             Text(
-                text = stringResource(Res.string.no_bulbs_found_description),
+                text = stringResource(Res.string.no_bulbs_in_home),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = Spacing.XS)
@@ -105,11 +109,11 @@ fun BulbsSection(
             ) {
                 Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                     bulbs.forEachIndexed { index, bulb ->
-                        val homeName = homeNameFor(bulb.homeId)
                         BulbRow(
                             bulb = bulb,
-                            homeName = homeName,
+                            roomName = roomNameFor(bulb.mac),
                             onRename = { onRename(bulb) },
+                            onAssignRoom = { onAssignRoom(bulb) },
                             onToggleHidden = { onToggleHidden(bulb) },
                             onForget = { onForget(bulb) },
                             onMoveHome = { onMoveHome(bulb) }
@@ -130,8 +134,9 @@ fun BulbsSection(
 @Composable
 private fun BulbRow(
     bulb: WizBulb,
-    homeName: String,
+    roomName: String?,
     onRename: () -> Unit,
+    onAssignRoom: () -> Unit,
     onToggleHidden: () -> Unit,
     onForget: () -> Unit,
     onMoveHome: () -> Unit
@@ -174,15 +179,22 @@ private fun BulbRow(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Icon(
-                    Icons.Default.Home,
-                    contentDescription = null,
-                    modifier = Modifier.size(12.dp),
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.width(2.dp))
+                if (bulb.isHidden) {
+                    Text(
+                        text = stringResource(Res.string.bulb_hidden),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.tertiary,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = " • ",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                // A bulb belongs to at most one Room; "no Room" is a normal state, not an error.
                 Text(
-                    text = homeName,
+                    text = roomName ?: stringResource(Res.string.no_room),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -195,6 +207,7 @@ private fun BulbRow(
             BulbRowMenu(
                 bulb = bulb,
                 onRename = onRename,
+                onAssignRoom = onAssignRoom,
                 onToggleHidden = onToggleHidden,
                 onMoveHome = onMoveHome,
                 onForget = onForget
@@ -207,74 +220,70 @@ private fun BulbRow(
 private fun BulbRowMenu(
     bulb: WizBulb,
     onRename: () -> Unit,
+    onAssignRoom: () -> Unit,
     onToggleHidden: () -> Unit,
     onMoveHome: () -> Unit,
     onForget: () -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    // Keyed on the mac: the list re-sorts as bulbs come online, and an open menu must stay with
+    // its own bulb (Forget/Hide act on whichever row it is attached to).
+    var menuOpen by remember(bulb.mac) { mutableStateOf(false) }
+
     Box {
-        IconButton(
-            onClick = {
-                haptic.lightFeedback()
-                expanded = true
-            },
-            modifier = Modifier.size(36.dp)
-        ) {
+        IconButton(onClick = { haptic.clickFeedback(); menuOpen = true }) {
             Icon(
                 Icons.Default.MoreVert,
-                contentDescription = stringResource(Res.string.more_options),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                contentDescription = stringResource(Res.string.more_options)
             )
         }
+
         DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            containerColor = BulbousTheme.colors.glassFill,
-            shape = BulbousShapes.compact
+            expanded = menuOpen,
+            onDismissRequest = { menuOpen = false }
         ) {
             DropdownMenuItem(
-                text = { Text(stringResource(Res.string.rename_bulb)) },
-                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
+                text = { Text(stringResource(Res.string.rename)) },
                 onClick = {
-                    expanded = false
-                    haptic.lightFeedback()
+                    menuOpen = false
                     onRename()
                 }
             )
             DropdownMenuItem(
-                text = { Text(if (bulb.isHidden) stringResource(Res.string.unhide_bulb) else stringResource(Res.string.hide_bulb)) },
-                leadingIcon = {
-                    Icon(
-                        if (bulb.isHidden) Icons.Default.Visibility else Icons.Default.VisibilityOff,
-                        contentDescription = null,
-                        tint = if (bulb.isHidden) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                text = { Text(stringResource(Res.string.assign_room)) },
+                onClick = {
+                    menuOpen = false
+                    onAssignRoom()
+                }
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (bulb.isHidden) Res.string.unhide_bulb else Res.string.hide_bulb
+                        )
                     )
                 },
                 onClick = {
-                    expanded = false
-                    haptic.lightFeedback()
+                    menuOpen = false
                     onToggleHidden()
                 }
             )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.move_to_home)) },
-                leadingIcon = {
-                    Icon(Icons.Default.SwapHoriz, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                },
                 onClick = {
-                    expanded = false
-                    haptic.lightFeedback()
+                    menuOpen = false
                     onMoveHome()
                 }
             )
             DropdownMenuItem(
-                text = { Text(stringResource(Res.string.forget_bulb)) },
-                leadingIcon = {
-                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
+                text = {
+                    Text(
+                        text = stringResource(Res.string.forget_bulb),
+                        color = MaterialTheme.colorScheme.error
+                    )
                 },
                 onClick = {
-                    expanded = false
-                    haptic.mediumFeedback()
+                    menuOpen = false
                     onForget()
                 }
             )
@@ -283,9 +292,10 @@ private fun BulbRowMenu(
 }
 
 /**
- * Manual-IP add card + discovered-bulbs header/scan button + discovered list.
- * Self-contained block meant to be placed inside a single `item { }` of the Add
- * Bulbs tab's LazyColumn.
+ * Add bulbs: manual IP entry and LAN discovery, on the section the add entry points to.
+ *
+ * The IP field validates as you type ([WizBulb.isValidIp]) so a typo cannot produce a silent
+ * no-op: the Add button only enables for a well-formed address and says why when it does not.
  */
 @Composable
 fun AddBulbsSection(
@@ -298,91 +308,115 @@ fun AddBulbsSection(
     onSetupAction: (WizBulb) -> Unit,
     onFlash: (WizBulb) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.MD)) {
-        SectionLabel(stringResource(Res.string.manual_add), Icons.Default.Add)
+    val ipIsValid = WizBulb.isValidIp(manualIp.trim())
 
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = BulbousShapes.card,
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
-        ) {
-            Row(
-                modifier = Modifier.padding(Spacing.SM),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                OutlinedTextField(
-                    value = manualIp,
-                    onValueChange = onManualIpChange,
-                    label = { Text(stringResource(Res.string.ip_address)) },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    shape = BulbousShapes.pill
-                )
-                Spacer(modifier = Modifier.width(Spacing.SM))
-                Button(
-                    onClick = {
-                        haptic.clickFeedback()
-                        onAddManualIp()
-                    },
-                    enabled = manualIp.isNotBlank() && !isDiscovering,
-                    shape = BulbousShapes.pill
+    LazyColumn(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = Spacing.MD),
+        verticalArrangement = Arrangement.spacedBy(Spacing.MD),
+        contentPadding = PaddingValues(top = Spacing.MD, bottom = Spacing.XXL)
+    ) {
+        item(key = "manual") {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+                SectionLabel(stringResource(Res.string.manual_add), Icons.Default.Add)
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = BulbousShapes.card,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
                 ) {
-                    if (isDiscovering && manualIp.isBlank()) {
-                        CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-                    } else {
-                        Text(stringResource(Res.string.add))
+                    Column(
+                        modifier = Modifier.padding(Spacing.SM),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.XS)
+                    ) {
+                        OutlinedTextField(
+                            value = manualIp,
+                            onValueChange = onManualIpChange,
+                            label = { Text(stringResource(Res.string.ip_address)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            isError = manualIp.isNotBlank() && !ipIsValid,
+                            supportingText = {
+                                if (manualIp.isNotBlank() && !ipIsValid) {
+                                    Text(stringResource(Res.string.invalid_ip))
+                                }
+                            },
+                            shape = BulbousShapes.compact
+                        )
+                        Button(
+                            onClick = {
+                                haptic.clickFeedback()
+                                onAddManualIp()
+                            },
+                            enabled = ipIsValid && !isDiscovering,
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = BulbousShapes.pill
+                        ) {
+                            if (isDiscovering) {
+                                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
+                            } else {
+                                Text(stringResource(Res.string.add_by_ip))
+                            }
+                        }
                     }
                 }
             }
         }
 
-        Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                SectionLabel(stringResource(Res.string.discovered_bulbs), Icons.Default.Search)
-                TextButton(
-                    onClick = {
-                        haptic.mediumFeedback()
-                        onScan()
-                    },
-                    enabled = !isDiscovering
-                ) {
-                    if (isDiscovering) {
-                        CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Spacer(modifier = Modifier.width(Spacing.XS))
-                    }
-                    Text(stringResource(Res.string.scan_for_bulbs))
-                }
-            }
-
-            if (discoveredBulbs.isEmpty()) {
-                Text(
-                    text = if (isDiscovering) stringResource(Res.string.searching) else stringResource(Res.string.no_bulbs_discovered),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = Spacing.XS)
-                )
-            } else {
-                Card(
+        item(key = "discovered") {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = BulbousShapes.card,
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
-                        discoveredBulbs.forEachIndexed { index, bulb ->
-                            SetupBulbRow(
-                                bulb = bulb,
-                                onAction = { onSetupAction(bulb) },
-                                onFlash = { onFlash(bulb) }
-                            )
-                            if (index < discoveredBulbs.size - 1) {
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(horizontal = Spacing.MD),
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                    SectionLabel(stringResource(Res.string.discovered_bulbs), Icons.Default.Search)
+                    TextButton(
+                        onClick = {
+                            haptic.mediumFeedback()
+                            onScan()
+                        },
+                        enabled = !isDiscovering
+                    ) {
+                        if (isDiscovering) {
+                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            Spacer(modifier = Modifier.width(Spacing.XS))
+                        }
+                        Text(stringResource(Res.string.scan_for_bulbs))
+                    }
+                }
+
+                if (discoveredBulbs.isEmpty()) {
+                    Text(
+                        text = if (isDiscovering) {
+                            stringResource(Res.string.searching)
+                        } else {
+                            stringResource(Res.string.no_bulbs_discovered)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = Spacing.XS)
+                    )
+                } else {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = BulbousShapes.card,
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+                    ) {
+                        Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
+                            discoveredBulbs.forEachIndexed { index, bulb ->
+                                SetupBulbRow(
+                                    bulb = bulb,
+                                    onAction = { onSetupAction(bulb) },
+                                    onFlash = { onFlash(bulb) }
                                 )
+                                if (index < discoveredBulbs.size - 1) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = Spacing.MD),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+                                }
                             }
                         }
                     }
@@ -393,22 +427,18 @@ fun AddBulbsSection(
 }
 
 @Composable
-private fun SetupBulbRow(
-    bulb: WizBulb,
-    onAction: () -> Unit,
-    onFlash: () -> Unit
-) {
+private fun SetupBulbRow(bulb: WizBulb, onAction: () -> Unit, onFlash: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(Spacing.MD),
+            .padding(horizontal = Spacing.MD, vertical = Spacing.XS),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Medium,
+                text = bulb.displayName.ifBlank { stringResource(Res.string.default_bulb_name) },
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -421,26 +451,23 @@ private fun SetupBulbRow(
             )
         }
 
-        IconButton(
-            onClick = {
-                haptic.clickFeedback()
-                onFlash()
-            }
-        ) {
+        IconButton(onClick = {
+            haptic.clickFeedback()
+            onFlash()
+        }) {
             Icon(
-                imageVector = Icons.Default.Lightbulb,
-                contentDescription = stringResource(Res.string.flash_bulb),
+                Icons.Default.Lightbulb,
+                contentDescription = stringResource(Res.string.identify_bulb),
                 tint = MaterialTheme.colorScheme.primary
             )
         }
 
-        Spacer(modifier = Modifier.width(Spacing.XS))
-
-        Button(
+        TextButton(
             onClick = {
                 haptic.clickFeedback()
                 onAction()
             },
+            modifier = Modifier.padding(start = Spacing.XXS),
             shape = BulbousShapes.pill
         ) {
             Text(stringResource(Res.string.add))

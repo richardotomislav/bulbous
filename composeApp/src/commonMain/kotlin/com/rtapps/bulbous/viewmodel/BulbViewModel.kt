@@ -32,7 +32,7 @@ private const val SCENE_CAPTURE_CONFIRMATION_MS = 1600L
  * Discovery/onboarding and home/room management are delegated to [DiscoveryController]/
  * [HomeRoomController] (plain classes constructed here, not Koin-managed, since they close over
  * this ViewModel's [viewModelScope] and error/selection state). Public StateFlows/methods are
- * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageBulbsScreen) are unaffected.
+ * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageScreen) are unaffected.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class BulbViewModel(
@@ -88,7 +88,8 @@ class BulbViewModel(
     // Home/room management — delegated to HomeRoomController (same public surface below)
     private val homeRoomController = HomeRoomController(
         repository = repository,
-        scope = viewModelScope
+        scope = viewModelScope,
+        onError = { _lastError.value = it }
     )
 
     val isDiscovering: StateFlow<Boolean> = discoveryController.isDiscovering
@@ -471,6 +472,11 @@ class BulbViewModel(
         homeRoomController.createRoom(name, bulbMacs, iconType)
 
     fun deleteRoom(roomId: String) = homeRoomController.deleteRoom(roomId)
+
+    fun updateRoom(roomId: String, name: String, iconType: BulbIconType, bulbMacs: List<String>) =
+        homeRoomController.updateRoom(roomId, name, iconType, bulbMacs)
+
+    fun setBulbRoom(mac: String, roomId: String?) = homeRoomController.setBulbRoom(mac, roomId)
 
     fun updateHomeOrder(homeId: String, newOrder: List<String>) = homeRoomController.updateHomeOrder(homeId, newOrder)
 

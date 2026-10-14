@@ -18,9 +18,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Router
@@ -36,7 +36,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -48,9 +48,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.BulbIconType
+import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.network.WifiManager
@@ -58,114 +59,92 @@ import com.rtapps.bulbous.ui.components.OneUiAlertDialog
 import com.rtapps.bulbous.ui.components.OneUiDialog
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.SquircleIconBox
+import com.rtapps.bulbous.ui.components.bulbIconPainter
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
-import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
+/** Longest accepted Home name, so a name never overflows the Home rows. */
+private const val HOME_NAME_MAX_LENGTH = 24
+
 /**
- * Hosts every Manage-tab dialog (rename/add-bulb/reorder/home/room/move/delete
- * confirmations). All visibility state is hoisted in [ManageBulbsScreen] and
- * passed down as [MutableState] so this composable stays a pure function of
- * that state — no new state, no new side-effecting LaunchedEffect/DisposableEffect.
+ * Which Manage dialog is open, if any. One holder instead of a dozen hoisted `MutableState`s;
+ * every dialog renders through the app's single host (`OneUiDialog` -> `HostedDialog`), so only
+ * one of these can be visible at a time anyway — the fields simply say which.
+ */
+@Stable
+class ManageDialogState {
+    /** Homes. */
+    var creatingHome by mutableStateOf(false)
+    var editingHome by mutableStateOf<WizHome?>(null)
+    var deletingHome by mutableStateOf<WizHome?>(null)
+
+    /** Rooms (create opens the same editor as edit, with no members). */
+    var creatingRoom by mutableStateOf(false)
+    var editingRoom by mutableStateOf<Room?>(null)
+    var deletingRoom by mutableStateOf<Room?>(null)
+
+    /** Bulbs. */
+    /** The home whose order the reorder dialog edits, frozen while it is open. */
+    var reorderingHomeId by mutableStateOf<String?>(null)
+    var assigningBulb by mutableStateOf<WizBulb?>(null)
+    var movingBulb by mutableStateOf<WizBulb?>(null)
+
+    /** A discovered bulb waiting for its name/icon before it is added. */
+    var pendingAddBulb by mutableStateOf<WizBulb?>(null)
+}
+
+/**
+ * Hosts every Manage dialog. Callers only set fields on [dialogs]; this composable is a pure
+ * function of that state (no side effects of its own).
  *
- * Preserves the 2026-05-23 duplicate-key LazyColumn crash fix: [physicalBulbs]
- * (the caller's `bulbs.physical()` filter, i.e. bulbs with `!isRoom`) is what
- * keeps the reorder dialog's combined rooms+bulbs list free of key collisions;
- * this file only consumes that already-filtered list, it never re-derives it
- * from the raw (unfiltered) bulb list.
+ * `bulbs` are the active home's physical bulbs (never the virtual Room bulbs — their macs collide
+ * with real bulb macs, the 2026-05-23 duplicate-key crash), `rooms` its Rooms.
  */
 @Composable
-fun ManageBulbsDialogs(
+fun ManageDialogs(
     viewModel: BulbViewModel,
+    dialogs: ManageDialogState,
     bulbs: List<WizBulb>,
-    homes: List<WizHome>,
-    physicalBulbs: List<WizBulb>,
+    allBulbs: List<WizBulb>,
     rooms: List<Room>,
-    activeHomeId: String,
-    customOrder: List<String>,
-    isGlassmorphismEnabled: Boolean,
-    pendingAddBulb: MutableState<WizBulb?>,
-    showReorderDialog: MutableState<Boolean>,
-    showCreateHomeDialog: MutableState<Boolean>,
-    editingHome: MutableState<WizHome?>,
-    deletingHome: MutableState<WizHome?>,
-    movingBulb: MutableState<WizBulb?>,
-    showCreateRoomDialog: MutableState<Boolean>,
-    deletingRoomId: MutableState<String?>
+    homes: List<WizHome>,
+    reorderItems: List<WizBulb>,
+    isGlassmorphismEnabled: Boolean
 ) {
     val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
     renamingBulbMac?.let { mac ->
-        val bulb = bulbs.find { it.mac == mac }
-        if (bulb != null) {
+        // Resolved against every home's bulbs: a rename started on the Control screen must still
+        // show when the active home changes under it.
+        allBulbs.find { it.mac == mac }?.let { bulb ->
             RenameDialog(
                 initialName = bulb.displayName,
                 initialIconType = bulb.iconType,
                 isGlassmorphismEnabled = isGlassmorphismEnabled,
-                onConfirm = { newName, newIcon ->
-                    viewModel.setBulbDetails(newName, newIcon)
-                },
-                onDismiss = {
-                    viewModel.cancelRename()
-                }
+                onConfirm = { newName, newIcon -> viewModel.setBulbDetails(newName, newIcon) },
+                onDismiss = { viewModel.cancelRename() }
             )
         }
     }
 
-    // Dialog for renaming/customizing when adding a new bulb
-    pendingAddBulb.value?.let { bulb ->
+    dialogs.pendingAddBulb?.let { bulb ->
         AddBulbDialog(
             initialName = bulb.alias.ifBlank { stringResource(Res.string.default_bulb_name) },
             initialIconType = bulb.iconType,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onFlash = { viewModel.flashBulb(bulb.ip) },
             onConfirm = { newName, newIcon ->
                 viewModel.addBulbToMain(bulb.copy(alias = newName, iconType = newIcon))
-                pendingAddBulb.value = null
+                dialogs.pendingAddBulb = null
             },
-            onFlash = {
-                viewModel.flashBulb(bulb.ip)
-            },
-            onDismiss = {
-                pendingAddBulb.value = null
-            }
+            onDismiss = { dialogs.pendingAddBulb = null }
         )
     }
 
-    if (showReorderDialog.value) {
-        val homeBulbs = physicalBulbs.filter { it.homeId == activeHomeId }
-        val homeRooms = rooms.filter { it.homeId == activeHomeId }
-        val allReorderItems = remember(homeBulbs, homeRooms, customOrder) {
-            val combined = (homeRooms.map { WizBulb(ip = "", mac = it.id, alias = it.name, iconType = it.iconType) } + homeBulbs)
-            if (customOrder.isEmpty()) {
-                combined.sortedWith(
-                    compareByDescending<WizBulb> { it.isRoom }
-                        .thenBy { it.displayName }
-                )
-            } else {
-                val orderMap = customOrder.withIndex().associate { it.value to it.index }
-                combined.sortedWith(
-                    compareBy<WizBulb> { orderMap[it.mac] ?: Int.MAX_VALUE }
-                        .thenByDescending { it.isOnline }
-                        .thenBy { it.displayName }
-                )
-            }
-        }
-
-        ReorderDialog(
-            items = allReorderItems,
-            isGlassmorphismEnabled = isGlassmorphismEnabled,
-            onConfirm = { newOrder ->
-                viewModel.updateHomeOrder(activeHomeId, newOrder)
-                showReorderDialog.value = false
-            },
-            onDismiss = { showReorderDialog.value = false }
-        )
-    }
-
-    if (showCreateHomeDialog.value) {
+    if (dialogs.creatingHome) {
         HomeDialog(
             title = stringResource(Res.string.create_home),
             initialName = "",
@@ -174,13 +153,13 @@ fun ManageBulbsDialogs(
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             onConfirm = { name, bssid, ssid ->
                 viewModel.createHome(name, bssid, ssid)
-                showCreateHomeDialog.value = false
+                dialogs.creatingHome = false
             },
-            onDismiss = { showCreateHomeDialog.value = false }
+            onDismiss = { dialogs.creatingHome = false }
         )
     }
 
-    editingHome.value?.let { home ->
+    dialogs.editingHome?.let { home ->
         HomeDialog(
             title = stringResource(Res.string.rename_home),
             initialName = home.name,
@@ -191,33 +170,100 @@ fun ManageBulbsDialogs(
                 viewModel.renameHome(home.id, name)
                 viewModel.updateHomeBssid(home.id, bssid)
                 viewModel.updateHomeSsid(home.id, ssid)
-                editingHome.value = null
+                dialogs.editingHome = null
             },
-            onDismiss = { editingHome.value = null }
+            onDismiss = { dialogs.editingHome = null }
         )
     }
 
-    deletingHome.value?.let { home ->
-        val count = physicalBulbs.count { it.homeId == home.id }
-        val moveHint = if (count > 0) stringResource(Res.string.move_bulbs_hint, count, stringResource(Res.string.my_home)) else ""
+    dialogs.deletingHome?.let { home ->
+        val bulbCount = allBulbs.count { it.homeId == home.id }
+        val moveHint = if (bulbCount > 0) {
+            stringResource(Res.string.move_bulbs_hint, bulbCount, stringResource(Res.string.my_home))
+        } else {
+            ""
+        }
         OneUiAlertDialog(
-            onDismissRequest = { deletingHome.value = null },
+            onDismissRequest = { dialogs.deletingHome = null },
             title = stringResource(Res.string.delete_home),
             message = stringResource(Res.string.delete_home_confirm, home.name, moveHint),
             confirmText = stringResource(Res.string.delete),
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             onConfirm = {
                 viewModel.deleteHome(home.id)
-                deletingHome.value = null
+                dialogs.deletingHome = null
             },
             dismissText = stringResource(Res.string.cancel)
         )
     }
 
-    movingBulb.value?.let { bulb ->
+    if (dialogs.creatingRoom) {
+        RoomDialog(
+            title = stringResource(Res.string.new_room),
+            initialName = "",
+            initialIconType = BulbIconType.CEILING,
+            initialMemberMacs = emptyList(),
+            bulbs = bulbs,
+            isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onConfirm = { name, macs, icon ->
+                viewModel.createRoom(name, macs, icon)
+                dialogs.creatingRoom = false
+            },
+            onDismiss = { dialogs.creatingRoom = false }
+        )
+    }
+
+    dialogs.editingRoom?.let { room ->
+        RoomDialog(
+            title = stringResource(Res.string.rename_room),
+            initialName = room.name,
+            initialIconType = room.iconType,
+            initialMemberMacs = room.bulbMacs,
+            bulbs = bulbs,
+            isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onConfirm = { name, macs, icon ->
+                // One atomic write: name, icon and membership together (three separate writes
+                // could revert the name, which the Room's virtual bulb re-derives).
+                viewModel.updateRoom(room.id, name, icon, macs)
+                dialogs.editingRoom = null
+            },
+            onDismiss = { dialogs.editingRoom = null }
+        )
+    }
+
+    dialogs.deletingRoom?.let { room ->
+        OneUiAlertDialog(
+            onDismissRequest = { dialogs.deletingRoom = null },
+            title = stringResource(Res.string.delete_room),
+            message = stringResource(Res.string.delete_room_confirm, room.name),
+            confirmText = stringResource(Res.string.delete),
+            isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onConfirm = {
+                viewModel.deleteRoom(room.id)
+                dialogs.deletingRoom = null
+            },
+            dismissText = stringResource(Res.string.cancel)
+        )
+    }
+
+    dialogs.assigningBulb?.let { bulb ->
+        AssignRoomDialog(
+            bulb = bulb,
+            rooms = rooms,
+            currentRoomId = rooms.firstOrNull { bulb.mac in it.bulbMacs }?.id,
+            isGlassmorphismEnabled = isGlassmorphismEnabled,
+            onPick = { roomId ->
+                viewModel.setBulbRoom(bulb.mac, roomId)
+                dialogs.assigningBulb = null
+            },
+            onDismiss = { dialogs.assigningBulb = null }
+        )
+    }
+
+    dialogs.movingBulb?.let { bulb ->
         val otherHomes = homes.filter { it.id != bulb.homeId }
         OneUiDialog(
-            onDismissRequest = { movingBulb.value = null },
+            onDismissRequest = { dialogs.movingBulb = null },
             title = stringResource(Res.string.move_bulb_title, bulb.displayName),
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             content = {
@@ -231,7 +277,7 @@ fun ManageBulbsDialogs(
                                 .clickable {
                                     haptic.clickFeedback()
                                     viewModel.moveBulbToHome(bulb.mac, home.id)
-                                    movingBulb.value = null
+                                    dialogs.movingBulb = null
                                 },
                             shape = BulbousShapes.compact,
                             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
@@ -257,7 +303,7 @@ fun ManageBulbsDialogs(
             },
             confirmButton = {
                 TextButton(
-                    onClick = { movingBulb.value = null },
+                    onClick = { dialogs.movingBulb = null },
                     modifier = Modifier.fillMaxSize()
                 ) {
                     Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -266,35 +312,16 @@ fun ManageBulbsDialogs(
         )
     }
 
-    if (showCreateRoomDialog.value) {
-        val homeBulbs = physicalBulbs.filter { it.homeId == activeHomeId }
-        RoomDialog(
-            bulbs = homeBulbs,
+    dialogs.reorderingHomeId?.let { homeId ->
+        ReorderDialog(
+            items = reorderItems,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
-            onConfirm = { name, macs, icon ->
-                viewModel.createRoom(name, macs, icon)
-                showCreateRoomDialog.value = false
+            onConfirm = { newOrder ->
+                viewModel.updateHomeOrder(homeId, newOrder)
+                dialogs.reorderingHomeId = null
             },
-            onDismiss = { showCreateRoomDialog.value = false }
+            onDismiss = { dialogs.reorderingHomeId = null }
         )
-    }
-
-    deletingRoomId.value?.let { roomId ->
-        val room = rooms.find { it.id == roomId }
-        if (room != null) {
-            OneUiAlertDialog(
-                onDismissRequest = { deletingRoomId.value = null },
-                title = stringResource(Res.string.delete_room),
-                message = stringResource(Res.string.delete_home_confirm, room.name, ""),
-                confirmText = stringResource(Res.string.delete),
-                isGlassmorphismEnabled = isGlassmorphismEnabled,
-                onConfirm = {
-                    viewModel.deleteRoom(roomId)
-                    deletingRoomId.value = null
-                },
-                dismissText = stringResource(Res.string.cancel)
-            )
-        }
     }
 }
 
@@ -399,22 +426,36 @@ private fun HomeDialog(
     )
 }
 
-private const val HOME_NAME_MAX_LENGTH = 24
-
+/**
+ * Create/edit one Room: its name, its icon, and which bulbs belong to it.
+ *
+ * The member checkboxes are the assignment UI: saving assigns exactly the checked bulbs, and the
+ * domain takes each of them out of whatever Room held it before ("one Room per Bulb") — hence the
+ * hint that a bulb can only be in one Room.
+ */
 @Composable
 private fun RoomDialog(
+    title: String,
+    initialName: String,
+    initialIconType: BulbIconType,
+    initialMemberMacs: List<String>,
     bulbs: List<WizBulb>,
     isGlassmorphismEnabled: Boolean = true,
     onConfirm: (String, List<String>, BulbIconType) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    val selectedBulbMacs = remember { mutableStateListOf<String>() }
-    var selectedIcon by remember { mutableStateOf(BulbIconType.CEILING) }
+    var name by remember { mutableStateOf(initialName) }
+    val selectedMacs = remember { mutableStateListOf<String>().apply { addAll(initialMemberMacs) } }
+    var selectedIcon by remember { mutableStateOf(initialIconType) }
+    // Members this home's bulb list cannot show (moved to another home, or forgotten): listed by
+    // mac so the row's member count stays honest and they can still be taken out here.
+    val unlistedMembers = remember(bulbs, initialMemberMacs) {
+        initialMemberMacs.filter { mac -> bulbs.none { it.mac == mac } }
+    }
 
     OneUiDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(Res.string.new_room),
+        title = title,
         isGlassmorphismEnabled = isGlassmorphismEnabled,
         content = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.MD)) {
@@ -427,79 +468,70 @@ private fun RoomDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text(
-                    stringResource(Res.string.select_bulbs),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 160.dp)
-                ) {
-                    if (bulbs.isEmpty()) {
-                        Text(
-                            stringResource(Res.string.no_bulbs_in_home),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                    } else {
-                        LazyColumn(
-                            verticalArrangement = Arrangement.spacedBy(Spacing.XXS),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            items(bulbs) { bulb ->
-                                val isChecked = selectedBulbMacs.contains(bulb.mac)
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(MaterialTheme.shapes.small)
-                                        .clickable {
-                                            haptic.clickFeedback()
-                                            if (isChecked) selectedBulbMacs.remove(bulb.mac)
-                                            else selectedBulbMacs.add(bulb.mac)
-                                        }
-                                        .padding(vertical = Spacing.XXS, horizontal = Spacing.XS),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Checkbox(
-                                        checked = isChecked,
-                                        onCheckedChange = {
-                                            haptic.clickFeedback()
-                                            if (isChecked) selectedBulbMacs.remove(bulb.mac)
-                                            else selectedBulbMacs.add(bulb.mac)
-                                        }
-                                    )
-                                    Spacer(modifier = Modifier.width(Spacing.XS))
-                                    Text(bulb.displayName, style = MaterialTheme.typography.bodyMedium)
-                                }
-                            }
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+                    Text(
+                        stringResource(Res.string.icon_selection_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconTypePicker(selected = selectedIcon, onSelect = { selectedIcon = it })
                 }
 
-                Text(
-                    stringResource(Res.string.icon_selection_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.XS)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            RoomIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            RoomIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.XXS)) {
+                    Text(
+                        stringResource(Res.string.select_bulbs),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        stringResource(Res.string.room_single_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 160.dp)
+                    ) {
+                        if (bulbs.isEmpty() && unlistedMembers.isEmpty()) {
+                            Text(
+                                stringResource(Res.string.no_bulbs_in_home),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.align(Alignment.Center)
+                            )
+                        } else {
+                            LazyColumn(
+                                verticalArrangement = Arrangement.spacedBy(Spacing.XXS),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                items(bulbs, key = { it.mac }) { bulb ->
+                                    RoomMemberRow(
+                                        label = bulb.displayName,
+                                        isChecked = selectedMacs.contains(bulb.mac),
+                                        onToggle = {
+                                            if (selectedMacs.contains(bulb.mac)) {
+                                                selectedMacs.remove(bulb.mac)
+                                            } else {
+                                                selectedMacs.add(bulb.mac)
+                                            }
+                                        }
+                                    )
+                                }
+                                items(unlistedMembers, key = { it }) { mac ->
+                                    RoomMemberRow(
+                                        label = mac,
+                                        isChecked = selectedMacs.contains(mac),
+                                        onToggle = {
+                                            if (selectedMacs.contains(mac)) {
+                                                selectedMacs.remove(mac)
+                                            } else {
+                                                selectedMacs.add(mac)
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -509,19 +541,93 @@ private fun RoomDialog(
             TextButton(
                 onClick = {
                     haptic.clickFeedback()
-                    onConfirm(name.trim(), selectedBulbMacs.toList(), selectedIcon)
+                    onConfirm(name.trim(), selectedMacs.toList(), selectedIcon)
                 },
                 modifier = Modifier.fillMaxSize(),
-                enabled = name.isNotBlank() && selectedBulbMacs.isNotEmpty()
+                enabled = name.isNotBlank()
             ) {
                 Text(stringResource(Res.string.save), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
             }
         },
         dismissButton = {
-            TextButton(onClick = {
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxSize()) {
+                Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    )
+}
+
+/** One checkable Room member: a bulb of this home, or a member only reachable by its mac. */
+@Composable
+private fun RoomMemberRow(label: String, isChecked: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable {
                 haptic.clickFeedback()
-                onDismiss()
-            }, modifier = Modifier.fillMaxSize()) {
+                onToggle()
+            }
+            .padding(vertical = Spacing.XXS, horizontal = Spacing.XS),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = isChecked, onCheckedChange = null)
+        Spacer(modifier = Modifier.width(Spacing.XS))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+/** Assigns one bulb to a Room, or takes it out of every Room. */
+@Composable
+private fun AssignRoomDialog(
+    bulb: WizBulb,
+    rooms: List<Room>,
+    currentRoomId: String?,
+    isGlassmorphismEnabled: Boolean = true,
+    onPick: (String?) -> Unit,
+    onDismiss: () -> Unit
+) {
+    OneUiDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.assign_room_title, bulb.displayName),
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
+        content = {
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.XXS)) {
+                Text(
+                    stringResource(Res.string.room_single_hint),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(Spacing.XS))
+
+                RoomPickRow(
+                    label = stringResource(Res.string.no_room),
+                    selected = currentRoomId == null,
+                    onClick = { onPick(null) }
+                )
+                rooms.forEach { room ->
+                    RoomPickRow(
+                        label = room.name,
+                        selected = room.id == currentRoomId,
+                        onClick = { onPick(room.id) }
+                    )
+                }
+                if (rooms.isEmpty()) {
+                    Text(
+                        stringResource(Res.string.no_rooms_found),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss, modifier = Modifier.fillMaxSize()) {
                 Text(stringResource(Res.string.cancel), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -529,45 +635,33 @@ private fun RoomDialog(
 }
 
 @Composable
-private fun RoomIconOption(
-    iconType: BulbIconType,
-    isSelected: Boolean,
-    onClick: (BulbIconType) -> Unit
-) {
-    val backgroundColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                         else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
-    val iconTint = if (isSelected) MaterialTheme.colorScheme.primary
-                  else MaterialTheme.colorScheme.onSurfaceVariant
-    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary
-                     else Color.Transparent
-
-    SquircleIconBox(
+private fun RoomPickRow(label: String, selected: Boolean, onClick: () -> Unit) {
+    Row(
         modifier = Modifier
-            .border(2.dp, borderColor, BulbousShapes.squircle)
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
             .clickable {
-                haptic.lightFeedback()
-                onClick(iconType)
-            },
-        size = 56.dp,
-        containerColor = backgroundColor
+                haptic.clickFeedback()
+                onClick()
+            }
+            .padding(vertical = Spacing.XS, horizontal = Spacing.SM),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Icon(
-            painter = getRoomIconPainter(iconType),
-            contentDescription = null,
-            tint = iconTint,
-            modifier = Modifier.size(28.dp)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyLarge,
+            modifier = Modifier.weight(1f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
+        if (selected) {
+            Icon(
+                Icons.Default.Check,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary
+            )
+        }
     }
-}
-
-@Composable
-private fun getRoomIconPainter(iconType: BulbIconType) = when (iconType) {
-    BulbIconType.STANDARD -> painterResource(Res.drawable.ic_bulb_standard)
-    BulbIconType.CEILING -> painterResource(Res.drawable.ic_bulb_ceiling)
-    BulbIconType.FLOOR -> painterResource(Res.drawable.ic_bulb_floor)
-    BulbIconType.DESK -> painterResource(Res.drawable.ic_bulb_desk)
-    BulbIconType.WALL -> painterResource(Res.drawable.ic_bulb_wall)
-    BulbIconType.STRIP -> painterResource(Res.drawable.ic_bulb_strip)
 }
 
 @Composable
@@ -575,8 +669,8 @@ private fun AddBulbDialog(
     initialName: String,
     initialIconType: BulbIconType = BulbIconType.STANDARD,
     isGlassmorphismEnabled: Boolean = true,
-    onConfirm: (String, BulbIconType) -> Unit,
     onFlash: () -> Unit,
+    onConfirm: (String, BulbIconType) -> Unit,
     onDismiss: () -> Unit
 ) {
     var name by remember { mutableStateOf(initialName) }
@@ -610,28 +704,13 @@ private fun AddBulbDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text(
-                    stringResource(Res.string.icon_selection_title),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(Spacing.XS)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            RoomIconOption(BulbIconType.STANDARD, selectedIcon == BulbIconType.STANDARD) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.CEILING, selectedIcon == BulbIconType.CEILING) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.FLOOR, selectedIcon == BulbIconType.FLOOR) { selectedIcon = it }
-                        }
-                        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-                            RoomIconOption(BulbIconType.DESK, selectedIcon == BulbIconType.DESK) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.WALL, selectedIcon == BulbIconType.WALL) { selectedIcon = it }
-                            RoomIconOption(BulbIconType.STRIP, selectedIcon == BulbIconType.STRIP) { selectedIcon = it }
-                        }
-                    }
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+                    Text(
+                        stringResource(Res.string.icon_selection_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    IconTypePicker(selected = selectedIcon, onSelect = { selectedIcon = it })
                 }
             }
         },
@@ -658,6 +737,61 @@ private fun AddBulbDialog(
     )
 }
 
+/** The six fixture icons, two rows of three — the picker Rooms and bulbs share. */
+@Composable
+private fun IconTypePicker(selected: BulbIconType, onSelect: (BulbIconType) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+        BulbIconType.entries.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.XS)) {
+                row.forEach { iconType ->
+                    IconTypeOption(
+                        iconType = iconType,
+                        isSelected = iconType == selected,
+                        onClick = onSelect
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun IconTypeOption(
+    iconType: BulbIconType,
+    isSelected: Boolean,
+    onClick: (BulbIconType) -> Unit
+) {
+    val backgroundColor = if (isSelected) {
+        MaterialTheme.colorScheme.primaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+    }
+    val iconTint = if (isSelected) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+
+    SquircleIconBox(
+        modifier = Modifier
+            .border(2.dp, borderColor, BulbousShapes.squircle)
+            .clickable {
+                haptic.lightFeedback()
+                onClick(iconType)
+            },
+        size = 56.dp,
+        containerColor = backgroundColor
+    ) {
+        Icon(
+            painter = bulbIconPainter(iconType),
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(28.dp)
+        )
+    }
+}
+
 @Composable
 private fun ReorderDialog(
     items: List<WizBulb>,
@@ -665,7 +799,8 @@ private fun ReorderDialog(
     onConfirm: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val mutableItems = remember { mutableStateListOf<WizBulb>().apply { addAll(items) } }
+    // Keyed on `items`: a different home (or a changed list) must never reuse the previous rows.
+    val mutableItems = remember(items) { mutableStateListOf<WizBulb>().apply { addAll(items) } }
 
     OneUiDialog(
         onDismissRequest = onDismiss,
@@ -679,7 +814,7 @@ private fun ReorderDialog(
             ) {
                 if (mutableItems.isEmpty()) {
                     Text(
-                        stringResource(Res.string.no_bulbs_found_description),
+                        stringResource(Res.string.no_bulbs_in_home),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center)
@@ -689,7 +824,7 @@ private fun ReorderDialog(
                         verticalArrangement = Arrangement.spacedBy(Spacing.XS),
                         modifier = Modifier.fillMaxWidth()
                     ) {
-                        itemsIndexed(mutableItems) { index, item ->
+                        itemsIndexed(mutableItems, key = { _, item -> item.mac }) { index, item ->
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = BulbousShapes.compact,
@@ -702,7 +837,7 @@ private fun ReorderDialog(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
-                                        painter = getRoomIconPainter(item.iconType),
+                                        painter = bulbIconPainter(item.iconType),
                                         contentDescription = null,
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(24.dp)
@@ -713,7 +848,8 @@ private fun ReorderDialog(
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.Bold,
                                         modifier = Modifier.weight(1f),
-                                        maxLines = 1
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
 
                                     IconButton(
@@ -725,7 +861,11 @@ private fun ReorderDialog(
                                         enabled = index > 0,
                                         modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.Default.ArrowUpward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            Icons.Default.ArrowUpward,
+                                            contentDescription = stringResource(Res.string.move_up),
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
 
                                     IconButton(
@@ -737,7 +877,11 @@ private fun ReorderDialog(
                                         enabled = index < mutableItems.size - 1,
                                         modifier = Modifier.size(32.dp)
                                     ) {
-                                        Icon(Icons.Default.ArrowDownward, contentDescription = null, modifier = Modifier.size(18.dp))
+                                        Icon(
+                                            Icons.Default.ArrowDownward,
+                                            contentDescription = stringResource(Res.string.move_down),
+                                            modifier = Modifier.size(18.dp)
+                                        )
                                     }
                                 }
                             }

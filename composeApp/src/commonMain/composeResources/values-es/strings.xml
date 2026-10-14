@@ -195,7 +195,7 @@
     <string name="home_name_label">Nombre del hogar</string>
     <string name="rename_home">Renombrar hogar</string>
     <string name="delete_home">Eliminar hogar</string>
-    <string name="delete_home_confirm">¿Eliminar \"%1$s\"? %2$s</string>
+    <string name="delete_home_confirm">¿Eliminar "%1$s"? %2$s</string>
     <string name="create_home">Crear hogar</string>
     <string name="home_active_status">Activo</string>
     <string name="move_to_home">Mover a hogar</string>
@@ -210,6 +210,15 @@
     <string name="room_bulb_count">%1$d bombilla(s)</string>
     <string name="no_rooms_found">Aún no se han creado salas en este hogar.</string>
     <string name="delete_room">Eliminar sala</string>
+    <string name="delete_room_confirm">¿Eliminar "%1$s"? Sus bombillas se quedan en tu hogar.</string>
+    <string name="rename_room">Renombrar sala</string>
+    <string name="assign_room">Asignar sala</string>
+    <string name="assign_room_title">Asignar "%1$s"</string>
+    <string name="no_room">Sin sala</string>
+    <string name="room_single_hint">Una bombilla pertenece a una sola sala; asignarla aquí la quita de la actual.</string>
+    <string name="move_up">Subir</string>
+    <string name="move_down">Bajar</string>
+    <string name="invalid_ip">Introduce una dirección IP válida</string>
 
     <!-- Bulbs Management -->
     <string name="all_bulbs">Todas las bombillas</string>
@@ -220,8 +229,8 @@
     <string name="manage_bulbs">Gestionar bombillas</string>
     <string name="manage_lights_hint">Gestiona tus luces WiZ</string>
     <string name="manage_title">Gestionar</string>
-    <string name="move_bulb_title">Mover \"%1$s\"</string>
-    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a \"%2$s\".</string>
+    <string name="move_bulb_title">Mover "%1$s"</string>
+    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a "%2$s".</string>
     <string name="no_bulbs_added">Aún no se han añadido bombillas.</string>
     <string name="no_bulbs_in_home">No hay bombillas disponibles en este hogar.</string>
     <string name="rename_bulb_description">Introduce un nuevo nombre para esta bombilla.</string>
