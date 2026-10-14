@@ -59,27 +59,7 @@ class FileBulbStorage {
         if (!storageFile.exists()) return@withContext emptyList()
         try {
             val storedBulbs = json.decodeFromString<List<StoredBulbData>>(storageFile.readText())
-            storedBulbs.map { stored ->
-                WizBulb(
-                    ip = stored.ip,
-                    mac = stored.mac,
-                    alias = stored.alias,
-                    state = stored.state,
-                    dimming = stored.dimming,
-                    sceneId = stored.sceneId,
-                    temp = stored.temp,
-                    r = stored.r,
-                    g = stored.g,
-                    b = stored.b,
-                    rssi = 0,
-                    cctRange = stored.cctRange,
-                    moduleName = stored.moduleName,
-                    isOnline = stored.isOnline,
-                    homeId = stored.homeId,
-                    iconType = stored.iconType,
-                    isHidden = stored.isHidden
-                )
-            }
+            storedBulbs.map { it.toWizBulb() }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             quarantine(storageFile)
@@ -95,26 +75,7 @@ class FileBulbStorage {
 
     suspend fun saveBulbs(bulbs: List<WizBulb>) = withContext(Dispatchers.IO) {
         try {
-            val storedBulbs = bulbs.map { bulb ->
-                StoredBulbData(
-                    ip = bulb.ip,
-                    mac = bulb.mac,
-                    alias = bulb.alias,
-                    state = bulb.state,
-                    dimming = bulb.dimming,
-                    sceneId = bulb.sceneId,
-                    temp = bulb.temp,
-                    r = bulb.r,
-                    g = bulb.g,
-                    b = bulb.b,
-                    cctRange = bulb.cctRange,
-                    moduleName = bulb.moduleName,
-                    isOnline = bulb.isOnline,
-                    homeId = bulb.homeId,
-                    iconType = bulb.iconType,
-                    isHidden = bulb.isHidden
-                )
-            }
+            val storedBulbs = bulbs.map { it.toStoredBulbData() }
             writeAtomically(storageFile, json.encodeToString(storedBulbs))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

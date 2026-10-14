@@ -4,6 +4,9 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.exportLogs
+import com.rtapps.bulbous.util.readBackupFile
+import com.rtapps.bulbous.util.writeBackupFile
+import com.rtapps.bulbous.repository.backup.BACKUP_FILE_NAME
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
@@ -564,6 +567,46 @@ class BulbViewModel(
                 }
         }
     }
+
+    /**
+     * Ajustes' "Export backup": writes the versioned backup document to a file the user picks.
+     * Cancelling the picker is not an error; a read or write failure surfaces on the root error
+     * surface — never swallowed.
+     */
+    fun exportBackupToFile() {
+        viewModelScope.launch {
+            val json = repository.exportBackup().getOrElse { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_export)
+                return@launch
+            }
+            writeBackupFile(json, BACKUP_FILE_NAME).onFailure { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_export)
+            }
+        }
+    }
+
+    /**
+     * Ajustes' "Import backup": reads the picked file and merges it into the current setup. A file
+     * the app cannot trust (unknown format version, broken contents) surfaces its reason on the
+     * root error surface and changes nothing.
+     */
+    fun importBackupFromFile() {
+        viewModelScope.launch {
+            val text = readBackupFile().getOrElse { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_import)
+                return@launch
+            } ?: return@launch // picker cancelled
+            repository.importBackup(text).onFailure { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_import)
+            }
+        }
+    }
+
+    /** Localized prefix plus the failure's own (English) reason, as the other error paths do. */
+    private suspend fun backupError(
+        cause: Throwable,
+        errorRes: org.jetbrains.compose.resources.StringResource
+    ): WizError = WizError.StorageError(getString(errorRes, cause.message ?: ""), cause)
 
     /**
      * Applies [transform] to the current settings and persists the result, logging (rather than

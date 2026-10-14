@@ -54,7 +54,8 @@ private val AppLanguages = listOf(
 private const val AppVersion = "1.0.0"
 
 /**
- * Ajustes: appearance, language, hidden bulbs, local-communication help, log export and about.
+ * Ajustes: appearance, language, hidden bulbs, local-communication help, backup export/import,
+ * log export and about.
  *
  * Every write goes through [BulbViewModel] (i.e. `BulbRepository.updateSettings`), never through
  * a local `settings.copy(...)` — settings changes are serialized on the repository, and a stale
@@ -207,6 +208,32 @@ fun SettingsScreen(
                             SettingsParagraph(stringResource(Res.string.local_communication_steps))
                             RowDivider()
                             SettingsParagraph(stringResource(Res.string.local_communication_note))
+                        }
+                    }
+
+                    item {
+                        SettingsSection(title = stringResource(Res.string.backup)) {
+                            SettingsParagraph(stringResource(Res.string.backup_description))
+                            RowDivider()
+                            SettingsRow(
+                                title = stringResource(Res.string.backup_export),
+                                subtitle = stringResource(Res.string.backup_export_description),
+                                trailing = {
+                                    TextButton(onClick = { viewModel.exportBackupToFile() }) {
+                                        Text(stringResource(Res.string.export))
+                                    }
+                                }
+                            )
+                            RowDivider()
+                            SettingsRow(
+                                title = stringResource(Res.string.backup_import),
+                                subtitle = stringResource(Res.string.backup_import_description),
+                                trailing = {
+                                    TextButton(onClick = { viewModel.importBackupFromFile() }) {
+                                        Text(stringResource(Res.string.backup_import_action))
+                                    }
+                                }
+                            )
                         }
                     }
 

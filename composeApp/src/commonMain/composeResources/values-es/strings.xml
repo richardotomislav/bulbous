@@ -146,6 +146,15 @@
     <string name="logs">Registros</string>
     <string name="export">Exportar</string>
     <string name="export_logs_description">Guarda los registros de la aplicación en un archivo para adjuntarlo a un informe de errores.</string>
+
+    <!-- Backup (ticket #17): versioned JSON file, restored by merging into the current setup. -->
+    <string name="backup">Copia de seguridad</string>
+    <string name="backup_description">Guarda todo lo que conoce la aplicación — bombillas, hogares, habitaciones, escenas y ajustes — en un archivo JSON que conservas tú. Sin nube y sin cuenta.</string>
+    <string name="backup_export">Exportar copia</string>
+    <string name="backup_export_description">Escribe la configuración actual en el archivo que elijas.</string>
+    <string name="backup_import">Importar copia</string>
+    <string name="backup_import_description">Restaura un archivo de copia, combinándolo con la configuración actual. Las bombillas y habitaciones existentes se conservan.</string>
+    <string name="backup_import_action">Importar</string>
     
     <!-- Signal strength -->
     <string name="signal_excellent">Excelente</string>
@@ -283,6 +292,8 @@
     <string name="error_add_bulb_ip_failed">Error al añadir bombilla por IP: %s</string>
     <string name="error_brightness_update">Error al actualizar el brillo: %s</string>
     <string name="error_deep_scan_failed">Error en análisis profundo: %s</string>
+    <string name="error_backup_export">No se pudo exportar la copia: %s</string>
+    <string name="error_backup_import">No se pudo restaurar la copia: %s</string>
     <string name="error_global_brightness_update">Error al actualizar brillo global: %s</string>
     <string name="error_global_temperature_update">Error al actualizar temperatura global: %s</string>
     <string name="error_remove_bulb_failed">Error al eliminar bombilla: %s</string>
