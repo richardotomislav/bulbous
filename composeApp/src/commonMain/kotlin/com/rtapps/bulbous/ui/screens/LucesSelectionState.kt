@@ -4,6 +4,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rtapps.bulbous.model.WizBulb
 
 /**
  * Multi-selection on the Luces surface: the MACs of the picked Room cards and Bulb rows. Non-empty
@@ -38,4 +39,21 @@ class LucesSelectionState {
     fun clear() {
         macs = emptySet()
     }
+}
+
+/**
+ * The physical bulbs a pick stands for: a Room pick expands to its visible members, and a pick
+ * holding both a Room and one of its members still counts that bulb once — so the bulk bar neither
+ * reads as twice the lights nor fans a command out twice.
+ */
+fun physicalPick(
+    pick: Set<String>,
+    roomMembers: Map<String, List<WizBulb>>,
+    visibleBulbs: List<WizBulb>
+): List<WizBulb> {
+    val visible = visibleBulbs.associateBy { it.mac }
+    return pick
+        .flatMap { mac -> roomMembers[mac].orEmpty().map { it.mac }.ifEmpty { listOf(mac) } }
+        .distinct()
+        .mapNotNull { visible[it] }
 }

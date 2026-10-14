@@ -169,11 +169,7 @@ fun LucesScreen(
     // A pick counts physical bulbs: a Room and its members are the same lights, so a selection
     // holding both must neither read as twice the lights nor fan a command out twice.
     val selectedBulbs = remember(selection.macs, roomMembers, bulbEntities) {
-        val visible = bulbEntities.associateBy { it.mac }
-        selection.macs
-            .flatMap { mac -> roomMembers[mac].orEmpty().map { it.mac }.ifEmpty { listOf(mac) } }
-            .distinct()
-            .mapNotNull { visible[it] }
+        physicalPick(selection.macs, roomMembers, bulbEntities)
     }
     val selectedMacs = remember(selectedBulbs) { selectedBulbs.map { it.mac } }
 
