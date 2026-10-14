@@ -10,7 +10,6 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.*
@@ -61,8 +60,7 @@ fun BulbListScreen(
     onSettingsClick: () -> Unit,
     onSetupClick: () -> Unit,
     onManageClick: () -> Unit,
-    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    pillNavConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection? = null
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val rawBulbs by viewModel.homeFilteredBulbs.collectAsState()
     val settings by viewModel.repository.settings.collectAsState()
@@ -87,18 +85,8 @@ fun BulbListScreen(
     val physicalBulbs = remember(bulbs) { bulbs.physical() }
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     val isInitializing by viewModel.isInitializing.collectAsState()
-    val error by viewModel.lastError.collectAsState()
     val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
-    val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
-
-    val unknownError = stringResource(Res.string.unknown)
-    LaunchedEffect(error) {
-        error?.let {
-            snackbarHostState.showSnackbar(it.message ?: unknownError)
-            viewModel.clearError()
-        }
-    }
 
     val listState = rememberLazyListState()
     val headerSubtitle = if (bulbs.isNotEmpty()) {
@@ -108,8 +96,6 @@ fun BulbListScreen(
     }
 
     Scaffold(
-        modifier = Modifier
-            .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
         floatingActionButton = {
             if (bulbs.isNotEmpty()) {
                 ExtendedFloatingActionButton(
@@ -132,7 +118,6 @@ fun BulbListScreen(
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbarHostState) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         renamingBulbMac?.let { mac ->
