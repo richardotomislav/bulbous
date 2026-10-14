@@ -272,7 +272,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
             )
-            .semantics { contentDescription = toggleDescription(context, bulb) },
+            .semantics { contentDescription = toggleDescription(context, bulb, displayName) },
         verticalAlignment = CenterVertically
     ) {
         Image(
@@ -329,12 +329,15 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
     }
 }
 
-/** TalkBack label for a tappable bulb/room: its name plus the state the row shows. */
-private fun toggleDescription(context: Context, bulb: WizBulb): String =
+/**
+ * TalkBack label for a tappable bulb/room: the name as shown in this layout (rooms carry the
+ * "Room" suffix in the compact layouts) plus the state the row shows.
+ */
+private fun toggleDescription(context: Context, bulb: WizBulb, name: String): String =
     if (bulb.state) {
-        context.getString(R.string.widget_a11y_entity_on, bulb.displayName, bulb.dimming)
+        context.getString(R.string.widget_a11y_entity_on, name, bulb.dimming)
     } else {
-        context.getString(R.string.widget_a11y_entity_off, bulb.displayName)
+        context.getString(R.string.widget_a11y_entity_off, name)
     }
 
 @Composable
@@ -357,7 +360,7 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
             )
-            .semantics { contentDescription = toggleDescription(context, bulb) },
+            .semantics { contentDescription = toggleDescription(context, bulb, displayName) },
         contentAlignment = Alignment.Center
     ) {
         Column(
