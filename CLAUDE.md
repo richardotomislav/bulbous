@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build environment (critical)
 
-The repo lives on `/mnt/c` and is developed from **WSL against the Windows toolchain**. Run Gradle through `cmd.exe` (WSL's own JDK is 25 — newer than Gradle 8.14.3 supports — and Android builds want the JBR):
+The repo lives on `/mnt/c` and is developed from **WSL against the Windows toolchain**. Run Gradle through `cmd.exe` (WSL's own JDK is 25 — newer than Gradle 9.5.1 supports — and Android builds want the JBR):
 
 ```bash
 cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat <tasks> --console=plain"
@@ -19,7 +19,7 @@ cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jb
 - **Android builds**: Android Studio JBR (path above) works.
 - **Desktop packaging** (`createReleaseDistributable`, `packageMsi`, `suggestRuntimeModules`) needs jpackage, which JBR **lacks** — use the full JDK at `%USERPROFILE%\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`. The daemon and configuration cache pin the old JVM: run `gradlew --stop` first (add `--no-configuration-cache` if the wrong JDK persists).
 - Usually **no device is attached** (`adb devices` empty). On-device steps must be flagged as pending, never silently skipped.
-- R8/lint emit kotlin-metadata "incompatible version" warnings with Kotlin 2.3.21 — noise; judge by the build result.
+- R8/lint emit "R8: An error occurred when parsing kotlin metadata" warnings with Kotlin 2.4.21 (R8 8.13.19 knows Kotlin 2.3) — noise on minified release builds; judge by the build result.
 
 ## Commands
 
