@@ -55,12 +55,8 @@ import bulbous.composeapp.generated.resources.*
  * This file is a slim scaffold only (Scaffold/TopBar/tabs/state hoisting + LazyColumn
  * wiring). The actual section content lives in `ui/screens/manage/{HomesSection,
  * GroupsSection, BulbsSection, ManageDialogs}.kt`; the shared `EntityCard`/
- * `OneUiSegmentedTabRow` live in `ui/components/`.
- *
- * NOTE: this screen is one of the always-composed tabs in the host TabHost (kept
- * composed while hidden, clipped to 0dp) — do not add LaunchedEffect/DisposableEffect
- * side-effects here or in the section files; all state below is plain `remember`
- * hoisted from this scaffold, no `rememberSaveable` (unresolved in this KMP module).
+ * `OneUiSegmentedTabRow` live in `ui/components/`. It is a pushed route of the shell
+ * (`ui/shell/AppShell.kt`), so it is composed only while it is on screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -68,8 +64,7 @@ fun ManageBulbsScreen(
     viewModel: BulbViewModel,
     startOnAddTab: Boolean = false,
     onBack: () -> Unit,
-    bottomContentPadding: Dp = 0.dp,
-    pillNavConnection: NestedScrollConnection? = null
+    bottomContentPadding: Dp = 0.dp
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
     // 2026-05-23 duplicate-key LazyColumn crash fix: filter out virtual group
@@ -102,8 +97,7 @@ fun ManageBulbsScreen(
 
     Scaffold(
         modifier = Modifier
-            .nestedScroll(scrollBehavior.nestedScrollConnection)
-            .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
+            .nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             MediumTopAppBar(
                 title = {

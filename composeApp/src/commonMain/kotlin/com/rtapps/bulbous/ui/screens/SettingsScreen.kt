@@ -7,7 +7,6 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
@@ -30,8 +29,7 @@ fun SettingsScreen(
     isHapticFeedbackEnabled: Boolean,
     onHapticFeedbackEnabledChange: (Boolean) -> Unit,
     onBack: () -> Unit,
-    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp,
-    pillNavConnection: androidx.compose.ui.input.nestedscroll.NestedScrollConnection? = null
+    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp
 ) {
     val darkTheme by themeViewModel.darkTheme.collectAsState()
     val followSystem by themeViewModel.followSystem.collectAsState()
@@ -40,8 +38,6 @@ fun SettingsScreen(
     val listState = rememberLazyListState()
 
     Scaffold(
-        modifier = Modifier
-            .then(if (pillNavConnection != null) Modifier.nestedScroll(pillNavConnection) else Modifier),
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Box(

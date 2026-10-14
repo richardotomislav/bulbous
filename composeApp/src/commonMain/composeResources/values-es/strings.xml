@@ -177,10 +177,10 @@
     <string name="error_flash_bulb_failed">Error al hacer parpadear la bombilla: %s</string>
     <string name="show_debug_details">Mostrar detalles</string>
 
-    <!-- Floating pill navigation -->
+    <!-- Shell navigation -->
     <string name="nav_lights">Luces</string>
-    <string name="nav_manage">Gestionar</string>
     <string name="nav_settings">Ajustes</string>
+    <string name="quick_actions">Acciones rápidas</string>
 
     <!-- Management - Homes & Groups -->
     <string name="active_home">Hogar activo</string>
