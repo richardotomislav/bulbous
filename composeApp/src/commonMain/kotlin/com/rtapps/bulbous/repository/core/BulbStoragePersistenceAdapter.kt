@@ -2,6 +2,8 @@ package com.rtapps.bulbous.repository.core
 
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.util.AppLogger
+import kotlin.concurrent.Volatile
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.sync.Mutex
@@ -10,15 +12,22 @@ import kotlinx.coroutines.sync.withLock
 /**
  * Adapter to convert BulbStorage to BulbPersistence interface.
  * Implements an in-memory cache and debounced write mechanism to optimize performance.
+ * [close] flushes the cache synchronously so the debounce window never swallows the last write.
  */
 class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPersistence {
     
+    private val logger = AppLogger("BulbStoragePersistenceAdapter")
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
     private val cacheMutex = Mutex()
     private val bulbCache = MutableStateFlow<Map<String, WizBulb>>(emptyMap())
     private val settingsCache = MutableStateFlow<com.rtapps.bulbous.model.AppSettings?>(null)
     
+    @Volatile
     private var isInitialized = false
+
+    /** Set by every cache mutation so [close] flushes state written before a successful load. */
+    @Volatile
+    private var hasPendingWrites = false
     private val initMutex = Mutex()
 
     init {
@@ -54,6 +63,11 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
                 // If initialization fails, we'll try again next time
+                logger.e(
+                    "Persistence",
+                    "Keep the storage intact (no in-memory state was loaded); retrying on next access",
+                    throwable = e
+                )
             }
         }
     }
@@ -63,7 +77,7 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
             storage.saveBulbs(bulbs)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            // Log error but don't crash
+            logger.e("Persistence", "Failed to save bulbs", context = mapOf("bulbCount" to bulbs.size), throwable = e)
         }
     }
 
@@ -72,7 +86,7 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
             storage.saveSettings(settings)
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            // Log error but don't crash
+            logger.e("Persistence", "Failed to save settings", throwable = e)
         }
     }
 
@@ -88,6 +102,7 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
             current[bulb.mac] = bulb
             bulbCache.value = current
         }
+        hasPendingWrites = true
         return Result.success(Unit)
     }
     
@@ -96,6 +111,7 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
         cacheMutex.withLock {
             bulbCache.value = bulbs.associateBy { it.mac }
         }
+        hasPendingWrites = true
         return Result.success(Unit)
     }
     
@@ -106,6 +122,7 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
             current.remove(mac)
             bulbCache.value = current
         }
+        hasPendingWrites = true
         return Result.success(Unit)
     }
     
@@ -114,6 +131,7 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
         cacheMutex.withLock {
             bulbCache.value = emptyMap()
         }
+        hasPendingWrites = true
         return Result.success(Unit)
     }
     
@@ -146,10 +164,23 @@ class BulbStoragePersistenceAdapter(private val storage: BulbStorage) : BulbPers
     override suspend fun saveSettings(settings: com.rtapps.bulbous.model.AppSettings): Result<Unit> {
         ensureInitialized()
         settingsCache.value = settings
+        hasPendingWrites = true
         return Result.success(Unit)
     }
 
+    /**
+     * Flushes the cache to storage synchronously, then cancels the debounce scope. Without this
+     * a quit inside the 1s debounce window would silently drop the user's last change.
+     * Skips the flush when nothing was ever loaded or written, so closing a fresh adapter can
+     * never overwrite an existing store with empty state.
+     */
     override fun close() {
+        runBlocking {
+            if (isInitialized || hasPendingWrites) {
+                saveBulbsToStorage(bulbCache.value.values.toList())
+                settingsCache.value?.let { saveSettingsToStorage(it) }
+            }
+        }
         scope.cancel()
     }
 }

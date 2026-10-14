@@ -64,13 +64,13 @@ class DiscoveryController(
         }
     }
 
-    fun discover(forceRefresh: Boolean = false) {
+    fun discover() {
         if (_isDiscovering.value) return
         scope.launch {
             _isDiscovering.value = true
             onError(null)
             try {
-                val result = repository.discoverBulbs(forceRefresh = forceRefresh)
+                val result = repository.discoverBulbs()
                 if (result.isFailure) {
                     onError(result.exceptionOrNull() as? WizError)
                 }

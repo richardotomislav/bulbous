@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.util.AppLogger
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.decodeFromString
@@ -23,6 +24,8 @@ actual class BulbStorage actual constructor() {
             isLenient = true
         }
     }
+
+    private val logger = AppLogger("BulbStorage")
     
     private var context: Context? = null
     
@@ -56,11 +59,18 @@ actual class BulbStorage actual constructor() {
                     moduleName = stored.moduleName,
                     isOnline = stored.isOnline,
                     homeId = stored.homeId,
-                    iconType = stored.iconType
+                    iconType = stored.iconType,
+                    isHidden = stored.isHidden
                 )
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.e(
+                "BulbStorage",
+                "Failed to read stored bulbs; starting empty",
+                context = mapOf("key" to KEY_BULBS),
+                throwable = e
+            )
             emptyList()
         }
     }
@@ -83,7 +93,8 @@ actual class BulbStorage actual constructor() {
                 moduleName = bulb.moduleName,
                 isOnline = bulb.isOnline,
                 homeId = bulb.homeId,
-                iconType = bulb.iconType
+                iconType = bulb.iconType,
+                isHidden = bulb.isHidden
             )
         }
         try {
@@ -91,7 +102,12 @@ actual class BulbStorage actual constructor() {
             prefs.edit { putString(KEY_BULBS, jsonString) }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            // Log serialization or IO error
+            logger.e(
+                "BulbStorage",
+                "Failed to save bulbs to SharedPreferences",
+                context = mapOf("key" to KEY_BULBS, "bulbCount" to bulbs.size),
+                throwable = e
+            )
         }
     }
     
@@ -111,6 +127,12 @@ actual class BulbStorage actual constructor() {
             }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.e(
+                "BulbStorage",
+                "Failed to read stored settings; using defaults",
+                context = mapOf("key" to KEY_SETTINGS),
+                throwable = e
+            )
             com.rtapps.bulbous.model.AppSettings()
         }
     }
@@ -122,6 +144,12 @@ actual class BulbStorage actual constructor() {
             prefs.edit { putString(KEY_SETTINGS, jsonString) }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.e(
+                "BulbStorage",
+                "Failed to save settings to SharedPreferences",
+                context = mapOf("key" to KEY_SETTINGS),
+                throwable = e
+            )
         }
     }
 }
