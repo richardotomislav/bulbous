@@ -75,7 +75,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun BulbCard(
     bulb: WizBulb,
-    grouped: Boolean = false,
+    joined: Boolean = false,
     isLoading: Boolean = false,
     onToggle: () -> Unit,
     onClick: () -> Unit,
@@ -130,7 +130,7 @@ fun BulbCard(
             onClick()
         }
 
-    if (grouped) {
+    if (joined) {
         Box(modifier = baseModifier.background(rowColor)) {
             BulbCardContent(
                 bulb = bulb,
@@ -511,30 +511,30 @@ private fun BulbBrightnessSlider(
 }
 
 @Composable
-fun GroupCardCompact(
-    group: WizBulb,
-    grouped: Boolean = false,
+fun RoomCardCompact(
+    room: WizBulb,
+    joined: Boolean = false,
     onClick: () -> Unit,
     onToggle: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val groupColor = remember(group.state, group.r, group.g, group.b, group.temp) {
-        getBulbColor(group)
+    val roomColor = remember(room.state, room.r, room.g, room.b, room.temp) {
+        getBulbColor(room)
     }
 
     val animatedColor by animateColorAsState(
-        targetValue = groupColor,
+        targetValue = roomColor,
         animationSpec = tween(400),
-        label = "groupColor"
+        label = "roomColor"
     )
 
     val pressInteractionSource = remember { MutableInteractionSource() }
     val isPressed by pressInteractionSource.collectIsPressedAsState()
 
     val onWashColor by animateColorAsState(
-        targetValue = if (group.state) BulbousTheme.colors.accentWeak else Color.Transparent,
+        targetValue = if (room.state) BulbousTheme.colors.accentWeak else Color.Transparent,
         animationSpec = tween(300),
-        label = "groupWash"
+        label = "roomWash"
     )
     val rowColor = if (isPressed) MaterialTheme.colorScheme.surfaceContainerHigh else onWashColor
 
@@ -548,9 +548,9 @@ fun GroupCardCompact(
             onClick()
         }
 
-    if (grouped) {
+    if (joined) {
         Box(modifier = baseModifier.background(rowColor)) {
-            GroupCardCompactContent(group, groupColor, animatedColor, onToggle)
+            RoomCardCompactContent(room, roomColor, animatedColor, onToggle)
         }
     } else {
         Card(
@@ -561,16 +561,16 @@ fun GroupCardCompact(
             )
         ) {
             Box(modifier = Modifier.background(rowColor)) {
-                GroupCardCompactContent(group, groupColor, animatedColor, onToggle)
+                RoomCardCompactContent(room, roomColor, animatedColor, onToggle)
             }
         }
     }
 }
 
 @Composable
-private fun GroupCardCompactContent(
-    group: WizBulb,
-    groupColor: Color,
+private fun RoomCardCompactContent(
+    room: WizBulb,
+    roomColor: Color,
     animatedColor: Color,
     onToggle: () -> Unit
 ) {
@@ -580,13 +580,13 @@ private fun GroupCardCompactContent(
     ) {
             SquircleIconBox(
                 size = SquircleIconBoxSize.Small,
-                containerColor = if (group.state) animatedColor.copy(alpha = 0.2f)
+                containerColor = if (room.state) animatedColor.copy(alpha = 0.2f)
                                 else MaterialTheme.colorScheme.surfaceContainerHighest
             ) {
                 Icon(
-                    painter = getBulbIcon(group.iconType),
+                    painter = getBulbIcon(room.iconType),
                     contentDescription = null,
-                    tint = if (group.state) animatedColor else BulbousTheme.colors.ink3,
+                    tint = if (room.state) animatedColor else BulbousTheme.colors.ink3,
                     modifier = Modifier.size(22.dp)
                 )
             }
@@ -595,15 +595,15 @@ private fun GroupCardCompactContent(
             
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = group.displayName,
+                    text = room.displayName,
                     style = MaterialTheme.typography.bodyMedium,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
                 Text(
-                    text = if (group.state) stringResource(Res.string.bulb_state_on) else stringResource(Res.string.bulb_state_off),
+                    text = if (room.state) stringResource(Res.string.bulb_state_on) else stringResource(Res.string.bulb_state_off),
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (group.state) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink2,
+                    color = if (room.state) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink2,
                     maxLines = 1
                 )
             }
@@ -618,7 +618,7 @@ private fun GroupCardCompactContent(
                 Icon(
                     imageVector = Icons.Filled.PowerSettingsNew,
                     contentDescription = null,
-                    tint = if (group.state) MaterialTheme.colorScheme.primary 
+                    tint = if (room.state) MaterialTheme.colorScheme.primary 
                            else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
                     modifier = Modifier.size(20.dp)
                 )

@@ -26,7 +26,7 @@
 ### 1.2 Core Features
 
 - **Multi-bulb support** — discover and control N bulbs simultaneously, keyed by MAC.
-- **Homes and groups** — bulbs belong to homes (auto-switched by Wi-Fi network via `HomeAutoSwitcher`); groups are virtual bulbs that fan commands out to members in parallel.
+- **Homes and Rooms** — bulbs belong to homes (auto-switched by Wi-Fi network via `HomeAutoSwitcher`); Rooms are virtual bulbs that fan commands out to members in parallel.
 - **Shared logic** — WiZ protocol, discovery, state management, and all screens live in `commonMain`.
 - **Android integrations** — Quick Settings `TileService`, `ControlsProviderService`, Glance `AppWidget`.
 - **Windows integration** — Compose Desktop `Tray` with per-bulb toggle menu items; window hides to tray on close.
@@ -245,9 +245,9 @@ All paths below are relative to `composeApp/src/commonMain/kotlin/com/rtapps/bul
 
 ### 4.1 Data Models (`model/`)
 
-- `WizBulb.kt` — the central entity, `@Immutable` with all-`val` fields (the repository is fully copy-on-write). Key fields beyond bulb state: `alias`, `homeId`, `isHidden`, `isGroup`. Groups are virtual bulbs whose MAC starts with `WizBulb.GROUP_MAC_PREFIX` (`"group_"`); use the `List<WizBulb>.physical()` / `.groups()` extensions instead of string checks.
+- `WizBulb.kt` — the central entity, `@Immutable` with all-`val` fields (the repository is fully copy-on-write). Key fields beyond bulb state: `alias`, `homeId`, `isHidden`, `isRoom`. Rooms are virtual bulbs whose MAC starts with `WizBulb.ROOM_MAC_PREFIX` (`"room_"`); use the `List<WizBulb>.physical()` / `.rooms()` extensions instead of string checks.
 - `WizMessages.kt` — request/response DTOs (kotlinx.serialization).
-- `WizHome.kt`, `BulbGroup.kt`, `AppSettings.kt`, `WizError.kt`, `BulbousConstants.kt` (named constants — no magic numbers).
+- `WizHome.kt`, `Room.kt`, `AppSettings.kt`, `WizError.kt`, `BulbousConstants.kt` (named constants — no magic numbers).
 
 ### 4.2 Protocol Layer (`protocol/`)
 
@@ -265,18 +265,18 @@ All paths below are relative to `composeApp/src/commonMain/kotlin/com/rtapps/bul
 | `BulbRefresher` | single-bulb refresh with discovery fallback |
 | `BulbCrudOperations` | add/update/remove/clear |
 | `GlobalActionExecutor` | toggleAll / setGlobal* fanout |
-| `HomeGroupManager` | home/group CRUD |
+| `HomeRoomManager` | home/Room CRUD |
 | `HomeAutoSwitcher` | Wi-Fi (BSSID/SSID) home switching loop with backoff |
-| `GroupVirtualBulb` | pure group-state aggregation |
+| `RoomVirtualBulb` | pure Room-state aggregation |
 | `BulbActionsFacade` | THE single place for active-home + `!isHidden` visibility filtering; all Android platform surfaces consume it (`awaitReady`, `visibleEntities`, `toggleEntity`, `toggleAllVisible`) |
 
-Patterns to preserve: optimistic updates with exact-snapshot rollback (`withOptimisticUpdate`), single-lock state mutation (`BulbStateManager`), `applyToGroupOrBulb` fanout helper, repository-owned 300ms responsive poll after control actions (ViewModel must NOT schedule its own refreshes).
+Patterns to preserve: optimistic updates with exact-snapshot rollback (`withOptimisticUpdate`), single-lock state mutation (`BulbStateManager`), `applyToRoomOrBulb` fanout helper, repository-owned 300ms responsive poll after control actions (ViewModel must NOT schedule its own refreshes).
 
-`repository/core/` — `BulbPersistence`, `BulbStateManager`, `BulbStorage` (expect), `BulbStoragePersistenceAdapter`. **Never silently rename persisted keys** (SharedPreferences keys, JSON schema) — breaking storage changes need an explicit migration note.
+`repository/core/` — `BulbPersistence`, `BulbStateManager`, `BulbStorage` (expect), `BulbStoragePersistenceAdapter`, `RoomsMigration` (the settings read path: accepts the groups-era `"groups"` key and `group_`-prefixed Room ids, upgrades them on load — the only place legacy vocabulary may appear). **Never silently rename persisted keys** (SharedPreferences keys, JSON schema) — breaking storage changes need an explicit migration note.
 
 ### 4.4 ViewModel (`viewmodel/`)
 
-`BulbViewModel` is a thin delegation layer over `DiscoveryController` and `HomeGroupController` (plain classes constructed inline — not Koin-managed, since they close over `viewModelScope`). `ThemeViewModel` handles theme state.
+`BulbViewModel` is a thin delegation layer over `DiscoveryController` and `HomeRoomController` (plain classes constructed inline — not Koin-managed, since they close over `viewModelScope`). `ThemeViewModel` handles theme state.
 
 ### 4.5 DI (`di/`)
 
@@ -375,7 +375,7 @@ composeApp/src/
 ├── commonMain/kotlin/com/rtapps/bulbous/
 │   ├── App.kt                       # Root composable, hazeSource, navigation
 │   ├── di/AppModule.kt              # Koin module (single BulbRepository)
-│   ├── model/                       # WizBulb, WizHome, BulbGroup, AppSettings, WizMessages, constants
+│   ├── model/                       # WizBulb, WizHome, Room, AppSettings, WizMessages, constants
 │   ├── network/                     # UdpSocket/UdpSocketPool (expect), RateLimiter, WifiManager (expect)
 │   ├── protocol/                    # BulbousProtocol, WizMessageCodec, core/ (discovery, control, protocol core)
 │   ├── repository/                  # BulbRepository + collaborators, BulbActionsFacade, core/ (persistence, storage)
@@ -384,7 +384,7 @@ composeApp/src/
 │   │   ├── screens/                 # BulbList, BulbControl (+control/), ManageBulbs (+manage/), Settings, Onboarding, Scanning
 │   │   └── theme/                   # Theme, ExtendedColors, Shapes, Spacing
 │   ├── util/                        # AppLogger (expect), HttpLogServer (expect, debug-gated), haptics, error handling
-│   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeGroupController, ThemeViewModel
+│   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeRoomController, ThemeViewModel
 ├── commonMain/composeResources/     # Shared strings (values + values-es), drawables, fonts
 ├── commonTest/kotlin/com/rtapps/bulbous/
 │   ├── protocol/                    # WizMessageCodecTest

@@ -70,7 +70,7 @@ class BulbCrudOperations(
         }
     }
 
-    /** Merged view including virtual group bulbs — passed in per-call since it depends on [settings] too. */
+    /** Merged view including virtual Room bulbs — passed in per-call since it depends on [settings] too. */
     suspend fun getBulb(allBulbsView: List<WizBulb>, mac: String): Result<WizBulb> = mutex.withLock {
         allBulbsView.find { it.mac == mac }?.let {
             Result.success(it)
@@ -141,24 +141,24 @@ class BulbCrudOperations(
         }
     }
 
-    /** [allBulbsView] is the virtual-group-inclusive view, needed only for the group-mac path. */
+    /** [allBulbsView] is the virtual-Room-inclusive view, needed only for the Room-id path. */
     suspend fun updateBulb(allBulbsView: List<WizBulb>, mac: String, update: (WizBulb) -> WizBulb): Result<Unit> = mutex.withLock {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
+        if (WizBulb.isRoomId(mac)) {
             try {
                 val currentSettings = settings.value
-                val group = currentSettings.groups.find { it.id == mac }
-                    ?: return@withLock Result.failure(WizError.BulbError("Group $mac not found"))
+                val room = currentSettings.rooms.find { it.id == mac }
+                    ?: return@withLock Result.failure(WizError.BulbError("Room $mac not found"))
 
                 val currentVirtualBulb = allBulbsView.find { it.mac == mac } ?: WizBulb(
                     ip = "",
-                    mac = group.id,
-                    alias = group.name,
-                    homeId = group.homeId,
-                    iconType = group.iconType
+                    mac = room.id,
+                    alias = room.name,
+                    homeId = room.homeId,
+                    iconType = room.iconType
                 )
 
                 val updatedVirtualBulb = update(currentVirtualBulb)
-                val updatedGroups = currentSettings.groups.map {
+                val updatedRooms = currentSettings.rooms.map {
                     if (it.id == mac) {
                         it.copy(
                             name = updatedVirtualBulb.alias,
@@ -168,11 +168,11 @@ class BulbCrudOperations(
                     } else it
                 }
 
-                saveSettings(currentSettings.copy(groups = updatedGroups))
+                saveSettings(currentSettings.copy(rooms = updatedRooms))
                 Result.success(Unit)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                Result.failure(CommonErrorHandler.handleUnknownError("BulbCrudOperations", "updateBulbGroup", e))
+                Result.failure(CommonErrorHandler.handleUnknownError("BulbCrudOperations", "updateBulbRoom", e))
             }
         } else {
             updateBulbInternal(mac, update)
@@ -181,10 +181,10 @@ class BulbCrudOperations(
 
     suspend fun removeBulb(mac: String): Result<Unit> = mutex.withLock {
         try {
-            if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
+            if (WizBulb.isRoomId(mac)) {
                 val currentSettings = settings.value
-                val updatedGroups = currentSettings.groups.filter { it.id != mac }
-                saveSettings(currentSettings.copy(groups = updatedGroups))
+                val updatedRooms = currentSettings.rooms.filter { it.id != mac }
+                saveSettings(currentSettings.copy(rooms = updatedRooms))
                 Result.success(Unit)
             } else {
                 val currentBulbs = bulbs.value

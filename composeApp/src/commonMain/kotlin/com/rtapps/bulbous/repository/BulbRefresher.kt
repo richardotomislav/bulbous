@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
  * Owns the single-bulb refresh path (direct protocol query, falling back to broadcast discovery
  * if the bulb's last-known IP no longer responds) — extracted out of [BulbRepository.refreshBulb],
  * which still exposes the public method (thin delegation for the physical-bulb case; the
- * group-fanout case stays on the repository since it recurses back into `refreshBulb` itself).
+ * room-fanout case stays on the repository since it recurses back into `refreshBulb` itself).
  *
  * Takes the repository's bulb list/mutex directly (rather than duplicating state) plus callbacks
  * for the shared "mutate one bulb by mac" primitive and persistence, so a refresh still flows
