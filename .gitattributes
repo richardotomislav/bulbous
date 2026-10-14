@@ -1,0 +1,5 @@
+# Shell scripts stay LF so Linux (CI runners) and WSL can execute them.
+gradlew text eol=lf
+*.sh text eol=lf
+# Windows batch files stay CRLF.
+*.bat text eol=crlf

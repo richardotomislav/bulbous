@@ -132,7 +132,7 @@ Not distributed-scale — a handful to a few dozen bulbs per user. "Scalability"
 | Network transport | Raw UDP via expect/actual, no ktor | WiZ protocol is UDP-only; adding an HTTP client would add nothing |
 | Persistence | Platform-native simple storage (SharedPreferences / JSON file) | Data volume (a few bulb records) doesn't justify a database |
 | Design tokens | Centralized `ui/theme/` (amber "Calm + Glow", One UI 8.5-inspired) | Prevents hardcoded colors/shapes/spacing scattered across screens; see `docs/design/` for visual references |
-| Testing entry point | `commonTest` + `jvmTest` via kotlin-test | Fast, dependency-free, matches desktop target directly; no CI pipeline exists so this is the human/agent-run gate |
+| Testing entry point | `commonTest` + `jvmTest` via kotlin-test | Fast, dependency-free, matches desktop target directly; CI runs the same gate on every push (restored 2026-10-14) |
 
 ---
 *Adapted from specs.md - fabriqa.ai FIRE Flow template*

@@ -8,13 +8,14 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build environment (critical)
 
-The repo lives on `/mnt/c` and is developed from **WSL against the Windows toolchain**. `./gradlew` fails under WSL (`/bin/sh^M: bad interpreter` — CRLF). Run Gradle through `cmd.exe`:
+The repo lives on `/mnt/c` and is developed from **WSL against the Windows toolchain**. Run Gradle through `cmd.exe` (WSL's own JDK is 25 — newer than Gradle 8.14.3 supports — and Android builds want the JBR):
 
 ```bash
 cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat <tasks> --console=plain"
 ```
 
 - No space before `&&`, and avoid escaped inner quotes (cmd mangles them into task names).
+- `gradlew` is committed LF + executable via `.gitattributes` so Linux (CI runners) runs it directly; `gradlew.bat` stays CRLF.
 - **Android builds**: Android Studio JBR (path above) works.
 - **Desktop packaging** (`createReleaseDistributable`, `packageMsi`, `suggestRuntimeModules`) needs jpackage, which JBR **lacks** — use the full JDK at `%USERPROFILE%\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`. The daemon and configuration cache pin the old JVM: run `gradlew --stop` first (add `--no-configuration-cache` if the wrong JDK persists).
 - Usually **no device is attached** (`adb devices` empty). On-device steps must be flagged as pending, never silently skipped.
@@ -48,7 +49,7 @@ gradlew.bat :composeApp:compileDebugKotlin -PcomposeReports   # → build/compos
 go run tools/mock-wiz/main.go
 ```
 
-Tests are `kotlin-test` in `composeApp/src/commonTest`, executed via `jvmTest` (the primary gate — there is no CI). Test names use backtick-quoted sentences: `` `toggleBulb rolls back optimistic state on network failure`() ``. Fakes live alongside tests (`FakeBulbousProtocol`, `FakeBulbPersistence`).
+Tests are `kotlin-test` in `composeApp/src/commonTest`, executed via `jvmTest` (the primary local gate; CI runs these same two tasks on every push). Test names use backtick-quoted sentences: `` `toggleBulb rolls back optimistic state on network failure`() ``. Fakes live alongside tests (`FakeBulbousProtocol`, `FakeBulbPersistence`).
 
 ## Architecture
 

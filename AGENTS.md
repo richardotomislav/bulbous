@@ -6,7 +6,7 @@
 
 > **IMPORTANT — Git**: Commit directly to `main` with imperative subject lines (e.g. "Fix background service startup"). No dev/master split, no PR gate. Validate locally (`:composeApp:compileDebugKotlin :composeApp:jvmTest`) before committing. Do not push unless asked.
 
-> **IMPORTANT — Environment**: Development happens from **WSL against the Windows toolchain**. `./gradlew` fails under WSL (CRLF); run Gradle via `cmd.exe /c "set JAVA_HOME=<path>&& gradlew.bat <tasks> --console=plain"`. See CLAUDE.md for JDK paths and the desktop-packaging jpackage gotcha.
+> **IMPORTANT — Environment**: Development happens from **WSL against the Windows toolchain**. Run Gradle via `cmd.exe /c "set JAVA_HOME=<path>&& gradlew.bat <tasks> --console=plain"` (WSL's JDK 25 is newer than this Gradle line supports). `gradlew` is pinned LF + executable via `.gitattributes` for Linux/CI. See CLAUDE.md for JDK paths and the desktop-packaging jpackage gotcha.
 
 > **IMPORTANT — No emojis**: NEVER use emojis anywhere in the codebase. This includes UI text, comments, documentation, commit messages, or any other files.
 

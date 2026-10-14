@@ -80,7 +80,7 @@ There is no coverage-report task or watch-mode task configured; re-run `jvmTest`
 
 ## CI/CD Integration
 
-CI/CD integration not configured — GitHub Actions was removed (`remove-github-ci` intent). `./gradlew.bat :composeApp:jvmTest` passing locally is the required gate before committing protocol or repository changes directly to `main`.
+GitHub Actions CI restored 2026-10-14 (`.github/workflows/ci.yml`): every push runs `:composeApp:compileDebugKotlin :composeApp:jvmTest` on `ubuntu-latest` with JDK 21. The local gate (`./gradlew.bat :composeApp:compileDebugKotlin :composeApp:jvmTest`) remains required before committing directly to `main`.
 
 ---
 *Adapted from specs.md - fabriqa.ai FIRE Flow template*

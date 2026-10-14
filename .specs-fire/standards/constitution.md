@@ -17,8 +17,8 @@
 
 ## CI/CD
 
-- GitHub Actions CI was removed (see `remove-github-ci` intent) — there is no automated pipeline gating pushes.
-- No CI-driven test/build gate exists; the builder is responsible for validating locally before committing.
+- GitHub Actions CI was restored 2026-10-14 (`.github/workflows/ci.yml`): every push runs the compile + `jvmTest` gate on `ubuntu-latest` (JDK 21).
+- Keep the local gate green before pushing; CI is the backstop, not a substitute.
 
 ## Security Policies
 
