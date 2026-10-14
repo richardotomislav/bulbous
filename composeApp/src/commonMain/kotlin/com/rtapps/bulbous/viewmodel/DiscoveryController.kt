@@ -21,7 +21,7 @@ import bulbous.composeapp.generated.resources.*
  * Owns discovery start/stop, setup-flow discovery state (`discoveryLogs`, `currentScanningIp`,
  * `discoveredSetupBulbs`), and onboarding-completion — extracted out of [BulbViewModel], which
  * still exposes the SAME public StateFlows/methods (thin delegation) so screens
- * (OnboardingScreen/ScanningScreen/ManageBulbsScreen) keep calling `viewModel.discover()`,
+ * (OnboardingScreen/ScanningScreen/ManageScreen) keep calling `viewModel.discover()`,
  * `viewModel.discoveryLogs`, etc. unchanged.
  *
  * Takes the owning ViewModel's [scope] (so launched work is cancelled with the ViewModel) plus

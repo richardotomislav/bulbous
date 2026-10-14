@@ -710,8 +710,8 @@ class BulbRepository(
     }
 
     // ── Home Management ─────────────────────────────────────────────
-    // (moveBulbsFromHome/updateBulbHome/createRoom/renameRoom/assignBulbsToRoom/deleteRoom
-    // delegate to homeRoomManager)
+    // (moveBulbsFromHome/updateBulbHome/createRoom/renameRoom/assignBulbsToRoom/setBulbRoom/
+    // updateRoom/deleteRoom delegate to homeRoomManager)
 
     override suspend fun moveBulbsFromHome(fromHomeId: String, toHomeId: String): Result<Unit> =
         homeRoomManager.moveBulbsFromHome(fromHomeId, toHomeId)
@@ -733,6 +733,18 @@ class BulbRepository(
         homeRoomManager.assignBulbsToRoom(roomId, bulbMacs)
 
     suspend fun deleteRoom(roomId: String): Result<Unit> = homeRoomManager.deleteRoom(roomId)
+
+    /** Renames, re-icons and re-members [roomId] in one settings write. */
+    suspend fun updateRoom(
+        roomId: String,
+        name: String,
+        iconType: BulbIconType,
+        bulbMacs: List<String>
+    ): Result<Unit> = homeRoomManager.updateRoom(roomId, name, iconType, bulbMacs)
+
+    /** Assigns [mac] to [roomId], or removes it from every Room when [roomId] is null. */
+    suspend fun setBulbRoom(mac: String, roomId: String?): Result<Unit> =
+        homeRoomManager.setBulbRoom(mac, roomId)
 
     /**
      * Cleans up repository resources and cancels background coroutines.

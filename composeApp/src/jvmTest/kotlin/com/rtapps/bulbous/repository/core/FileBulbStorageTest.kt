@@ -45,6 +45,7 @@ class FileBulbStorageTest {
             val storage = FileBulbStorage()
             val settings = AppSettings(
                 activeHomeId = "home-2",
+                language = "es",
                 rooms = listOf(
                     Room(
                         id = "room_1",
@@ -58,6 +59,20 @@ class FileBulbStorageTest {
             storage.saveSettings(settings)
 
             assertEquals(settings, storage.loadSettings())
+        }
+    }
+
+    @Test
+    fun `settings file written before the language setting decodes as system`() = runTest {
+        withStorageHome {
+            // Exactly the shape written before ticket #16 added `language`, plus a tag a later
+            // build could have dropped: both must decode (a failure would quarantine the whole
+            // settings file) and fall back to the device locale.
+            storageFile("settings.json").writeText("""{"darkTheme":true,"followSystem":false}""")
+            assertEquals(AppSettings.LANGUAGE_SYSTEM, FileBulbStorage().loadSettings().language)
+
+            storageFile("settings.json").writeText("""{"language":"de"}""")
+            assertEquals("de", FileBulbStorage().loadSettings().languageTag)
         }
     }
 
