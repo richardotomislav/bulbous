@@ -20,6 +20,7 @@ import com.rtapps.bulbous.util.HttpLogServer
 import com.rtapps.bulbous.util.LogConfig
 import com.rtapps.bulbous.util.MemoryLogStorage
 import com.rtapps.bulbous.viewmodel.BulbViewModel
+import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.component.KoinComponent
@@ -50,6 +51,7 @@ fun main() {
     application {
         val repository = remember { DesktopApp.get<BulbRepository>() }
         val viewModel = remember { DesktopApp.get<BulbViewModel>() }
+        val themeViewModel = remember { DesktopApp.get<ThemeViewModel>() }
 
         // Shared bootstrap sequence (loadPersistedBulbs -> refreshAllBulbs -> discoverBulbs),
         // matching Android's order exactly — see di/AppModule.kt.
@@ -93,7 +95,7 @@ fun main() {
                 state = WindowState(size = DpSize(420.dp, 720.dp)),
                 icon = painterResource(Res.drawable.app_icon)
             ) {
-                App(viewModel)
+                App(viewModel, themeViewModel)
             }
         }
     }

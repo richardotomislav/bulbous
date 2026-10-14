@@ -65,7 +65,7 @@ import bulbous.composeapp.generated.resources.nav_settings
 @Composable
 fun App(
     viewModel: BulbViewModel,
-    themeViewModel: ThemeViewModel = remember { ThemeViewModel(viewModel.repository) }
+    themeViewModel: ThemeViewModel
 ) {
     val darkThemeSetting by themeViewModel.darkTheme.collectAsState()
     val followSystem by themeViewModel.followSystem.collectAsState()
@@ -107,7 +107,7 @@ fun App(
         // instead of on every recomposition until the async settings write lands.
         androidx.compose.runtime.LaunchedEffect(onboardingStep, settings.isInOnboarding) {
             if (onboardingStep == "onboarding" && !settings.isInOnboarding) {
-                viewModel.updateSettings(settings.copy(isInOnboarding = true))
+                viewModel.updateSettings { it.copy(isInOnboarding = true) }
             }
         }
 

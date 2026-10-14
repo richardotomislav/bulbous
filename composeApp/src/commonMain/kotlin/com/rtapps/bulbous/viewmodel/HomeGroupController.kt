@@ -28,8 +28,7 @@ class HomeGroupController(
     fun setActiveHome(homeId: String) {
         scope.launch {
             try {
-                val current = repository.settings.value
-                repository.updateSettings(current.copy(activeHomeId = homeId))
+                repository.updateSettings { it.copy(activeHomeId = homeId) }
                 log.i("HomeGroupController", "Active home set to: $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -41,15 +40,13 @@ class HomeGroupController(
     fun createHome(name: String, bssid: String? = null, ssid: String? = null) {
         scope.launch {
             try {
-                val current = repository.settings.value
                 val newHome = WizHome(
                     id = com.rtapps.bulbous.util.currentTimeMillis().toString(),
                     name = name,
                     bssid = bssid,
                     ssid = ssid
                 )
-                val updated = current.copy(homes = current.homes + newHome)
-                repository.updateSettings(updated)
+                repository.updateSettings { it.copy(homes = it.homes + newHome) }
                 log.i("HomeGroupController", "Created home: ${newHome.name} (${newHome.id})")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -61,13 +58,13 @@ class HomeGroupController(
     fun updateHomeBssid(homeId: String, bssid: String?) {
         scope.launch {
             try {
-                val current = repository.settings.value
-                val updated = current.copy(
-                    homes = current.homes.map {
-                        if (it.id == homeId) it.copy(bssid = bssid) else it
-                    }
-                )
-                repository.updateSettings(updated)
+                repository.updateSettings { current ->
+                    current.copy(
+                        homes = current.homes.map {
+                            if (it.id == homeId) it.copy(bssid = bssid) else it
+                        }
+                    )
+                }
                 log.i("HomeGroupController", "Updated BSSID for home $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -79,13 +76,13 @@ class HomeGroupController(
     fun updateHomeSsid(homeId: String, ssid: String?) {
         scope.launch {
             try {
-                val current = repository.settings.value
-                val updated = current.copy(
-                    homes = current.homes.map {
-                        if (it.id == homeId) it.copy(ssid = ssid) else it
-                    }
-                )
-                repository.updateSettings(updated)
+                repository.updateSettings { current ->
+                    current.copy(
+                        homes = current.homes.map {
+                            if (it.id == homeId) it.copy(ssid = ssid) else it
+                        }
+                    )
+                }
                 log.i("HomeGroupController", "Updated SSID for home $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -97,13 +94,13 @@ class HomeGroupController(
     fun renameHome(homeId: String, newName: String) {
         scope.launch {
             try {
-                val current = repository.settings.value
-                val updated = current.copy(
-                    homes = current.homes.map {
-                        if (it.id == homeId) it.copy(name = newName) else it
-                    }
-                )
-                repository.updateSettings(updated)
+                repository.updateSettings { current ->
+                    current.copy(
+                        homes = current.homes.map {
+                            if (it.id == homeId) it.copy(name = newName) else it
+                        }
+                    )
+                }
                 log.i("HomeGroupController", "Renamed home $homeId to: $newName")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -116,13 +113,15 @@ class HomeGroupController(
         if (homeId == "default") return
         scope.launch {
             try {
-                val current = repository.settings.value
                 // Move orphaned bulbs to the default home
                 repository.moveBulbsFromHome(homeId, "default")
                 // Remove the home from settings
-                val updatedHomes = current.homes.filter { it.id != homeId }
-                val updatedActiveId = if (current.activeHomeId == homeId) "default" else current.activeHomeId
-                repository.updateSettings(current.copy(homes = updatedHomes, activeHomeId = updatedActiveId))
+                repository.updateSettings { current ->
+                    current.copy(
+                        homes = current.homes.filter { it.id != homeId },
+                        activeHomeId = if (current.activeHomeId == homeId) "default" else current.activeHomeId
+                    )
+                }
                 log.i("HomeGroupController", "Deleted home: $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -170,11 +169,13 @@ class HomeGroupController(
     fun updateHomeOrder(homeId: String, newOrder: List<String>) {
         scope.launch {
             try {
-                val current = repository.settings.value
-                val updatedHomes = current.homes.map {
-                    if (it.id == homeId) it.copy(customOrder = newOrder) else it
+                repository.updateSettings { current ->
+                    current.copy(
+                        homes = current.homes.map {
+                            if (it.id == homeId) it.copy(customOrder = newOrder) else it
+                        }
+                    )
                 }
-                repository.updateSettings(current.copy(homes = updatedHomes))
                 log.i("HomeGroupController", "Updated custom order for home $homeId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
