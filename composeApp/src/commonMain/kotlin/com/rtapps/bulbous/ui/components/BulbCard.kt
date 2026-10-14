@@ -52,6 +52,7 @@ import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
+import com.rtapps.bulbous.ui.theme.emittedColor
 import com.rtapps.bulbous.util.haptic
 import org.jetbrains.compose.resources.stringResource
 import org.jetbrains.compose.resources.painterResource
@@ -97,7 +98,7 @@ fun BulbCard(
     )
 
     val bulbColor = remember(bulb.state, bulb.r, bulb.g, bulb.b, bulb.temp) {
-        getBulbColor(bulb)
+        emittedColor(bulb)
     }
 
     val animatedBulbColor by animateColorAsState(
@@ -409,31 +410,6 @@ fun getModeDescription(bulb: WizBulb): String {
     return stringResource(Res.string.bulb_state_on)
 }
 
-/**
- * Determine the display color for a bulb based on its current state.
- */
-private fun getBulbColor(bulb: WizBulb): Color {
-    if (!bulb.state) return Color(0xFF9E9E9E) // gray when off
-
-    // RGB mode
-    if (bulb.r != null && bulb.g != null && bulb.b != null) {
-        return Color((bulb.r!! / 255f).coerceIn(0f, 1f), (bulb.g!! / 255f).coerceIn(0f, 1f), (bulb.b!! / 255f).coerceIn(0f, 1f))
-    }
-
-    // Color temperature mode — map kelvin to warm->cool color
-    bulb.temp?.let { temp ->
-        val t = ((temp - 2200f) / (6500f - 2200f)).coerceIn(0f, 1f)
-        return Color(
-            red = 1f - t * 0.3f,
-            green = 0.8f + t * 0.15f,
-            blue = 0.4f + t * 0.6f
-        )
-    }
-
-    // Default warm amber
-    return Color(0xFFFFC107)
-}
-
 @Composable
 private fun getBulbIcon(iconType: BulbIconType) = when (iconType) {
     BulbIconType.STANDARD -> painterResource(Res.drawable.ic_bulb_standard)
@@ -519,7 +495,7 @@ fun RoomCardCompact(
     modifier: Modifier = Modifier
 ) {
     val roomColor = remember(room.state, room.r, room.g, room.b, room.temp) {
-        getBulbColor(room)
+        emittedColor(room)
     }
 
     val animatedColor by animateColorAsState(
