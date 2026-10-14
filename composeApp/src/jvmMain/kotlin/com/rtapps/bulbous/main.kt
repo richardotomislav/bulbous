@@ -60,15 +60,17 @@ fun main() {
         // Start local HTTP log server and manage repository lifecycle.
         // The server is unauthenticated and exposes full app logs on the LAN, so it stays
         // off by default; opt in with -DenableLogServer=true.
-        DisposableEffect(Unit) {
-            val server = if (System.getProperty("enableLogServer") == "true") {
+        val logServer = remember {
+            if (System.getProperty("enableLogServer") == "true") {
                 HttpLogServer().also { it.start(8080) }
             } else {
                 AppLogger("App", false).i("Main", "log server disabled (pass -DenableLogServer=true to enable)")
                 null
             }
+        }
+        DisposableEffect(Unit) {
             onDispose {
-                server?.close()
+                logServer?.close()
                 repository.close()
             }
         }
@@ -82,7 +84,14 @@ fun main() {
         BulbousTray(
             viewModel = viewModel,
             trayState = trayState,
-            onShowWindow = { showWindow = true }
+            onShowWindow = { showWindow = true },
+            onExit = {
+                // exitApplication() = exitProcess(0), which never runs onDispose — flush and
+                // close here so the last debounce window is not lost.
+                logServer?.close()
+                repository.close()
+                exitApplication()
+            }
         )
 
         // Main window (can be hidden)

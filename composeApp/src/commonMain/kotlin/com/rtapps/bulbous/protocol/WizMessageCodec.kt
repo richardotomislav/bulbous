@@ -4,14 +4,13 @@ import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizRequest
 import com.rtapps.bulbous.model.WizResponse
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.int
 import kotlinx.serialization.json.intOrNull
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 
 /**
@@ -111,11 +110,15 @@ object WizMessageCodec {
     /**
      * Parses a `getPilot`/discovery `result` JSON object (plus optional `getSystemConfig` result)
      * into a [WizBulb]. Pure function - no I/O.
+     *
+     * Tolerant by contract: any-of-the-fields may be `JsonNull` or the wrong JSON type (wrong
+     * firmware, or any device on the unauthenticated LAN answering discovery) — such fields fall
+     * back to their defaults instead of throwing and dropping the whole bulb.
      */
     fun parseBulbState(ip: String, mac: String, result: JsonObject, systemConfig: JsonObject? = null): WizBulb {
-        val cctRange = systemConfig?.get("cctRange")?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
-            ?: result["cctRange"]?.jsonArray?.mapNotNull { it.jsonPrimitive.intOrNull }
-        val moduleName = systemConfig?.get("moduleName")?.jsonPrimitive?.contentOrNull
+        val cctRange = ((systemConfig?.get("cctRange") ?: result["cctRange"]) as? JsonArray)
+            ?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }
+        val moduleName = (systemConfig?.get("moduleName") as? JsonPrimitive)?.contentOrNull
 
         val hasRgb = if (result.containsKey("r") || result.containsKey("g") || result.containsKey("b")) true else null
         val hasTemp = if (result.containsKey("temp") || cctRange != null) true else null
@@ -123,15 +126,15 @@ object WizMessageCodec {
         return WizBulb(
             ip = ip,
             mac = mac,
-            state = result["state"]?.jsonPrimitive?.boolean ?: false,
-            dimming = result["dimming"]?.jsonPrimitive?.int ?: 100,
-            sceneId = result["sceneId"]?.jsonPrimitive?.int ?: 0,
-            temp = result["temp"]?.jsonPrimitive?.int,
-            r = result["r"]?.jsonPrimitive?.int,
-            g = result["g"]?.jsonPrimitive?.int,
-            b = result["b"]?.jsonPrimitive?.int,
-            rssi = result["rssi"]?.jsonPrimitive?.int ?: 0,
-            speed = result["speed"]?.jsonPrimitive?.int,
+            state = result.booleanOrNull("state") ?: false,
+            dimming = result.intOrNull("dimming") ?: 100,
+            sceneId = result.intOrNull("sceneId") ?: 0,
+            temp = result.intOrNull("temp"),
+            r = result.intOrNull("r"),
+            g = result.intOrNull("g"),
+            b = result.intOrNull("b"),
+            rssi = result.intOrNull("rssi") ?: 0,
+            speed = result.intOrNull("speed"),
             cctRange = cctRange,
             moduleName = moduleName,
             hasRgb = hasRgb,
@@ -139,10 +142,20 @@ object WizMessageCodec {
         )
     }
 
+    /** `state`-style flag: absent, `JsonNull`, or non-boolean → null. */
+    private fun JsonObject.booleanOrNull(key: String): Boolean? =
+        (this[key] as? JsonPrimitive)?.booleanOrNull
+
+    /** Numeric field: absent, `JsonNull`, or non-numeric → null. */
+    private fun JsonObject.intOrNull(key: String): Int? =
+        (this[key] as? JsonPrimitive)?.intOrNull
+
     /**
      * Extracts the `mac` field from a discovery/getPilot response `result` object, if present.
+     * Returns null for a `JsonNull` mac instead of the literal string "null".
      */
-    fun extractMac(result: JsonObject): String? = result["mac"]?.jsonPrimitive?.content
+    fun extractMac(result: JsonObject): String? =
+        (result["mac"] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
 
     /**
      * True if a decoded [WizResponse] represents a usable discovery reply: matches the

@@ -2,6 +2,7 @@ package com.rtapps.bulbous.protocol
 
 import com.rtapps.bulbous.model.WizRequest
 import com.rtapps.bulbous.model.WizResponse
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.boolean
@@ -292,5 +293,69 @@ class WizMessageCodecTest {
         assertEquals(false, bulb.state)
         assertEquals(10, bulb.dimming)
         assertEquals(-70, bulb.rssi)
+    }
+
+    // ── JSON-null tolerance (ticket #4) ─────────────────────────────
+
+    @Test
+    fun `parseBulbState tolerates json null fields instead of throwing`() {
+        // The LAN protocol is unauthenticated: any device can answer a discovery broadcast, and
+        // quirky firmware sends JsonNull for fields it has no value for. Before ticket #4 the
+        // int/boolean casts threw and the bulb was dropped from discovery entirely.
+        val result = buildJsonObject {
+            put("mac", JsonNull)
+            put("state", JsonNull)
+            put("dimming", JsonNull)
+            put("sceneId", JsonNull)
+            put("temp", JsonNull)
+            put("r", JsonNull)
+            put("g", JsonNull)
+            put("b", JsonNull)
+            put("rssi", JsonNull)
+            put("speed", JsonNull)
+            put("cctRange", JsonNull)
+        }
+        val systemConfig = buildJsonObject {
+            put("moduleName", JsonNull)
+            put("cctRange", JsonNull)
+        }
+
+        val bulb = WizMessageCodec.parseBulbState("192.168.1.30", "AABBCCDDEEFF", result, systemConfig)
+
+        assertEquals(false, bulb.state)
+        assertEquals(100, bulb.dimming)
+        assertEquals(0, bulb.sceneId)
+        assertEquals(0, bulb.rssi)
+        assertNull(bulb.temp)
+        assertNull(bulb.speed)
+        assertNull(bulb.cctRange)
+        assertNull(bulb.moduleName)
+    }
+
+    @Test
+    fun `parseBulbState tolerates wrong-typed fields instead of throwing`() {
+        val result = buildJsonObject {
+            put("state", "not-a-boolean")
+            put("dimming", buildJsonObject { put("nested", 1) })
+            put("sceneId", buildJsonArray { add(JsonPrimitive(1)) })
+            put("temp", "not-a-number")
+            put("rssi", JsonNull)
+        }
+
+        val bulb = WizMessageCodec.parseBulbState("192.168.1.31", "AABBCCDDEEFF", result)
+
+        assertEquals(false, bulb.state)
+        assertEquals(100, bulb.dimming)
+        assertEquals(0, bulb.sceneId)
+        assertEquals(0, bulb.rssi)
+        assertNull(bulb.temp)
+    }
+
+    @Test
+    fun `extractMac returns null for a json null mac field`() {
+        // JsonNull.content is the literal string "null" — without the guard this produced a
+        // phantom bulb keyed "null".
+        val result = buildJsonObject { put("mac", JsonNull) }
+        assertNull(WizMessageCodec.extractMac(result))
     }
 }

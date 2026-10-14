@@ -38,12 +38,16 @@ private fun List<com.rtapps.bulbous.model.WizBulb>.toTrayEntries(): List<TrayBul
  * System tray integration for the WiZ Controller.
  * Shows a tray icon with a context menu containing per-bulb toggle items,
  * all-on/all-off controls, and discovery trigger.
+ *
+ * [onExit] is invoked by the Exit item; `exitApplication()` = `exitProcess(0)` skips Compose's
+ * disposal callbacks, so the caller is responsible for flushing persistence before exiting.
  */
 @Composable
 fun ApplicationScope.BulbousTray(
     viewModel: BulbViewModel,
     trayState: TrayState,
-    onShowWindow: () -> Unit
+    onShowWindow: () -> Unit,
+    onExit: () -> Unit
 ) {
     val bulbs by remember(viewModel) {
         viewModel.homeFilteredBulbs
@@ -110,7 +114,7 @@ fun ApplicationScope.BulbousTray(
             )
             Item(
                 text = stringResource(Res.string.exit),
-                onClick = ::exitApplication
+                onClick = onExit
             )
         }
     )

@@ -38,6 +38,7 @@ class BulbRepository(
 ) : BulbStateManager, BulbPersistence {
     private val logger = AppLogger("BulbRepository")
     private val mutex = Mutex()
+    private val isClosed = java.util.concurrent.atomic.AtomicBoolean(false)
     private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
     private val _bulbUpdates = MutableSharedFlow<WizBulb>(extraBufferCapacity = 100)
     private val _settings = MutableStateFlow(com.rtapps.bulbous.model.AppSettings())
@@ -342,8 +343,8 @@ class BulbRepository(
 
     // Custom Repository methods
     
-    suspend fun discoverBulbs(forceRefresh: Boolean = false): Result<List<WizBulb>> =
-        discoveryCoordinator.discoverBulbs(forceRefresh)
+    suspend fun discoverBulbs(): Result<List<WizBulb>> =
+        discoveryCoordinator.discoverBulbs()
 
     suspend fun loadPersistedBulbs() {
         loadSettings()
@@ -587,10 +588,23 @@ class BulbRepository(
 
     /**
      * Cleans up repository resources and cancels background coroutines.
+     *
+     * Flushes first: control actions are persisted through a debounced writer, so without a
+     * synchronous flush here a quit inside that window would lose the user's last change.
+     * Idempotent — the desktop exit path and any teardown callback may both call it.
      */
     override fun close() {
+        if (!isClosed.compareAndSet(false, true)) return
         logger.i("BulbRepository", "Closing repository and canceling scope")
         homeAutoSwitcher.stop()
+        runBlocking {
+            // Push the current in-memory list into the persistence cache; persistence.close()
+            // (the storage adapter) writes it out synchronously. Skipped until the initial load
+            // has run so a never-loaded repository cannot overwrite a good store.
+            if (_isInitialized.value) {
+                saveAllBulbs(_bulbs.value)
+            }
+        }
         repositoryScope.cancel()
         persistence?.close()
         protocolCore.close()

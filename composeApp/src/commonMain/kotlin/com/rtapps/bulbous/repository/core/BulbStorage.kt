@@ -57,7 +57,13 @@ data class StoredBulbData(
     val moduleName: String? = null,
     val isOnline: Boolean = false,
     val homeId: String = "default",
-    val iconType: BulbIconType = BulbIconType.STANDARD
+    val iconType: BulbIconType = BulbIconType.STANDARD,
+    /**
+     * Schema note (ticket #4, 2026-10-14): added `isHidden`. Additive only — the default keeps
+     * pre-existing bulbs.json / SharedPreferences payloads (which have no such key) decodable,
+     * and no existing key was renamed or repurposed.
+     */
+    val isHidden: Boolean = false
 )
 
 
