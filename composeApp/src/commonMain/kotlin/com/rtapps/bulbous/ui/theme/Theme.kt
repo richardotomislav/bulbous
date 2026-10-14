@@ -1,19 +1,21 @@
 package com.rtapps.bulbous.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.MaterialExpressiveTheme
+import androidx.compose.material3.MotionScheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
-import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.TextStyle
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import com.rtapps.bulbous.util.MotionPreference
 import bulbous.composeapp.generated.resources.Res
 import bulbous.composeapp.generated.resources.hanken_grotesk_bold
 import bulbous.composeapp.generated.resources.hanken_grotesk_extrabold
@@ -22,88 +24,18 @@ import bulbous.composeapp.generated.resources.hanken_grotesk_regular
 import bulbous.composeapp.generated.resources.hanken_grotesk_semibold
 import org.jetbrains.compose.resources.Font
 
-// ── Amber "Calm + Glow" Color Palette ─────────────────────────────────────────
-// Canonical source: docs/design/Wiz bulbs app redesign/Bulbous Redesign.dc.html
-// (<script data-dc-script> lightTokens/darkTokens), mirrored verbatim in
-// .specs-fire/intents/design-system-foundation/work-items/amber-glow-theme-tokens.md
-// Replaces the retired One UI blue palette.
-
-val BulbousAccentAmberLight = Color(0xFFFF8A00)
-val BulbousAccentAmberDark = Color(0xFFFF9D2E)
-val BulbousAccentAmberSecondary = Color(0xFFFFB24A) // secondary, same in both themes
-val BulbousAccentRed = Color(0xFFE8534B)
-
-private val BackgroundDark = Color(0xFF0D0D0D)
-private val SurfaceDark = Color(0xFF1C1C1C)
-private val SurfaceContainerDark = Color(0xFF242424)
-private val SurfaceContainerHighDark = Color(0xFF2C2C2C)
-private val OnSurfaceDark = Color(0xFFFFFFFF)
-private val OnPrimaryDark = Color(0xFF1A1206)
-private val OutlineDark = Color(0x14FFFFFF) // rgba(255,255,255,0.08)
-
-private val BackgroundLight = Color(0xFFF2F2F7)
-private val SurfaceLight = Color(0xFFFFFFFF)
-private val SurfaceContainerLight = Color(0xFFF4F4F8)
-private val SurfaceContainerHighLight = Color(0xFFE8E8EF)
-private val OnSurfaceLight = Color(0xFF0B0B0C)
-private val OnPrimaryLight = Color(0xFFFFFFFF)
-private val OutlineLight = Color(0x12000000) // rgba(0,0,0,0.07)
-
-private val DarkColorScheme = darkColorScheme(
-    primary = BulbousAccentAmberDark,
-    onPrimary = OnPrimaryDark,
-    primaryContainer = SurfaceDark,
-    onPrimaryContainer = OnSurfaceDark,
-    secondary = BulbousAccentAmberSecondary,
-    onSecondary = OnPrimaryDark,
-    secondaryContainer = SurfaceContainerDark,
-    onSecondaryContainer = OnSurfaceDark,
-    tertiary = BulbousAccentAmberSecondary,
-    onTertiary = OnPrimaryDark,
-    background = BackgroundDark,
-    onBackground = OnSurfaceDark,
-    surface = SurfaceDark,
-    onSurface = OnSurfaceDark,
-    surfaceVariant = SurfaceContainerHighDark,
-    onSurfaceVariant = OnSurfaceDark,
-    surfaceContainer = SurfaceContainerDark,
-    surfaceContainerHigh = SurfaceContainerHighDark,
-    outline = OutlineDark,
-    outlineVariant = OutlineDark,
-    error = BulbousAccentRed,
-    onError = Color.White
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = BulbousAccentAmberLight,
-    onPrimary = OnPrimaryLight,
-    primaryContainer = SurfaceLight,
-    onPrimaryContainer = OnSurfaceLight,
-    secondary = BulbousAccentAmberSecondary,
-    onSecondary = OnPrimaryLight,
-    secondaryContainer = SurfaceContainerLight,
-    onSecondaryContainer = OnSurfaceLight,
-    tertiary = BulbousAccentAmberSecondary,
-    onTertiary = OnPrimaryLight,
-    background = BackgroundLight,
-    onBackground = OnSurfaceLight,
-    surface = SurfaceLight,
-    onSurface = OnSurfaceLight,
-    surfaceVariant = SurfaceContainerHighLight,
-    onSurfaceVariant = OnSurfaceLight,
-    surfaceContainer = SurfaceContainerLight,
-    surfaceContainerHigh = SurfaceContainerHighLight,
-    outline = OutlineLight,
-    outlineVariant = OutlineLight,
-    error = BulbousAccentRed,
-    onError = Color.White
-)
+/**
+ * True when the platform asks the app to skip decorative motion. Read it instead of
+ * animating unconditionally: transitions degrade to cross-fades and the expressive
+ * [MotionScheme] falls back to the standard one.
+ */
+val LocalReduceMotion: ProvidableCompositionLocal<Boolean> = staticCompositionLocalOf { false }
 
 /**
  * Hanken Grotesk FontFamily, wired via Compose Resources (5 static OFL weights
- * bundled at composeApp/src/commonMain/composeResources/font/). Loaded once per
- * composition and applied to every Typography slot below — sizes/weights are
- * unchanged from the prior One UI type scale, only the typeface changes.
+ * bundled at composeApp/src/commonMain/composeResources/font/). The typeface is the
+ * app's, the type scale is Material 3's — the retired One UI / Calm+Glow size scale
+ * is not reproduced here.
  */
 @Composable
 fun hankenGroteskFontFamily(): FontFamily = FontFamily(
@@ -114,127 +46,53 @@ fun hankenGroteskFontFamily(): FontFamily = FontFamily(
     Font(Res.font.hanken_grotesk_extrabold, weight = FontWeight.ExtraBold)
 )
 
-private fun bulbousTypography(fontFamily: FontFamily) = Typography(
-    displayLarge = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 57.sp,
-        lineHeight = 64.sp,
-        letterSpacing = (-0.25).sp
-    ),
-    displayMedium = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 45.sp,
-        lineHeight = 52.sp,
-        letterSpacing = 0.sp
-    ),
-    displaySmall = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 36.sp,
-        lineHeight = 44.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineLarge = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 32.sp,
-        lineHeight = 40.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineMedium = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 28.sp,
-        lineHeight = 36.sp,
-        letterSpacing = 0.sp
-    ),
-    headlineSmall = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 24.sp,
-        lineHeight = 32.sp,
-        letterSpacing = 0.sp
-    ),
-    titleLarge = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 22.sp,
-        lineHeight = 28.sp,
-        letterSpacing = 0.sp
-    ),
-    titleMedium = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 18.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.15.sp
-    ),
-    titleSmall = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    bodyLarge = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 16.sp,
-        lineHeight = 24.sp,
-        letterSpacing = 0.5.sp
-    ),
-    bodyMedium = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.25.sp
-    ),
-    bodySmall = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.4.sp
-    ),
-    labelLarge = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 14.sp,
-        lineHeight = 20.sp,
-        letterSpacing = 0.1.sp
-    ),
-    labelMedium = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 12.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    ),
-    labelSmall = TextStyle(
-        fontFamily = fontFamily,
-        fontWeight = FontWeight.Medium,
-        fontSize = 11.sp,
-        lineHeight = 16.sp,
-        letterSpacing = 0.5.sp
-    )
+private fun Typography.withFontFamily(family: FontFamily) = Typography(
+    displayLarge = displayLarge.copy(fontFamily = family),
+    displayMedium = displayMedium.copy(fontFamily = family),
+    displaySmall = displaySmall.copy(fontFamily = family),
+    headlineLarge = headlineLarge.copy(fontFamily = family),
+    headlineMedium = headlineMedium.copy(fontFamily = family),
+    headlineSmall = headlineSmall.copy(fontFamily = family),
+    titleLarge = titleLarge.copy(fontFamily = family),
+    titleMedium = titleMedium.copy(fontFamily = family),
+    titleSmall = titleSmall.copy(fontFamily = family),
+    bodyLarge = bodyLarge.copy(fontFamily = family),
+    bodyMedium = bodyMedium.copy(fontFamily = family),
+    bodySmall = bodySmall.copy(fontFamily = family),
+    labelLarge = labelLarge.copy(fontFamily = family),
+    labelMedium = labelMedium.copy(fontFamily = family),
+    labelSmall = labelSmall.copy(fontFamily = family)
 )
 
+/**
+ * The app's only design system: Material 3 Expressive (ADR-0001). `MaterialExpressiveTheme`
+ * with the expressive [MotionScheme] as the default motion, spring physics available through
+ * `MaterialTheme.motionScheme`, and the M3 baseline color scheme (a brand palette, if any,
+ * lands with the surface tickets — the amber Calm+Glow tokens are retired, not re-skinned).
+ *
+ * @param reduceMotion when true (platform reduced-motion preference) the standard motion
+ *   scheme replaces the expressive one and callers are expected to drop decorative
+ *   transitions — see [LocalReduceMotion].
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BulbousTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
+    reduceMotion: Boolean = MotionPreference.isReduceMotionEnabled,
     content: @Composable () -> Unit
 ) {
-    val colorScheme = if (darkTheme) DarkColorScheme else LightColorScheme
-    val extendedColors = if (darkTheme) DarkExtendedColors else LightExtendedColors
+    val colorScheme = remember(darkTheme) { if (darkTheme) darkColorScheme() else lightColorScheme() }
+    val extendedColors = remember(colorScheme) { extendedColors(colorScheme) }
     val fontFamily = hankenGroteskFontFamily()
-    val typography = remember(fontFamily) { bulbousTypography(fontFamily) }
+    val typography = remember(fontFamily) { Typography().withFontFamily(fontFamily) }
 
-    CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
-        MaterialTheme(
+    CompositionLocalProvider(
+        LocalExtendedColors provides extendedColors,
+        LocalReduceMotion provides reduceMotion
+    ) {
+        MaterialExpressiveTheme(
             colorScheme = colorScheme,
+            motionScheme = if (reduceMotion) MotionScheme.standard() else MotionScheme.expressive(),
             typography = typography,
             shapes = BulbousMaterialShapes,
             content = content

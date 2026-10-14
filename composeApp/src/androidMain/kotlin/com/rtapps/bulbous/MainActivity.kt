@@ -5,7 +5,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
-import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
@@ -65,21 +64,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         instanceRef = WeakReference(this)
 
-        // Handle predictive back gesture
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                val selectedBulb = viewModel.selectedBulb.value
-                if (selectedBulb != null) {
-                    // If we're viewing a bulb detail screen, go back to main list
-                    viewModel.selectBulb(null)
-                } else {
-                    // If no bulb selected, allow default back behavior
-                    // (which will close the app since we're at the root)
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
-                }
-            }
-        })
+        // System back is owned by the shell (`AppBackHandler` in AppShell/App): it pops pushed
+        // routes and returns to the Luces tab before the activity's default (exit) applies.
 
         setContent {
             App(viewModel, themeViewModel)
