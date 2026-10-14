@@ -187,7 +187,7 @@ fun LucesScreen(
                             isOnline = members.any { it.isOnline },
                             onClick = { onEntityClick(room) },
                             onToggle = { viewModel.toggle(room.mac) },
-                            onDimmingChange = { viewModel.setBrightness(room.mac, it) }
+                            onDimmingChange = { viewModel.setBrightness(listOf(room.mac), it) }
                         )
                     }
                 }
@@ -199,7 +199,7 @@ fun LucesScreen(
                             bulb = bulb,
                             onClick = { onEntityClick(bulb) },
                             onToggle = { viewModel.toggle(bulb.mac) },
-                            onDimmingChange = { viewModel.setBrightness(bulb.mac, it) }
+                            onDimmingChange = { viewModel.setBrightness(listOf(bulb.mac), it) }
                         )
                     }
                 }

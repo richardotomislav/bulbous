@@ -3,34 +3,26 @@ package com.rtapps.bulbous.ui.screens
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.PowerSettingsNew
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -38,304 +30,249 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.WizScene
-import com.rtapps.bulbous.ui.components.CollapsingHeader
-import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
-import com.rtapps.bulbous.ui.components.RenameDialog
-import com.rtapps.bulbous.ui.components.SceneTileGrid
+import com.rtapps.bulbous.model.aggregateBulb
 import com.rtapps.bulbous.ui.components.getModeDescription
 import com.rtapps.bulbous.ui.screens.control.BrightnessSection
-import com.rtapps.bulbous.ui.screens.control.ColorSection
-import com.rtapps.bulbous.ui.screens.control.ControlSectionCard
+import com.rtapps.bulbous.ui.screens.control.ColorPresetsBlock
+import com.rtapps.bulbous.ui.screens.control.ColorTemperatureBlock
+import com.rtapps.bulbous.ui.screens.control.HeroGlow
 import com.rtapps.bulbous.ui.screens.control.ModesSection
-import com.rtapps.bulbous.ui.screens.control.PowerSection
-import com.rtapps.bulbous.ui.screens.control.TemperatureSection
+import com.rtapps.bulbous.ui.screens.control.PowerOrb
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
+import com.rtapps.bulbous.ui.theme.emittedColor
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
-import bulbous.composeapp.generated.resources.*
+import bulbous.composeapp.generated.resources.Res
+import bulbous.composeapp.generated.resources.back
+import bulbous.composeapp.generated.resources.bulb_offline_warning_message
+import bulbous.composeapp.generated.resources.bulb_offline_warning_title
+import bulbous.composeapp.generated.resources.capture_scene_hint
+import bulbous.composeapp.generated.resources.scene
+import bulbous.composeapp.generated.resources.scene_saved
+import bulbous.composeapp.generated.resources.selected_lights
 
+/**
+ * Pushed Control screen for one Bulb, one Room, or a multi-selection: hero glow and orb tied to
+ * the scope's live state, streaming brightness, Modos de luz presets, Color (CCT + wheel +
+ * presets), and the Escena capture action in the app bar.
+ *
+ * Nothing here talks to a bulb directly — every interaction goes through [BulbViewModel], which
+ * persists/streams via the repository, so optimistic state and its rollback stay in one place.
+ * Effects (#12) and captured-Scene application (#13) slot in as further sections.
+ */
 @Composable
 fun BulbControlScreen(
     viewModel: BulbViewModel,
-    bulbMac: String,
+    targetMacs: List<String>,
     onBack: () -> Unit
 ) {
-    val bulb by viewModel.selectedBulb.collectAsState()
+    val bulbs by viewModel.bulbs.collectAsState()
+    val entities = remember(targetMacs, bulbs) {
+        targetMacs.mapNotNull { mac -> bulbs.find { it.mac == mac } }
+    }
 
-    if (bulb == null || bulb?.mac != bulbMac) {
-        SideEffect {
-            onBack()
-        }
+    if (entities.isEmpty()) {
+        // Scope vanished (bulb forgotten, room deleted): leave instead of showing a dead screen.
+        SideEffect { onBack() }
         return
     }
 
+    val scope = remember(entities) { entities.aggregateBulb() }
     val settings by viewModel.repository.settings.collectAsState()
-    val currentBulb = bulb!!
-    val isNightLightActive = WizScene.isNightLight(currentBulb.sceneId)
-    val isDimToWarmActive = WizScene.isDimToWarm(currentBulb.sceneId)
-    val isSpecialSceneActive = isNightLightActive || isDimToWarmActive
+    val sceneCaptured by viewModel.sceneCaptured.collectAsState()
+
+    val isNightLightActive = WizScene.isNightLight(scope.sceneId)
+    val isSpecialSceneActive = isNightLightActive || WizScene.isDimToWarm(scope.sceneId)
+    val lightColor = emittedColor(scope)
+    val activeMode = remember(scope) { LightMode.entries.firstOrNull { it.matches(scope) } }
 
     val brightnessInteractionSource = remember { MutableInteractionSource() }
     val isBrightnessDragged by brightnessInteractionSource.collectIsDraggedAsState()
-    var localBrightness by remember(currentBulb.mac) { mutableIntStateOf(currentBulb.dimming) }
-
-    LaunchedEffect(currentBulb.dimming) {
-        if (!isBrightnessDragged) {
-            localBrightness = currentBulb.dimming
-        }
+    var localBrightness by remember(scope.mac) { mutableIntStateOf(scope.dimming) }
+    LaunchedEffect(scope.dimming, isBrightnessDragged) {
+        if (!isBrightnessDragged) localBrightness = scope.dimming
     }
 
     val tempInteractionSource = remember { MutableInteractionSource() }
     val isTempDragged by tempInteractionSource.collectIsDraggedAsState()
-    var localTemp by remember(currentBulb.mac) { mutableIntStateOf(currentBulb.temp ?: 4000) }
-
-    LaunchedEffect(currentBulb.temp) {
-        if (!isTempDragged && currentBulb.temp != null) {
-            localTemp = currentBulb.temp!!
-        }
+    var localTemp by remember(scope.mac) { mutableIntStateOf(scope.temp ?: 4000) }
+    LaunchedEffect(scope.temp, isTempDragged) {
+        if (!isTempDragged && scope.temp != null) localTemp = scope.temp!!
     }
 
-    var showMoreMenu by remember { mutableStateOf(false) }
-    val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
-    val listState = rememberLazyListState()
-    val headerSubtitle = getModeDescription(currentBulb)
+    val title = if (entities.size > 1) {
+        stringResource(Res.string.selected_lights, entities.size)
+    } else {
+        scope.displayName
+    }
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+    Column(modifier = Modifier.fillMaxSize()) {
+        ControlTopBar(
+            title = title,
+            subtitle = getModeDescription(scope),
+            isCaptured = sceneCaptured,
+            onCapture = { viewModel.captureScene(targetMacs, title) },
+            onBack = onBack
+        )
+
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Spacing.MD)
+                .padding(bottom = Spacing.XL),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(Spacing.LG)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = Spacing.XXS),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(Res.string.back)
-                    )
-                }
+            if (!scope.isOnline) OfflineNote()
+
+            HeroGlow(
+                isOn = scope.state,
+                brightness = localBrightness,
+                color = lightColor,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            PowerOrb(
+                isOn = scope.state,
+                onToggle = { viewModel.toggleTargets(targetMacs) }
+            )
+
+            BrightnessSection(
+                brightness = localBrightness,
+                color = lightColor,
+                onBrightnessChange = { value ->
+                    localBrightness = value
+                    viewModel.setBrightness(targetMacs, value)
+                },
+                enabled = scope.state && !isNightLightActive,
+                interactionSource = brightnessInteractionSource
+            )
+
+            ModesSection(
+                activeMode = activeMode,
+                enabled = true,
+                onModeSelected = { mode -> viewModel.applyLightMode(targetMacs, mode) }
+            )
+
+            if (scope.supportsTemp) {
+                ColorTemperatureBlock(
+                    temperature = localTemp,
+                    minTemp = scope.minTemp,
+                    maxTemp = scope.maxTemp,
+                    enabled = scope.state && !isSpecialSceneActive,
+                    onTemperatureChange = { value ->
+                        localTemp = value
+                        viewModel.setTemperature(targetMacs, value)
+                    },
+                    interactionSource = tempInteractionSource
+                )
             }
-            CollapsingHeader(
-                title = currentBulb.displayName,
-                listState = listState,
-                subtitle = headerSubtitle,
-                actions = {
-                    IconButton(
-                        onClick = {
-                            haptic.mediumFeedback()
-                            viewModel.toggle(currentBulb.mac)
-                        }
-                    ) {
-                        Icon(
-                            Icons.Default.PowerSettingsNew,
-                            contentDescription = stringResource(if (currentBulb.state) Res.string.turn_off else Res.string.turn_on),
-                            tint = if (currentBulb.state) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink2
-                        )
-                    }
-                    Box {
-                        IconButton(onClick = { showMoreMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(Res.string.more_options))
-                        }
-                        DropdownMenu(
-                            expanded = showMoreMenu,
-                            onDismissRequest = { showMoreMenu = false }
-                        ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.rename)) },
-                                onClick = {
-                                    showMoreMenu = false
-                                    viewModel.requestRename(currentBulb.mac)
-                                },
-                                leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) }
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(Res.string.forget_bulb)) },
-                                onClick = {
-                                    showMoreMenu = false
-                                    viewModel.removeBulbFromMain(currentBulb.mac)
-                                    onBack()
-                                },
-                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error) }
-                            )
-                        }
-                    }
-                }
-            ) {
-                LazyColumn(
-                    state = listState,
-                    modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = Spacing.MD, end = Spacing.MD, bottom = Spacing.XL),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.MD)
-                ) {
-                    item {
-                        CollapsingHeaderTitle(
-                            title = currentBulb.displayName,
-                            subtitle = headerSubtitle
-                        )
-                    }
 
-                    if (!currentBulb.isOnline) {
-                        item { OfflineBanner() }
-                    }
-
-                    item {
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(vertical = Spacing.SM),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            PowerSection(
-                                isOn = currentBulb.state,
-                                onToggle = { viewModel.toggle(currentBulb.mac) }
-                            )
-                        }
-                    }
-
-                    item {
-                        BrightnessSection(
-                            brightness = localBrightness,
-                            onBrightnessChange = { value ->
-                                localBrightness = value
-                                viewModel.setBrightness(currentBulb.mac, value)
-                            },
-                            enabled = currentBulb.state && !isNightLightActive,
-                            interactionSource = brightnessInteractionSource
-                        )
-                    }
-
-                    if (currentBulb.supportsTemp) {
-                        item {
-                            TemperatureSection(
-                                temperature = localTemp,
-                                onTemperatureChange = { value ->
-                                    localTemp = value
-                                    viewModel.setTemperature(currentBulb.mac, value)
-                                },
-                                minTemp = currentBulb.minTemp,
-                                maxTemp = currentBulb.maxTemp,
-                                enabled = currentBulb.state && !isSpecialSceneActive,
-                                interactionSource = tempInteractionSource
-                            )
-                        }
-                    }
-
-                    if (currentBulb.supportsRgb) {
-                        item {
-                            ColorSection(
-                                red = currentBulb.r,
-                                green = currentBulb.g,
-                                blue = currentBulb.b,
-                                onColorSelected = { r, g, b ->
-                                    viewModel.setColor(currentBulb.mac, r, g, b)
-                                },
-                                enabled = currentBulb.state && !isSpecialSceneActive,
-                                isGlassmorphismEnabled = settings.isGlassmorphismEnabled
-                            )
-                        }
-                    }
-
-                    item {
-                        ScenesSection(
-                            currentSceneId = currentBulb.sceneId,
-                            onSceneSelected = { sceneId ->
-                                viewModel.setScene(currentBulb.mac, sceneId)
-                            },
-                            enabled = currentBulb.state
-                        )
-                    }
-
-                    item {
-                        ModesSection(
-                            nightLightActive = isNightLightActive,
-                            dimToWarmActive = isDimToWarmActive,
-                            enabled = currentBulb.state,
-                            onNightLightChange = { newValue ->
-                                if (newValue) {
-                                    viewModel.setScene(currentBulb.mac, WizScene.NIGHT_LIGHT_ID)
-                                } else {
-                                    viewModel.setTemperature(currentBulb.mac, 4000)
-                                }
-                            },
-                            onDimToWarmChange = { newValue ->
-                                if (newValue) {
-                                    viewModel.setScene(currentBulb.mac, WizScene.DIM_TO_WARM_ID)
-                                } else {
-                                    viewModel.setTemperature(currentBulb.mac, 4000)
-                                }
-                            }
-                        )
-                    }
-
-                    item { Spacer(modifier = Modifier.height(Spacing.LG)) }
-                }
+            if (scope.supportsRgb) {
+                ColorPresetsBlock(
+                    red = scope.r,
+                    green = scope.g,
+                    blue = scope.b,
+                    enabled = scope.state && !isSpecialSceneActive,
+                    isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+                    onColorSelected = { r, g, b -> viewModel.setColor(targetMacs, r, g, b) }
+                )
             }
         }
     }
+}
 
-    renamingBulbMac?.let { mac ->
-        if (mac == currentBulb.mac) {
-            RenameDialog(
-                initialName = currentBulb.displayName,
-                isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
-                onConfirm = { newName, newIcon ->
-                    viewModel.setBulbDetails(newName, newIcon)
+/** Back, the scope's name, and the Escena capture action top-right (prototype finding #4). */
+@Composable
+private fun ControlTopBar(
+    title: String,
+    subtitle: String,
+    isCaptured: Boolean,
+    onCapture: () -> Unit,
+    onBack: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.XS, vertical = Spacing.XXS),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription = stringResource(Res.string.back)
+            )
+        }
+        Column(modifier = Modifier.weight(1f).padding(start = Spacing.XXS)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = BulbousTheme.colors.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        FilledTonalButton(
+            onClick = {
+                haptic.mediumFeedback()
+                onCapture()
+            },
+            modifier = Modifier.padding(start = Spacing.XXS)
+        ) {
+            Icon(
+                imageVector = if (isCaptured) Icons.Filled.Check else Icons.Filled.PhotoCamera,
+                contentDescription = if (isCaptured) {
+                    null
+                } else {
+                    stringResource(Res.string.capture_scene_hint)
                 },
-                onDismiss = {
-                    viewModel.cancelRename()
-                }
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(Spacing.XXS))
+            Text(
+                text = stringResource(if (isCaptured) Res.string.scene_saved else Res.string.scene),
+                style = MaterialTheme.typography.labelLarge
             )
         }
     }
 }
 
+/** Offline notice: the scope is not answering, so every command will roll back. */
 @Composable
-private fun ScenesSection(
-    currentSceneId: Int,
-    onSceneSelected: (Int) -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier
-) {
-    ControlSectionCard(
-        title = stringResource(Res.string.scene),
-        modifier = modifier
-    ) {
-        SceneTileGrid(
-            currentSceneId = currentSceneId,
-            onSceneSelected = onSceneSelected,
-            enabled = enabled
-        )
-    }
-}
-
-@Composable
-private fun OfflineBanner(modifier: Modifier = Modifier) {
-    Card(
+private fun OfflineNote(modifier: Modifier = Modifier) {
+    Surface(
         modifier = modifier.fillMaxWidth(),
         shape = BulbousShapes.card,
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.errorContainer
-        )
+        color = MaterialTheme.colorScheme.errorContainer,
+        contentColor = MaterialTheme.colorScheme.onErrorContainer
     ) {
         Row(
             modifier = Modifier.padding(Spacing.MD),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
-                imageVector = Icons.Default.WifiOff,
+                imageVector = Icons.Filled.WifiOff,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onErrorContainer,
                 modifier = Modifier.size(24.dp)
             )
             Spacer(modifier = Modifier.width(Spacing.SM))
@@ -343,8 +280,7 @@ private fun OfflineBanner(modifier: Modifier = Modifier) {
                 Text(
                     text = stringResource(Res.string.bulb_offline_warning_title),
                     style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onErrorContainer
+                    fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = stringResource(Res.string.bulb_offline_warning_message),

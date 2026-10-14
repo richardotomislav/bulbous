@@ -6,8 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -48,7 +48,7 @@ import bulbous.composeapp.generated.resources.more_colors
 import bulbous.composeapp.generated.resources.pick_a_color
 import bulbous.composeapp.generated.resources.warm
 
-/** Perceived-luminance cutoff (0–255) above which a swatch needs a dark check glyph. */
+/** Perceived-luminance cutoff (0-255) above which a swatch needs a dark check glyph. */
 private const val LightSwatchLuminance = 186
 
 private val PresetColors = listOf(
@@ -64,31 +64,36 @@ private val ColorWheelSwatchBrush = Brush.sweepGradient(
     listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
 )
 
+/** Colored-white half of the Color section: the warm-to-cool ramp on the protocol's 100K step. */
 @Composable
-fun TemperatureSection(
+internal fun ColorTemperatureBlock(
     temperature: Int,
-    onTemperatureChange: (Int) -> Unit,
     minTemp: Int,
     maxTemp: Int,
     enabled: Boolean,
+    onTemperatureChange: (Int) -> Unit,
     interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier
 ) {
-    ControlSectionCard(
-        title = stringResource(Res.string.color_temperature),
-        valueText = "${temperature}K",
-        valueColor = if (enabled) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink3,
-        modifier = modifier
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.color_temperature),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${temperature}K",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (enabled) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink3
+            )
+        }
         BulbousGradientSlider(
             value = temperature.toFloat(),
-            onValueChange = { newValue ->
-                onTemperatureChange(newValue.toInt())
-            },
+            onValueChange = { onTemperatureChange(it.toInt()) },
             valueRange = minTemp.toFloat()..maxTemp.toFloat(),
             enabled = enabled,
             interactionSource = interactionSource,
-            thumbColor = MaterialTheme.colorScheme.primary,
             step = 100f,
             modifier = Modifier.fillMaxWidth()
         )
@@ -110,14 +115,15 @@ fun TemperatureSection(
     }
 }
 
+/** RGB half of the Color section: preset swatches plus the wheel for anything else. */
 @Composable
-fun ColorSection(
+internal fun ColorPresetsBlock(
     red: Int?,
     green: Int?,
     blue: Int?,
-    onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
     enabled: Boolean,
     isGlassmorphismEnabled: Boolean,
+    onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showWheelDialog by remember { mutableStateOf(false) }
@@ -127,12 +133,13 @@ fun ColorSection(
         MaterialTheme.colorScheme.primary
     }
 
-    ControlSectionCard(
-        title = stringResource(Res.string.color),
-        modifier = modifier
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(Res.string.color),
+            style = MaterialTheme.typography.titleSmall
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.XS),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -194,10 +201,7 @@ fun ColorSection(
             title = stringResource(Res.string.pick_a_color),
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             content = {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     ColorWheel(
                         selectedColor = currentColor,
                         onColorSelected = onColorSelected,
@@ -208,7 +212,7 @@ fun ColorSection(
             confirmButton = {
                 TextButton(
                     onClick = { showWheelDialog = false },
-                    modifier = Modifier.fillMaxSize()
+                    modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = stringResource(Res.string.close),

@@ -11,8 +11,13 @@ enum class ShellTab { Luces, Ajustes }
 
 /** Pushed (stacked) destinations — never tabs. */
 sealed interface ShellRoute {
-    /** Control for one bulb (rooms and multi-selection arrive with tickets #9/#10). */
-    data class Control(val mac: String) : ShellRoute
+    /**
+     * Control for one or many targets: a bulb's MAC, a Room id, or the MACs/ids of a
+     * multi-selection (#11 pushes the list form from the Luces bulk bar).
+     */
+    data class Control(val macs: List<String>) : ShellRoute {
+        constructor(mac: String) : this(listOf(mac))
+    }
 
     /** Stopgap Manage surface until ticket #14; [startOnAddTab] keeps the "Add bulbs" deep link alive. */
     data class Manage(val startOnAddTab: Boolean = false) : ShellRoute
