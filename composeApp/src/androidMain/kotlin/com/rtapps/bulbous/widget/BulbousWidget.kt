@@ -58,6 +58,8 @@ import androidx.glance.layout.Alignment.Companion.CenterHorizontally
 import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.layout.ContentScale
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 
 // ── Colors (dark-only for widget, matching app theme) ──────────────────
 // We use ColorProvider which can handle light/dark, but for now we match the app's dark aesthetic
@@ -152,7 +154,8 @@ private fun BulbousWidgetContent(
             modifier = GlanceModifier
                 .fillMaxWidth()
                 .padding(horizontal = 6.dp, vertical = 4.dp)
-                .clickable(actionStartActivity<MainActivity>()),
+                .clickable(actionStartActivity<MainActivity>())
+                .semantics { contentDescription = context.getString(R.string.widget_a11y_open_app) },
             verticalAlignment = CenterVertically
         ) {
             Image(
@@ -175,7 +178,7 @@ private fun BulbousWidgetContent(
                 val physicalBulbs = bulbs.physical()
                 val onCount = physicalBulbs.count { it.state }
                 Text(
-                    text = "$onCount/${physicalBulbs.size} ON",
+                    text = context.getString(R.string.bulbs_on_off, onCount, physicalBulbs.size),
                     style = TextStyle(
                         color = TextSecondary,
                         fontSize = 10.sp,
@@ -232,7 +235,8 @@ private fun ErrorWidgetContent(context: Context) {
     Column(
         modifier = GlanceModifier
             .fillMaxSize()
-            .clickable(actionRunCallback<RefreshAction>()),
+            .clickable(actionRunCallback<RefreshAction>())
+            .semantics { contentDescription = context.getString(R.string.widget_a11y_scan_now) },
         verticalAlignment = Alignment.CenterVertically,
         horizontalAlignment = CenterHorizontally
     ) {
@@ -241,7 +245,7 @@ private fun ErrorWidgetContent(context: Context) {
             style = TextStyle(color = AmberColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         )
         Text(
-            text = context.getString(R.string.tap_to_select),
+            text = context.getString(R.string.tap_to_scan),
             style = TextStyle(color = TextSecondary, fontSize = 11.sp)
         )
     }
@@ -251,7 +255,11 @@ private fun ErrorWidgetContent(context: Context) {
 private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
     val rowBg = if (bulb.state) CardBgActive else CardBgInactive
     val isRoom = bulb.isRoom
-    val displayName = if (isRoom && isCompact) "${bulb.displayName} (Room)" else bulb.displayName
+    val displayName = if (isRoom && isCompact) {
+        context.getString(R.string.widget_room_suffix, bulb.displayName)
+    } else {
+        bulb.displayName
+    }
 
     Row(
         modifier = GlanceModifier
@@ -263,12 +271,13 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
                 actionRunCallback<ToggleBulbAction>(
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
-            ),
+            )
+            .semantics { contentDescription = toggleDescription(context, bulb) },
         verticalAlignment = CenterVertically
     ) {
         Image(
             provider = ImageProvider(if (bulb.state) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
-            contentDescription = null,
+            contentDescription = null, // decorative: the row itself carries the accessible label
             modifier = GlanceModifier.size(if (isCompact) 18.dp else 24.dp),
             colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
         )
@@ -287,7 +296,9 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
             )
             if (!isCompact) {
                 val subtitleText = if (isRoom) {
-                    if (bulb.state) "Room | On" else "Room | Off"
+                    context.getString(
+                        if (bulb.state) R.string.widget_room_state_on else R.string.widget_room_state_off
+                    )
                 } else {
                     if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.bulb_off)
                 }
@@ -306,7 +317,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
                     .padding(horizontal = 8.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = if (bulb.state) "ON" else "OFF",
+                    text = context.getString(if (bulb.state) R.string.state_on else R.string.state_off),
                     style = TextStyle(
                         color = if (bulb.state) AmberColor else TextSecondary,
                         fontSize = 10.sp,
@@ -318,11 +329,23 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
     }
 }
 
+/** TalkBack label for a tappable bulb/room: its name plus the state the row shows. */
+private fun toggleDescription(context: Context, bulb: WizBulb): String =
+    if (bulb.state) {
+        context.getString(R.string.widget_a11y_entity_on, bulb.displayName, bulb.dimming)
+    } else {
+        context.getString(R.string.widget_a11y_entity_off, bulb.displayName)
+    }
+
 @Composable
 private fun BulbTile(context: Context, bulb: WizBulb) {
     val tileBg = if (bulb.state) CardBgActive else CardBgInactive
     val isRoom = bulb.isRoom
-    val displayName = if (isRoom) "${bulb.displayName} (Room)" else bulb.displayName
+    val displayName = if (isRoom) {
+        context.getString(R.string.widget_room_suffix, bulb.displayName)
+    } else {
+        bulb.displayName
+    }
 
     Box(
         modifier = GlanceModifier
@@ -333,7 +356,8 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
                 actionRunCallback<ToggleBulbAction>(
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
-            ),
+            )
+            .semantics { contentDescription = toggleDescription(context, bulb) },
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -343,7 +367,7 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
         ) {
             Image(
                 provider = ImageProvider(if (bulb.state) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
-                contentDescription = null,
+                contentDescription = null, // decorative: the tile itself carries the accessible label
                 modifier = GlanceModifier.size(24.dp),
                 colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
             )
@@ -359,9 +383,9 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
                 maxLines = 1
             )
             val subtitleText = if (isRoom) {
-                if (bulb.state) "ON" else "OFF"
+                context.getString(if (bulb.state) R.string.state_on else R.string.state_off)
             } else {
-                if (bulb.state) "${bulb.dimming}%" else "OFF"
+                if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.state_off)
             }
             Text(
                 text = subtitleText,

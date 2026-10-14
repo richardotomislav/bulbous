@@ -8,6 +8,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.painter.BitmapPainter
 import androidx.compose.ui.graphics.decodeToImageBitmap
 import androidx.compose.ui.window.*
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -45,15 +46,18 @@ private fun List<com.rtapps.bulbous.model.WizBulb>.toTrayEntries(): List<TrayBul
 @Composable
 fun ApplicationScope.BulbousTray(
     viewModel: BulbViewModel,
+    facade: BulbActionsFacade,
     trayState: TrayState,
     onShowWindow: () -> Unit,
     onExit: () -> Unit
 ) {
-    val bulbs by remember(viewModel) {
-        viewModel.homeFilteredBulbs
+    // Bulbs and rooms of the active, non-hidden set come straight from the facade — the tray never
+    // re-derives the visibility filter (see BulbActionsFacade.visibleEntities).
+    val bulbs by remember(facade) {
+        facade.visibleEntities()
             .map { list -> list.toTrayEntries() }
             .distinctUntilChanged()
-    }.collectAsState(initial = viewModel.homeFilteredBulbs.value.toTrayEntries())
+    }.collectAsState(initial = emptyList())
     val scope = rememberCoroutineScope()
 
     // Use official app icon

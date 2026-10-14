@@ -275,8 +275,8 @@
     <string name="wifi_auto_switch_hint">La app cambiará a este hogar cuando se detecte esta Wi-Fi.</string>
 
     <!-- Tray & System -->
-    <string name="tray_tooltip_format">%1$s — %2$d bombillas encontradas</string>
-    <string name="tray_bulb_status_on">%1$s — %2$d%%</string>
+    <string name="tray_tooltip_format">%1$s — %2$d bombillas y salas</string>
+    <string name="tray_bulb_status_on">%1$s — Encendida, %2$d%%</string>
     <string name="tray_bulb_status_off">%1$s — Apagada</string>
     <string name="show_window">Mostrar ventana</string>
     <string name="exit">Salir</string>

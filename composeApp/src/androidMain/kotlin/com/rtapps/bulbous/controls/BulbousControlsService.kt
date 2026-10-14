@@ -102,7 +102,15 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                             .setControlTemplate(
                                 ToggleRangeTemplate(
                                     "toggle_range_${bulb.mac}",
-                                    ControlButton(bulb.state, bulb.state.toString()),
+                                    // The button's action description is the label TalkBack reads
+                                    // ("Turn off"), so it must be text, not the raw boolean.
+                                    ControlButton(
+                                        bulb.state,
+                                        getString(
+                                            if (bulb.state) R.string.controls_action_turn_off
+                                            else R.string.controls_action_turn_on
+                                        )
+                                    ),
                                     RangeTemplate(
                                         "range_${bulb.mac}",
                                         WizConstants.MIN_DIMMING.toFloat(),

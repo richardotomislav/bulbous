@@ -14,6 +14,7 @@ import androidx.compose.ui.window.rememberTrayState
 import com.rtapps.bulbous.di.appModule
 import com.rtapps.bulbous.di.initializeApp
 import com.rtapps.bulbous.di.platformModule
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
@@ -85,6 +86,7 @@ fun main() {
         // System Tray (always active, uses ApplicationScope receiver)
         BulbousTray(
             viewModel = viewModel,
+            facade = remember { DesktopApp.get<BulbActionsFacade>() },
             trayState = trayState,
             onShowWindow = { showWindow = true },
             onExit = {

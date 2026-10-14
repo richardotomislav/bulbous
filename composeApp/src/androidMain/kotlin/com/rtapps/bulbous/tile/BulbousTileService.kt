@@ -156,9 +156,21 @@ class BulbousTileService : TileService(), KoinComponent {
 
     private fun updateTileWithFailure(message: String) {
         val tile = qsTile ?: return
+        tile.describeStatus(message)
+        tile.updateTile()
+    }
+
+    /**
+     * Publishes a status line as the API 29+ subtitle plus the accessibility description/state,
+     * so TalkBack announces the same status the shade shows instead of only the generic label.
+     */
+    private fun Tile.describeStatus(status: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = message
-            tile.updateTile()
+            subtitle = status
+        }
+        contentDescription = "${getString(R.string.tile_label)}: $status"
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            stateDescription = status
         }
     }
 
@@ -178,9 +190,7 @@ class BulbousTileService : TileService(), KoinComponent {
         if (!repository.isInitialized.value) {
             tile.label = getString(R.string.tile_label)
             tile.state = Tile.STATE_INACTIVE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = getString(R.string.tile_loading)
-            }
+            tile.describeStatus(getString(R.string.tile_loading))
             tile.updateTile()
             return
         }
@@ -191,23 +201,21 @@ class BulbousTileService : TileService(), KoinComponent {
 
         if (physicalBulbs.isEmpty()) {
             tile.state = Tile.STATE_INACTIVE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = getString(R.string.no_bulbs_discovered)
-            }
+            tile.describeStatus(getString(R.string.no_bulbs_discovered))
         } else {
             val onCount = physicalBulbs.count { it.state }
             val totalCount = physicalBulbs.size
             
             // If any bulb is on, the tile is considered active
             tile.state = if (onCount > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = when {
+
+            tile.describeStatus(
+                when {
                     onCount == totalCount -> getString(R.string.tile_all_on)
                     onCount == 0 -> getString(R.string.tile_all_off)
                     else -> getString(R.string.bulbs_on_off, onCount, totalCount)
                 }
-            }
+            )
         }
         tile.updateTile()
     }
