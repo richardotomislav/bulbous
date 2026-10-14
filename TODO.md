@@ -98,7 +98,7 @@
 ## 📝 Recent Changes
 
 ### Added
-- [x] **2026-10-14**: **CI restored (ticket #2)** — new `.github/workflows/ci.yml`: every push runs `:composeApp:compileDebugKotlin :composeApp:jvmTest` on ubuntu-latest with JDK 21. `gradlew` renormalized to LF + executable bit via new `.gitattributes`; CLAUDE.md/AGENTS.md/FIRE standards updated (previously stated "no CI").
+- [x] **2026-10-14**: **CI restored (ticket #2)** — new `.github/workflows/ci.yml`: every push runs `:composeApp:compileDebugKotlin :composeApp:jvmTest` on ubuntu-latest with JDK 21. `gradlew` renormalized to LF + executable bit via new `.gitattributes`; CLAUDE.md/AGENTS.md/FIRE standards updated (previously stated "no CI"). First run green 2026-10-14 (5m33s); token permissions scoped; actions bumped to checkout@v5 / setup-java@v5.
 - [x] **2026-05-24**: **Fix Windows HiDPI Scaling on Multi-Monitor Setups**
   - Set `sun.java2d.dpiaware = "true"` in `main.kt` and removed invalid `skiko.rendering.mode` typo to ensure crisp per-monitor scaling.
 - [x] **2026-05-23**: **Fix Group Creation LazyColumn Crash**
