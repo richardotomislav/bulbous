@@ -1,6 +1,12 @@
 package com.rtapps.bulbous.ui.screens
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +24,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Refresh
@@ -28,12 +35,15 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +53,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -66,8 +79,12 @@ import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.Res
 import bulbous.composeapp.generated.resources.add_first_bulb
+import bulbous.composeapp.generated.resources.bulb_off
 import bulbous.composeapp.generated.resources.bulb_offline
+import bulbous.composeapp.generated.resources.bulb_on
 import bulbous.composeapp.generated.resources.bulbs_active
+import bulbous.composeapp.generated.resources.control
+import bulbous.composeapp.generated.resources.exit_selection
 import bulbous.composeapp.generated.resources.homes
 import bulbous.composeapp.generated.resources.initializing
 import bulbous.composeapp.generated.resources.manage_lights_hint
@@ -80,6 +97,8 @@ import bulbous.composeapp.generated.resources.refresh
 import bulbous.composeapp.generated.resources.rooms
 import bulbous.composeapp.generated.resources.scanning_network
 import bulbous.composeapp.generated.resources.searching_nearby
+import bulbous.composeapp.generated.resources.select
+import bulbous.composeapp.generated.resources.selected_lights
 
 /**
  * Luces — the home surface: the active home's Rooms (cards with a master toggle and an aggregate
@@ -96,7 +115,9 @@ import bulbous.composeapp.generated.resources.searching_nearby
 @Composable
 fun LucesScreen(
     viewModel: BulbViewModel,
+    selection: LucesSelectionState,
     onEntityClick: (WizBulb) -> Unit,
+    onSelectionControl: (List<String>) -> Unit,
     onManageClick: () -> Unit,
     onSetupClick: () -> Unit,
     bottomContentPadding: Dp = 0.dp
@@ -139,71 +160,106 @@ fun LucesScreen(
         ordered.rooms().filter { roomMembers[it.mac].orEmpty().isNotEmpty() }
     }
 
-    val headerSubtitle = if (entities.isNotEmpty()) {
-        stringResource(Res.string.bulbs_active, entities.count { it.state }, entities.size)
-    } else {
-        stringResource(Res.string.manage_lights_hint)
+    val headerSubtitle = when {
+        selection.isActive -> stringResource(Res.string.selected_lights, selection.macs.size)
+        entities.isNotEmpty() -> stringResource(Res.string.bulbs_active, entities.count { it.state }, entities.size)
+        else -> stringResource(Res.string.manage_lights_hint)
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        when {
-            isInitializing -> InitializingState()
+    val surfaceMacs = remember(ordered) { ordered.map { it.mac } }
 
-            entities.isEmpty() && isDiscovering -> DiscoveringState()
+    // A pick that left the surface (home switch, bulb hidden or forgotten) must stop counting.
+    LaunchedEffect(surfaceMacs) { selection.retain(surfaceMacs) }
 
-            entities.isEmpty() -> EmptyState(onSetupClick)
+    Column(modifier = Modifier.fillMaxSize()) {
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            when {
+                isInitializing -> InitializingState()
 
-            else -> LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(
-                    start = Spacing.MD,
-                    end = Spacing.MD,
-                    top = Spacing.SM,
-                    bottom = Spacing.XXL + bottomContentPadding
-                ),
-                verticalArrangement = Arrangement.spacedBy(Spacing.SM)
-            ) {
-                item(key = "header") {
-                    LucesHeader(
-                        homeName = homeName,
-                        homes = settings.homes,
-                        activeHomeId = settings.activeHomeId,
-                        subtitle = headerSubtitle,
-                        isDiscovering = isDiscovering,
-                        onSwitchHome = { viewModel.setActiveHome(it) },
-                        onRefresh = { viewModel.discover() },
-                        onManageClick = onManageClick
-                    )
-                }
+                entities.isEmpty() && isDiscovering -> DiscoveringState()
 
-                if (roomEntities.isNotEmpty()) {
-                    item(key = "rooms-label") { SectionLabel(stringResource(Res.string.rooms)) }
-                    items(roomEntities, key = { it.mac }) { room ->
-                        val members = roomMembers[room.mac].orEmpty()
-                        RoomCard(
-                            room = room,
-                            memberCount = members.size,
-                            memberOnCount = members.count { it.state },
-                            isOnline = members.any { it.isOnline },
-                            onClick = { onEntityClick(room) },
-                            onToggle = { viewModel.toggle(room.mac) },
-                            onDimmingChange = { viewModel.setBrightness(room.mac, it) }
+                entities.isEmpty() -> EmptyState(onSetupClick)
+
+                else -> LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(
+                        start = Spacing.MD,
+                        end = Spacing.MD,
+                        top = Spacing.SM,
+                        bottom = Spacing.XXL + bottomContentPadding
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.SM)
+                ) {
+                    item(key = "header") {
+                        LucesHeader(
+                            homeName = homeName,
+                            homes = settings.homes,
+                            activeHomeId = settings.activeHomeId,
+                            subtitle = headerSubtitle,
+                            isDiscovering = isDiscovering,
+                            selecting = selection.isActive,
+                            onSwitchHome = { viewModel.setActiveHome(it) },
+                            onRefresh = { viewModel.discover() },
+                            onSelectAll = { selection.selectAll(surfaceMacs) },
+                            onManageClick = onManageClick
                         )
                     }
-                }
 
-                if (bulbEntities.isNotEmpty()) {
-                    item(key = "bulbs-label") { SectionLabel(stringResource(Res.string.my_bulbs)) }
-                    items(bulbEntities, key = { it.mac }) { bulb ->
-                        BulbRow(
-                            bulb = bulb,
-                            onClick = { onEntityClick(bulb) },
-                            onToggle = { viewModel.toggle(bulb.mac) },
-                            onDimmingChange = { viewModel.setBrightness(bulb.mac, it) }
-                        )
+                    if (roomEntities.isNotEmpty()) {
+                        item(key = "rooms-label") { SectionLabel(stringResource(Res.string.rooms)) }
+                        items(roomEntities, key = { it.mac }) { room ->
+                            val members = roomMembers[room.mac].orEmpty()
+                            RoomCard(
+                                room = room,
+                                memberCount = members.size,
+                                memberOnCount = members.count { it.state },
+                                isOnline = members.any { it.isOnline },
+                                isSelected = room.mac in selection.macs,
+                                selecting = selection.isActive,
+                                onClick = {
+                                    if (selection.isActive) selection.toggle(room.mac) else onEntityClick(room)
+                                },
+                                onLongClick = { selection.toggle(room.mac) },
+                                onToggle = { viewModel.toggle(room.mac) },
+                                onDimmingChange = { viewModel.setBrightness(room.mac, it) }
+                            )
+                        }
+                    }
+
+                    if (bulbEntities.isNotEmpty()) {
+                        item(key = "bulbs-label") { SectionLabel(stringResource(Res.string.my_bulbs)) }
+                        items(bulbEntities, key = { it.mac }) { bulb ->
+                            BulbRow(
+                                bulb = bulb,
+                                isSelected = bulb.mac in selection.macs,
+                                selecting = selection.isActive,
+                                onClick = {
+                                    if (selection.isActive) selection.toggle(bulb.mac) else onEntityClick(bulb)
+                                },
+                                onLongClick = { selection.toggle(bulb.mac) },
+                                onToggle = { viewModel.toggle(bulb.mac) },
+                                onDimmingChange = { viewModel.setBrightness(bulb.mac, it) }
+                            )
+                        }
                     }
                 }
             }
+        }
+
+        // Takes its own layout space under the list, so nothing can ever cover it — including
+        // the root error surface, which grows the shell's column instead of floating over it.
+        AnimatedVisibility(
+            visible = selection.isActive,
+            enter = slideInVertically { it } + fadeIn(),
+            exit = slideOutVertically { it } + fadeOut()
+        ) {
+            BulkSelectionBar(
+                selected = ordered.filter { it.mac in selection.macs },
+                onControl = { onSelectionControl(selection.macs.toList()) },
+                onClear = { selection.clear() },
+                onPower = { on -> viewModel.setSelectionPower(selection.macs.toList(), on) },
+                onBrightness = { viewModel.setSelectionBrightness(selection.macs.toList(), it) }
+            )
         }
     }
 }
@@ -216,8 +272,10 @@ private fun LucesHeader(
     activeHomeId: String,
     subtitle: String,
     isDiscovering: Boolean,
+    selecting: Boolean,
     onSwitchHome: (String) -> Unit,
     onRefresh: () -> Unit,
+    onSelectAll: () -> Unit,
     onManageClick: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -311,6 +369,13 @@ private fun LucesHeader(
         TextButton(onClick = { haptic.clickFeedback(); onManageClick() }) {
             Text(stringResource(Res.string.manage_title))
         }
+
+        if (!selecting) {
+            // Second, always-visible way into multi-selection: long-press is the hidden one.
+            TextButton(onClick = { haptic.clickFeedback(); onSelectAll() }) {
+                Text(stringResource(Res.string.select))
+            }
+        }
     }
 }
 
@@ -330,7 +395,10 @@ private fun RoomCard(
     memberCount: Int,
     memberOnCount: Int,
     isOnline: Boolean,
+    isSelected: Boolean,
+    selecting: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onToggle: () -> Unit,
     onDimmingChange: (Int) -> Unit
 ) {
@@ -342,15 +410,14 @@ private fun RoomCard(
     }
 
     Card(
-        onClick = {
-            haptic.clickFeedback()
-            onClick()
-        },
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (isOnline) 1f else 0.6f),
+            .alpha(if (isOnline) 1f else 0.6f)
+            .selectionClickable(isSelected, selecting, onClick, onLongClick),
         shape = BulbousShapes.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+        colors = CardDefaults.cardColors(
+            containerColor = selectionContainer(isSelected, MaterialTheme.colorScheme.surfaceContainerHigh)
+        )
     ) {
         Column(
             modifier = Modifier.padding(Spacing.MD),
@@ -381,6 +448,7 @@ private fun RoomCard(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                if (isSelected) SelectedCheck()
                 BulbousSwitch(
                     checked = room.state,
                     onCheckedChange = {
@@ -406,22 +474,24 @@ private fun RoomCard(
 @Composable
 private fun BulbRow(
     bulb: WizBulb,
+    isSelected: Boolean,
+    selecting: Boolean,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
     onToggle: () -> Unit,
     onDimmingChange: (Int) -> Unit
 ) {
     val tint = bulbTint(bulb)
 
     Card(
-        onClick = {
-            haptic.clickFeedback()
-            onClick()
-        },
         modifier = Modifier
             .fillMaxWidth()
-            .alpha(if (bulb.isOnline) 1f else 0.6f),
+            .alpha(if (bulb.isOnline) 1f else 0.6f)
+            .selectionClickable(isSelected, selecting, onClick, onLongClick),
         shape = BulbousShapes.card,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        colors = CardDefaults.cardColors(
+            containerColor = selectionContainer(isSelected, MaterialTheme.colorScheme.surfaceContainer)
+        )
     ) {
         Column(
             modifier = Modifier.padding(Spacing.MD),
@@ -461,6 +531,7 @@ private fun BulbRow(
                     )
                     Spacer(modifier = Modifier.width(Spacing.XS))
                 }
+                if (isSelected) SelectedCheck()
                 BulbousSwitch(
                     checked = bulb.state,
                     onCheckedChange = {
@@ -580,4 +651,134 @@ private fun DiscoveringState() {
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
+}
+
+/**
+ * The bulk bar for a multi-selection: count, open Control for the whole pick, leave selection,
+ * plus the two operations that don't need a screen of their own — power and brightness. Color,
+ * Modos de luz and Scene capture live on the Control screen this bar feeds.
+ *
+ * It is laid out under the list, never over it, so the root error surface (which takes space in
+ * the shell's column) can shrink the list but never cover the bar or its buttons.
+ */
+@Composable
+private fun BulkSelectionBar(
+    selected: List<WizBulb>,
+    onControl: () -> Unit,
+    onClear: () -> Unit,
+    onPower: (Boolean) -> Unit,
+    onBrightness: (Int) -> Unit
+) {
+    val averageDimming = if (selected.isEmpty()) 0 else selected.sumOf { it.dimming } / selected.size
+    val tint = selected.firstOrNull()?.let { bulbTint(it) } ?: MaterialTheme.colorScheme.primary
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        tonalElevation = 6.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = Spacing.MD, vertical = Spacing.SM),
+            verticalArrangement = Arrangement.spacedBy(Spacing.SM)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = stringResource(Res.string.selected_lights, selected.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.weight(1f)
+                )
+                FilledTonalButton(
+                    onClick = {
+                        haptic.mediumFeedback()
+                        onControl()
+                    },
+                    shape = BulbousShapes.pill
+                ) {
+                    Text(stringResource(Res.string.control))
+                }
+                IconButton(onClick = { haptic.clickFeedback(); onClear() }) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = stringResource(Res.string.exit_selection)
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.SM)) {
+                FilledTonalButton(
+                    onClick = {
+                        haptic.clickFeedback()
+                        onPower(true)
+                    },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = BulbousShapes.pill
+                ) {
+                    Text(stringResource(Res.string.bulb_on))
+                }
+                FilledTonalButton(
+                    onClick = {
+                        haptic.clickFeedback()
+                        onPower(false)
+                    },
+                    modifier = Modifier.weight(1f).height(44.dp),
+                    shape = BulbousShapes.pill
+                ) {
+                    Text(stringResource(Res.string.bulb_off))
+                }
+            }
+
+            LiveBrightnessBar(
+                dimming = averageDimming,
+                on = selected.any { it.state },
+                color = tint,
+                enabled = selected.isNotEmpty(),
+                onDimmingChange = onBrightness,
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+    }
+}
+
+/** Pick tint + the a11y `selected` state that selection mode gives every row. */
+@Composable
+private fun selectionContainer(isSelected: Boolean, rest: Color): Color =
+    if (isSelected) MaterialTheme.colorScheme.primaryContainer else rest
+
+@Composable
+private fun SelectedCheck() {
+    Icon(
+        imageVector = Icons.Filled.Check,
+        contentDescription = null,
+        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = Modifier.padding(end = Spacing.XS)
+    )
+}
+
+/**
+ * Tap opens Control — or toggles the pick while selecting; long-press starts selecting
+ * (the `Seleccionar` header button is the visible way in, this is the fast one).
+ */
+@Composable
+private fun Modifier.selectionClickable(
+    isSelected: Boolean,
+    selecting: Boolean,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+): Modifier {
+    val longPressLabel = stringResource(Res.string.select)
+    return this
+        .then(if (selecting) Modifier.semantics { selected = isSelected } else Modifier)
+        .combinedClickable(
+            onLongClickLabel = longPressLabel,
+            onClick = {
+                haptic.clickFeedback()
+                onClick()
+            },
+            onLongClick = {
+                haptic.mediumFeedback()
+                onLongClick()
+            }
+        )
 }

@@ -215,6 +215,11 @@
     <string name="manage_bulbs">Gestionar bombillas</string>
     <string name="manage_lights_hint">Gestiona tus luces WiZ</string>
     <string name="manage_title">Gestionar</string>
+    <!-- Multi-selection (Luces bulk bar) -->
+    <string name="select">Seleccionar</string>
+    <string name="selected_lights">%1$d luces</string>
+    <string name="exit_selection">Salir de la selección</string>
+    <string name="control">Control</string>
     <string name="move_bulb_title">Mover \"%1$s\"</string>
     <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a \"%2$s\".</string>
     <string name="no_bulbs_added">Aún no se han añadido bombillas.</string>

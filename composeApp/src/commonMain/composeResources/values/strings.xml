@@ -208,6 +208,11 @@
     <string name="manage_lights_hint">Manage your WiZ lights</string>
     
     <string name="manage_title">Manage</string>
+    <!-- Multi-selection (Luces bulk bar) -->
+    <string name="select">Select</string>
+    <string name="selected_lights">%1$d lights</string>
+    <string name="exit_selection">Exit selection</string>
+    <string name="control">Control</string>
     <string name="auto_switch_title">Auto-switch home via Wi-Fi</string>
     <string name="auto_switch_description">Automatically switch active home when connecting to a known Wi-Fi BSSID.</string>
     <string name="create_home">Create Home</string>

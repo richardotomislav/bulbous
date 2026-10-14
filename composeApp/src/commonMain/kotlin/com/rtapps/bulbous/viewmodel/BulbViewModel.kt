@@ -88,6 +88,10 @@ class BulbViewModel(
     private data class BrightnessUpdate(val mac: String, val dimming: Int)
     private val brightnessFlow = MutableSharedFlow<BrightnessUpdate>(extraBufferCapacity = 64)
 
+    // Throttled bulk brightness updates (one emission carries the whole selection)
+    private data class SelectionBrightnessUpdate(val macs: List<String>, val dimming: Int)
+    private val selectionBrightnessFlow = MutableSharedFlow<SelectionBrightnessUpdate>(extraBufferCapacity = 64)
+
     // Throttled temperature updates
     private data class TemperatureUpdate(val mac: String, val temp: Int)
     private val temperatureFlow = MutableSharedFlow<TemperatureUpdate>(extraBufferCapacity = 64)
@@ -131,6 +135,15 @@ class BulbViewModel(
         // Debounce brightness slider changes to ~100ms
         collectThrottled(brightnessFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_brightness_update) { update ->
             repository.setBrightness(update.mac, update.dimming)
+        }
+
+        // Debounce bulk brightness (each emission fans out to the whole selection)
+        collectThrottled(selectionBrightnessFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_brightness_update) { update ->
+            for (mac in update.macs) {
+                val result = repository.setBrightness(mac, update.dimming)
+                if (result.isFailure) return@collectThrottled result
+            }
+            Result.success(Unit)
         }
 
         // Debounce temperature slider changes
@@ -287,6 +300,32 @@ class BulbViewModel(
     fun setScene(mac: String, sceneId: Int) {
         viewModelScope.launch {
             repository.setScene(mac, sceneId)
+        }
+    }
+
+    // ── Bulk selection (Luces multi-selection bar, ticket #11) ───────────────────────────────
+    // The per-mac brightness flow above collapses concurrent emissions (its debounce keeps only
+    // the latest), so a selection needs its own stream; and a bulk bar needs explicit on/off —
+    // flipping a mixed pick would turn half of it the wrong way.
+
+    /** Applies [dimming] to every MAC in the selection, throttled like a single slider drag. */
+    fun setSelectionBrightness(macs: List<String>, dimming: Int) {
+        if (macs.isEmpty()) return
+        repository.resetRateLimiter()
+        selectionBrightnessFlow.tryEmit(SelectionBrightnessUpdate(macs.distinct(), dimming))
+    }
+
+    /** Turns every MAC in the selection [on] or off; the first failure surfaces as the error. */
+    fun setSelectionPower(macs: List<String>, on: Boolean) {
+        if (macs.isEmpty()) return
+        repository.resetRateLimiter()
+        viewModelScope.launch {
+            val results = macs.distinct().map { mac ->
+                async { if (on) repository.turnOn(mac, null) else repository.turnOff(mac) }
+            }.awaitAll()
+            results.firstOrNull { it.isFailure }?.exceptionOrNull()?.let { error ->
+                _lastError.value = error as? WizError ?: WizError.BulbError(error.message ?: "", error)
+            }
         }
     }
 
