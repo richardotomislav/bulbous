@@ -233,12 +233,9 @@ class DiscoveryController(
                 }
                 repository.saveBulbs()
 
-                val currentSettings = repository.settings.value
-                val newSettings = currentSettings.copy(
-                    isOnboardingCompleted = true,
-                    isInOnboarding = false
-                )
-                repository.saveSettings(newSettings)
+                repository.updateSettings {
+                    it.copy(isOnboardingCompleted = true, isInOnboarding = false)
+                }
 
                 // Clear the setup discovery list
                 _discoveredSetupBulbs.value = emptyList()

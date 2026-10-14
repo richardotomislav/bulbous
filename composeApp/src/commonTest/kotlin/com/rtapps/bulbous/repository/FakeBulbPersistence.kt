@@ -27,6 +27,12 @@ class FakeBulbPersistence : BulbPersistence {
     var saveAllBulbsCallCount: Int = 0
         private set
 
+    /**
+     * Optional hook awaited before each [saveSettings] write — lets tests park a settings write
+     * mid-flight (deterministic interleaving without sleeps).
+     */
+    var beforeSaveSettings: (suspend () -> Unit)? = null
+
     /** Seed bulbs as if they were already persisted from a previous app run. */
     fun seedBulbs(bulbs: List<WizBulb>) {
         bulbs.forEach { bulbsByMac[it.mac] = it }
@@ -67,6 +73,7 @@ class FakeBulbPersistence : BulbPersistence {
     override suspend fun loadSettings(): Result<AppSettings> = Result.success(settings)
 
     override suspend fun saveSettings(settings: AppSettings): Result<Unit> {
+        beforeSaveSettings?.invoke()
         this.settings = settings
         return Result.success(Unit)
     }

@@ -176,7 +176,9 @@ fun ManageBulbsScreen(
                             bulbCountFor = { id -> physicalBulbs.count { it.homeId == id } },
                             onlineCountFor = { id -> physicalBulbs.count { it.homeId == id && it.isOnline } },
                             autoSwitchEnabled = settings.autoSwitchHome,
-                            onAutoSwitchChange = { viewModel.updateSettings(settings.copy(autoSwitchHome = it)) },
+                            onAutoSwitchChange = { enabled ->
+                                viewModel.updateSettings { it.copy(autoSwitchHome = enabled) }
+                            },
                             onSelectHome = { viewModel.setActiveHome(it.id) },
                             onEditHome = { editingHome.value = it },
                             onDeleteHome = { deletingHome.value = it },

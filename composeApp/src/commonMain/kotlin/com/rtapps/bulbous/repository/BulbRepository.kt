@@ -33,9 +33,9 @@ class BulbRepository(
     val protocolCore: BulbousProtocolCore,
     private val bulbControl: WizBulbControl,
     private val discovery: WizDiscovery,
-    private val persistence: BulbPersistence? = null,
+    private val persistence: BulbPersistence?,
     private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
-) : BulbStateManager, BulbPersistence {
+) : BulbStateManager {
     private val logger = AppLogger("BulbRepository")
     private val mutex = Mutex()
     private val isClosed = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -47,7 +47,7 @@ class BulbRepository(
     private val homeAutoSwitcher = HomeAutoSwitcher(
         wifiManager = wifiManager,
         settingsProvider = { _settings.value },
-        onHomeMatched = { homeId -> updateSettings(_settings.value.copy(activeHomeId = homeId)) },
+        onHomeMatched = { homeId -> updateSettings { it.copy(activeHomeId = homeId) } },
         scope = repositoryScope
     )
     private val globalActionExecutor = GlobalActionExecutor(
@@ -60,7 +60,7 @@ class BulbRepository(
         bulbs = _bulbs,
         mutex = mutex,
         settings = _settings,
-        saveSettings = { saveSettings(it) },
+        saveSettings = { applySettings(it) },
         saveAllBulbs = { saveAllBulbs(it) }
     )
     private val discoveryCoordinator = DiscoveryCoordinator(
@@ -79,7 +79,7 @@ class BulbRepository(
         bulbUpdates = _bulbUpdates,
         persistence = persistence,
         repositoryScope = repositoryScope,
-        saveSettings = { saveSettings(it) },
+        saveSettings = { applySettings(it) },
         refreshBulb = { refreshBulb(it) },
         updateBulbInternal = { mac, update -> updateBulbInternal(mac, update) }
     )
@@ -321,24 +321,34 @@ class BulbRepository(
         }
     }
     
-    // BulbPersistence specific methods
+    // Persistence passthroughs (private: storage access is Koin-wired through `persistence`)
 
-    override suspend fun loadAllBulbs(): Result<List<WizBulb>> = crudOperations.loadAllBulbs()
+    private suspend fun loadAllBulbs(): Result<List<WizBulb>> = crudOperations.loadAllBulbs()
 
-    override suspend fun saveBulb(bulb: WizBulb): Result<Unit> = persistence?.saveBulb(bulb) ?: Result.success(Unit)
-    override suspend fun saveAllBulbs(bulbs: List<WizBulb>): Result<Unit> = persistence?.saveAllBulbs(bulbs) ?: Result.success(Unit)
+    private suspend fun saveAllBulbs(bulbs: List<WizBulb>): Result<Unit> = persistence?.saveAllBulbs(bulbs) ?: Result.success(Unit)
     
-    override suspend fun loadSettings(): Result<com.rtapps.bulbous.model.AppSettings> {
+    private suspend fun loadSettings(): Result<com.rtapps.bulbous.model.AppSettings> {
         val res = persistence?.loadSettings() ?: Result.success(com.rtapps.bulbous.model.AppSettings())
         if (res.isSuccess) {
             _settings.value = res.getOrThrow()
         }
         return res
     }
-    
-    override suspend fun saveSettings(settings: com.rtapps.bulbous.model.AppSettings): Result<Unit> {
-        _settings.value = settings
-        return persistence?.saveSettings(settings) ?: Result.success(Unit)
+
+    /**
+     * THE single settings write path: [transform] is applied to the latest committed settings
+     * while [mutex] is held, so a writer can never derive its result from a snapshot another
+     * writer has already superseded (and the persisted value can never land out of order).
+     * Callers that already hold the lock use [applySettings] directly.
+     */
+    override suspend fun updateSettings(
+        transform: (com.rtapps.bulbous.model.AppSettings) -> com.rtapps.bulbous.model.AppSettings
+    ): Result<Unit> = mutex.withLock { applySettings(transform(_settings.value)) }
+
+    /** Commits then persists [next] — caller must already hold [mutex]. */
+    private suspend fun applySettings(next: com.rtapps.bulbous.model.AppSettings): Result<Unit> {
+        _settings.value = next
+        return persistence?.saveSettings(next) ?: Result.success(Unit)
     }
 
     // Custom Repository methods
@@ -565,13 +575,6 @@ class BulbRepository(
     // ── Home Management ─────────────────────────────────────────────
     // (moveBulbsFromHome/updateBulbHome/createGroup/deleteGroup delegate to homeGroupManager)
 
-    /**
-     * Update and persist app settings.
-     */
-    override suspend fun updateSettings(newSettings: com.rtapps.bulbous.model.AppSettings) {
-        saveSettings(newSettings)
-    }
-
     override suspend fun moveBulbsFromHome(fromHomeId: String, toHomeId: String): Result<Unit> =
         homeGroupManager.moveBulbsFromHome(fromHomeId, toHomeId)
 
@@ -593,7 +596,7 @@ class BulbRepository(
      * synchronous flush here a quit inside that window would lose the user's last change.
      * Idempotent — the desktop exit path and any teardown callback may both call it.
      */
-    override fun close() {
+    fun close() {
         if (!isClosed.compareAndSet(false, true)) return
         logger.i("BulbRepository", "Closing repository and canceling scope")
         homeAutoSwitcher.stop()

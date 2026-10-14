@@ -3,90 +3,50 @@ package com.rtapps.bulbous.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rtapps.bulbous.model.AppSettings
-import com.rtapps.bulbous.repository.core.BulbPersistence
-import kotlinx.coroutines.flow.MutableStateFlow
+import com.rtapps.bulbous.repository.BulbRepository
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /**
- * ViewModel for managing app theme settings.
- * Handles dark/light theme toggle with persistence.
+ * Theme settings are plain fields of [AppSettings] — this class only exposes them for the theme
+ * picker and funnels every change through the repository's serialized settings update, so it can
+ * never resurrect a stale copy of the other settings (see [BulbRepository.updateSettings]).
  */
-class ThemeViewModel(private val persistence: BulbPersistence? = null) : ViewModel() {
+class ThemeViewModel(private val repository: BulbRepository) : ViewModel() {
 
-    private val _darkTheme = MutableStateFlow(false)
-    val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
+    val darkTheme: StateFlow<Boolean> = repository.settings
+        .map { it.darkTheme }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, repository.settings.value.darkTheme)
 
-    private val _followSystem = MutableStateFlow(true)
-    val followSystem: StateFlow<Boolean> = _followSystem.asStateFlow()
-    
-
-    init {
-        // Load settings from persistence
-        viewModelScope.launch {
-            persistence?.loadSettings()?.onSuccess { settings ->
-                _darkTheme.value = settings.darkTheme
-                _followSystem.value = settings.followSystem
-            }
-        }
-    }
+    val followSystem: StateFlow<Boolean> = repository.settings
+        .map { it.followSystem }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, repository.settings.value.followSystem)
 
     /**
      * Toggle between dark and light theme.
      */
-    fun toggleTheme() {
-        _darkTheme.value = !_darkTheme.value
-        _followSystem.value = false
-        saveSettings()
-    }
+    fun toggleTheme() = updateSettings { it.copy(darkTheme = !it.darkTheme, followSystem = false) }
 
     /**
      * Set theme explicitly.
      * @param dark true for dark theme, false for light theme
      */
-    fun setDarkTheme(dark: Boolean) {
-        _darkTheme.value = dark
-        _followSystem.value = false
-        saveSettings()
-    }
+    fun setDarkTheme(dark: Boolean) = updateSettings { it.copy(darkTheme = dark, followSystem = false) }
 
     /**
      * Toggle "Follow System Theme" setting.
      */
-    fun setFollowSystem(follow: Boolean) {
-        _followSystem.value = follow
-        saveSettings()
-    }
-    
+    fun setFollowSystem(follow: Boolean) = updateSettings { it.copy(followSystem = follow) }
 
     /**
      * Reset theme to default (System Follow).
      */
-    fun resetToDefault() {
-        _darkTheme.value = false
-        _followSystem.value = true
-        saveSettings()
-    }
+    fun resetToDefault() = updateSettings { it.copy(darkTheme = false, followSystem = true) }
 
-    private fun saveSettings() {
-        viewModelScope.launch {
-            val currentSettings = persistence?.loadSettings()?.getOrNull() ?: AppSettings()
-            persistence?.saveSettings(
-                currentSettings.copy(
-                    darkTheme = _darkTheme.value,
-                    followSystem = _followSystem.value
-                )
-            )
-        }
+    private fun updateSettings(transform: (AppSettings) -> AppSettings) {
+        viewModelScope.launch { repository.updateSettings(transform) }
     }
-
-    /**
-     * Get current theme setting.
-     * @return true if dark theme is enabled
-     */
-    fun isDarkTheme(): Boolean = _darkTheme.value
 }
-
-
-

@@ -2,10 +2,13 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizHome
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -595,6 +598,107 @@ class BulbRepositoryTest {
             assertEquals("Cocina", kept.alias)
             assertEquals("home-2", kept.homeId)
             assertTrue(fixture.repository.bulbs.value.any { it.mac == "112233445566" })
+        }
+    }
+
+    // ── settings serialization (single write path) ───────────────────
+
+    @Test
+    fun `settings update waits for the in-flight one and both land`() {
+        val persistence = FakeBulbPersistence()
+        val firstSaveEntered = CompletableDeferred<Unit>()
+        val releaseFirstSave = CompletableDeferred<Unit>()
+        // Park every settings write until the test releases it; the first update therefore sits
+        // inside persistence (holding the settings lock) while the second update is issued.
+        persistence.beforeSaveSettings = {
+            firstSaveEntered.complete(Unit)
+            releaseFirstSave.await()
+        }
+
+        runRepositoryTest(persistence = persistence) { fixture ->
+            val transformsRun = mutableListOf<String>()
+            val first = launch {
+                fixture.repository.updateSettings { settings ->
+                    transformsRun += "first"
+                    settings.copy(autoSwitchHome = true)
+                }
+            }
+            runCurrent()
+            assertTrue(firstSaveEntered.isCompleted, "first update should have reached persistence")
+
+            val second = launch {
+                fixture.repository.updateSettings { settings ->
+                    transformsRun += "second"
+                    settings.copy(isHapticFeedbackEnabled = false)
+                }
+            }
+            runCurrent()
+            // The second update must not read-modify-write while the first is still persisting.
+            assertEquals(listOf("first"), transformsRun)
+
+            releaseFirstSave.complete(Unit)
+            first.join()
+            second.join()
+            runCurrent()
+
+            assertEquals(listOf("first", "second"), transformsRun)
+            val settings = fixture.repository.settings.value
+            assertTrue(settings.autoSwitchHome, "first update lost")
+            assertFalse(settings.isHapticFeedbackEnabled, "second update lost")
+            // Persisted state must be the merged settings, not a partial snapshot.
+            assertEquals(settings, persistence.loadSettings().getOrThrow())
+        }
+    }
+
+    @Test
+    fun `settings edits issued while another write is in flight all land`() {
+        val persistence = FakeBulbPersistence()
+        persistence.seedSettings(AppSettings(homes = listOf(WizHome(id = "home-1", name = "Home"))))
+        val releaseFirstSave = CompletableDeferred<Unit>()
+        var firstSaveParked = false
+        persistence.beforeSaveSettings = {
+            if (!firstSaveParked) {
+                firstSaveParked = true
+                releaseFirstSave.await()
+            }
+        }
+
+        runRepositoryTest(persistence = persistence) { fixture ->
+            val repository = fixture.repository
+            repository.loadPersistedBulbs()
+            runCurrent()
+
+            // The three writes a single ManageBulbs home edit fires (rename + BSSID + SSID), each
+            // from its own coroutine the way HomeGroupController issues them.
+            val edits = listOf(
+                launch {
+                    repository.updateSettings { settings ->
+                        settings.copy(homes = settings.homes.map { if (it.id == "home-1") it.copy(name = "Renamed") else it })
+                    }
+                },
+                launch {
+                    repository.updateSettings { settings ->
+                        settings.copy(homes = settings.homes.map { if (it.id == "home-1") it.copy(bssid = "AA:BB:CC:DD:EE:FF") else it })
+                    }
+                },
+                launch {
+                    repository.updateSettings { settings ->
+                        settings.copy(homes = settings.homes.map { if (it.id == "home-1") it.copy(ssid = "Casa") else it })
+                    }
+                },
+            )
+            runCurrent()
+            releaseFirstSave.complete(Unit)
+            edits.forEach { it.join() }
+            runCurrent()
+
+            val home = repository.settings.value.homes.single { it.id == "home-1" }
+            assertEquals("Renamed", home.name, "rename lost")
+            assertEquals("AA:BB:CC:DD:EE:FF", home.bssid, "bssid lost")
+            assertEquals("Casa", home.ssid, "ssid lost")
+            // A writer that persisted without the lock would let its parked, partial snapshot
+            // land last and wipe the other two edits from storage.
+            assertEquals(repository.settings.value, persistence.loadSettings().getOrThrow())
         }
     }
 }
