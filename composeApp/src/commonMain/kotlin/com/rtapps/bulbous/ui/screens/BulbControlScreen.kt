@@ -44,6 +44,7 @@ import com.rtapps.bulbous.ui.components.getModeDescription
 import com.rtapps.bulbous.ui.screens.control.BrightnessSection
 import com.rtapps.bulbous.ui.screens.control.ColorPresetsBlock
 import com.rtapps.bulbous.ui.screens.control.ColorTemperatureBlock
+import com.rtapps.bulbous.ui.screens.control.EffectsSection
 import com.rtapps.bulbous.ui.screens.control.HeroGlow
 import com.rtapps.bulbous.ui.screens.control.ModesSection
 import com.rtapps.bulbous.ui.screens.control.PowerOrb
@@ -70,7 +71,7 @@ import bulbous.composeapp.generated.resources.selected_lights
  *
  * Nothing here talks to a bulb directly — every interaction goes through [BulbViewModel], which
  * persists/streams via the repository, so optimistic state and its rollback stay in one place.
- * Effects (#12) and captured-Scene application (#13) slot in as further sections.
+ * Captured-Scene application (#13) slots in as a further section.
  */
 @Composable
 fun BulbControlScreen(
@@ -92,6 +93,7 @@ fun BulbControlScreen(
     val scope = remember(entities) { entities.aggregateBulb() }
     val settings by viewModel.repository.settings.collectAsState()
     val sceneCaptured by viewModel.sceneCaptured.collectAsState()
+    val activeEffect by viewModel.activeEffect.collectAsState()
 
     val isNightLightActive = WizScene.isNightLight(scope.sceneId)
     val isSpecialSceneActive = isNightLightActive || WizScene.isDimToWarm(scope.sceneId)
@@ -192,6 +194,15 @@ fun BulbControlScreen(
                     onColorSelected = { r, g, b -> viewModel.setColor(targetMacs, r, g, b) }
                 )
             }
+
+            EffectsSection(
+                running = activeEffect,
+                enabled = scope.state,
+                supportsRgb = scope.supportsRgb,
+                onStart = { effect -> viewModel.startEffect(targetMacs, effect) },
+                onStop = { viewModel.stopEffect() },
+                onSpeedChange = { speed -> viewModel.setEffectSpeed(speed) }
+            )
         }
     }
 }

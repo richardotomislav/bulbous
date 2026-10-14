@@ -272,4 +272,13 @@
     <string name="nav_lights">Lights</string>
     <string name="nav_settings">Settings</string>
     <string name="quick_actions">Quick actions</string>
+
+    <!-- Effects -->
+    <string name="effects">Effects</string>
+    <string name="effect_breathing">Breathing</string>
+    <string name="effect_color_cycle">Color cycling</string>
+    <string name="effect_pulse">Pulse</string>
+    <string name="effect_speed">Speed</string>
+    <string name="effect_stop">Stop</string>
+    <string name="error_effect_start">Could not start the effect: %s</string>
 </resources>

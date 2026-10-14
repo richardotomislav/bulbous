@@ -289,4 +289,13 @@
     <string name="tray_bulb_status_off">%1$s - Apagada</string>
     <string name="show_window">Mostrar ventana</string>
     <string name="exit">Salir</string>
+
+    <!-- Effects -->
+    <string name="effects">Efectos</string>
+    <string name="effect_breathing">Respirar</string>
+    <string name="effect_color_cycle">Ciclo de color</string>
+    <string name="effect_pulse">Pulso</string>
+    <string name="effect_speed">Velocidad</string>
+    <string name="effect_stop">Detener</string>
+    <string name="error_effect_start">No se pudo iniciar el efecto: %s</string>
 </resources>
