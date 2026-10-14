@@ -20,9 +20,14 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 /**
- * Quick Settings TileService for toggling ALL WiZ bulbs.
- * Appears in the notification shade as a quick toggle tile.
- * When tapped, toggles ALL discovered bulbs on/off.
+ * Quick Settings tile for the active home's bulbs and rooms.
+ *
+ * Tapping the tile toggles the single visible entity directly, opens a picker dialog when there
+ * are several (all bulbs, each room, each bulb), and re-discovers when there are none. The status
+ * line and the accessibility label come from the same physical-bulb summary (see [describeStatus]).
+ *
+ * Everything it shows or toggles comes from [BulbActionsFacade]; the repository is only consulted
+ * for initialization state and the empty-state re-discovery.
  *
  * API Level: 24+ (TileService)
  */

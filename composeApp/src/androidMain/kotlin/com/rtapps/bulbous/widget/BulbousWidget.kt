@@ -71,8 +71,10 @@ private val TextSecondary = ColorProvider(Color(0xFF9999AA))
 private val AmberColor = ColorProvider(Color(0xFFFFC107))
 
 /**
- * Glance-based home screen widget for WiZ bulb control.
+ * Glance-based home screen widget for the active home's bulbs and rooms (visible set from
+ * [BulbActionsFacade]).
  * Adaptive layout: Switches between List and Grid based on size.
+ * Every tappable element carries an explicit content description for TalkBack.
  */
 class BulbousWidget : GlanceAppWidget(), KoinComponent {
 
