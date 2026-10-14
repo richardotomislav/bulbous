@@ -42,14 +42,20 @@ Two Gradle modules: `:composeApp` (the KMP app) and `:baselineprofile` (androidx
 
 | Component | Version |
 |-----------|---------|
-| Kotlin | 2.3.21 |
-| AGP | 8.9.1 |
-| kotlinx-coroutines | 1.10.2 (+ `-jdk9` for Controls `Flow.asPublisher`) |
+| Kotlin | 2.4.21 |
+| AGP | 8.13.2 |
+| Gradle (wrapper) | 9.5.1 |
+| Compose Multiplatform | 1.11.1 |
+| material3 (M3 Expressive) | 1.11.0-alpha07 |
+| AndroidX lifecycle (JetBrains) | 2.10.0 |
+| kotlinx-coroutines | 1.11.0 (+ `-jdk9` for Controls `Flow.asPublisher`) |
 | kotlinx-serialization-json | 1.11.0 |
-| Koin (DI) | 4.1.1 |
-| Glance (widgets) | 1.1.1 |
-| haze + haze-materials (backdrop blur) | 1.7.2 |
+| Koin (DI) | 4.2.2 |
+| Glance (widgets) | 1.2.0 |
+| haze (backdrop blur) | 1.7.2 |
 | Android SDK | min 26 / target 36 / compile 36 |
+
+Ceilings (upgraded 2026-10-14, ticket #3): the 2026 Compose family (CMP 1.12+/material3 1.5+/lifecycle 2.11/haze 2) declares `minAndroidGradlePluginVersion=9.1` and `minCompileSdk=37` in its AAR metadata; AGP 9 in turn drops KMP compatibility with `com.android.application` in a single module (the Android entry point must move to its own module). AGP 8.13.2 + Gradle 9.5.1 is therefore the newest toolchain this module layout supports. Gradle 9.6+ is blocked too: it removed the `InternalProblems` API AGP 8.x still uses.
 
 Release builds: R8 minification + resource shrinking on Android (`composeApp/proguard-rules.pro` — kotlinx.serialization and Glance keep rules, Log.v/d stripping); ProGuard-optimized (unobfuscated) desktop release with a jlink-trimmed JRE (`desktop-proguard-rules.pro`).
 
