@@ -194,6 +194,7 @@
     <string name="nav_lights">Luces</string>
     <string name="nav_settings">Ajustes</string>
     <string name="quick_actions">Acciones rápidas</string>
+    <string name="saved_actions">Guardadas</string>
 
     <!-- Management - Homes & Rooms -->
     <string name="active_home">Hogar activo</string>
