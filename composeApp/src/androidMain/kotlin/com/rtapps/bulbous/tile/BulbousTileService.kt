@@ -119,14 +119,14 @@ class BulbousTileService : TileService(), KoinComponent {
         // Rooms
         for (room in rooms) {
             val stateLabel = getString(if (room.state) R.string.state_on else R.string.state_off)
-            items.add(getString(R.string.tile_dialog_room_item, room.alias, stateLabel))
+            items.add(getString(R.string.tile_dialog_room_item, room.displayName, stateLabel))
             actions.add { facade.toggleEntity(room.mac) }
         }
 
         // Individual Bulbs
         for (bulb in bulbs) {
             val stateLabel = getString(if (bulb.state) R.string.state_on else R.string.state_off)
-            items.add(getString(R.string.tile_dialog_bulb_item, bulb.alias, stateLabel))
+            items.add(getString(R.string.tile_dialog_bulb_item, bulb.displayName, stateLabel))
             actions.add { facade.toggleEntity(bulb.mac) }
         }
 
@@ -161,16 +161,21 @@ class BulbousTileService : TileService(), KoinComponent {
     }
 
     /**
-     * Publishes a status line as the API 29+ subtitle plus the accessibility description/state,
-     * so TalkBack announces the same status the shade shows instead of only the generic label.
+     * Publishes a status line as the API 29+ subtitle plus the accessibility label/state, so
+     * TalkBack announces the same status the shade shows instead of only the generic label.
+     *
+     * The content description and the state description are separate fields of the same
+     * accessibility node and are both announced, so the status goes in exactly one of them:
+     * [Tile.getStateDescription] where it exists (API 30+), the content description below that.
      */
     private fun Tile.describeStatus(status: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             subtitle = status
         }
-        contentDescription = "${getString(R.string.tile_label)}: $status"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             stateDescription = status
+        } else {
+            contentDescription = "${getString(R.string.tile_label)}: $status"
         }
     }
 

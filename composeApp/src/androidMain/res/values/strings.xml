@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Bulbous</string>
     <string name="widget_title">Bulbous</string>
+    <string name="widget_description">Control bulbs and rooms from the home screen</string>
     <string name="widget_loading">Loading...</string>
     <string name="bulb_off">Off</string>
     <string name="no_bulbs_discovered">No bulbs discovered</string>

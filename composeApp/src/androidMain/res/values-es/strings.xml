@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Bulbous</string>
     <string name="widget_title">Bulbous</string>
+    <string name="widget_description">Controla las bombillas y las salas desde la pantalla de inicio</string>
     <string name="widget_loading">Cargando...</string>
     <string name="bulb_off">Apagada</string>
     <string name="no_bulbs_discovered">No se han encontrado bombillas</string>
