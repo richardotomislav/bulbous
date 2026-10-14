@@ -57,6 +57,7 @@ import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.screens.BulbControlScreen
 import com.rtapps.bulbous.ui.screens.LucesScreen
+import com.rtapps.bulbous.ui.screens.LucesSelectionState
 import com.rtapps.bulbous.ui.screens.ManageScreen
 import com.rtapps.bulbous.ui.screens.SettingsScreen
 import com.rtapps.bulbous.ui.theme.LocalReduceMotion
@@ -97,12 +98,14 @@ fun AppShell(
     modifier: Modifier = Modifier
 ) {
     val nav = remember { ShellNavState() }
+    val selection = remember { LucesSelectionState() }
     var quickActionsOpen by remember { mutableStateOf(false) }
 
     val destination: ShellDestination =
         nav.current?.let(ShellDestination::Pushed) ?: ShellDestination.Tab(nav.tab)
 
-    // Android back: pushed route -> pop; other tab -> Luces; Luces root -> system default (exit).
+    // Android back: pushed route -> pop; other tab -> Luces; selection -> leave selection;
+    // Luces root -> system default (exit).
     val popRoute: () -> Unit = {
         nav.current?.let { route ->
             if (route is ShellRoute.Control) viewModel.selectBulb(null)
@@ -110,9 +113,10 @@ fun AppShell(
         }
     }
     AppBackHandler(enabled = nav.current != null) { popRoute() }
-    AppBackHandler(enabled = nav.current == null && nav.tab != ShellTab.Luces) {
+    AppBackHandler(enabled = nav.current == null && !selection.isActive && nav.tab != ShellTab.Luces) {
         nav.selectTab(ShellTab.Luces)
     }
+    AppBackHandler(enabled = nav.current == null && selection.isActive) { selection.clear() }
 
     val reduceMotion = LocalReduceMotion.current
     val motionScheme = MaterialTheme.motionScheme
@@ -158,10 +162,12 @@ fun AppShell(
                 is ShellDestination.Tab -> when (shown.tab) {
                     ShellTab.Luces -> LucesScreen(
                         viewModel = viewModel,
+                        selection = selection,
                         onEntityClick = { entity ->
                             viewModel.selectBulb(entity)
                             nav.push(ShellRoute.Control(entity.mac))
                         },
+                        onSelectionControl = { macs -> nav.push(ShellRoute.Control(macs)) },
                         onSetupClick = { nav.push(ShellRoute.Manage(ManageSection.AddBulbs)) },
                         onManageClick = { nav.push(ShellRoute.Manage()) },
                         bottomContentPadding = ShellBarClearance

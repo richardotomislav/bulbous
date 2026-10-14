@@ -355,6 +355,25 @@ class BulbViewModel(
         result.exceptionOrNull() as? WizError
             ?: WizError.BulbError(getString(errorRes, result.exceptionOrNull()?.message ?: ""))
 
+    // ── Bulk selection (Luces multi-selection bar, ticket #11) ───────────────────────────────
+
+    /**
+     * Turns every MAC in the selection [on] or off. The bulk bar cannot use [toggleTargets]: a
+     * mixed pick would come back half-flipped. The first failure surfaces as the error.
+     */
+    fun setSelectionPower(macs: List<String>, on: Boolean) {
+        if (macs.isEmpty()) return
+        repository.resetRateLimiter()
+        viewModelScope.launch {
+            val results = macs.distinct().map { mac ->
+                async { if (on) repository.turnOn(mac, null) else repository.turnOff(mac) }
+            }.awaitAll()
+            results.firstOrNull { it.isFailure }?.exceptionOrNull()?.let { error ->
+                _lastError.value = error as? WizError ?: WizError.BulbError(error.message ?: "", error)
+            }
+        }
+    }
+
     fun setAlias(mac: String, alias: String) {
         viewModelScope.launch {
             val result = repository.setAlias(mac, alias)
