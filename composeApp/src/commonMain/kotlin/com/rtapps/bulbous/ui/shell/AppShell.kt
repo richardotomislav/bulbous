@@ -187,10 +187,7 @@ fun AppShell(
                 is ShellDestination.Pushed -> when (val route = shown.route) {
                     is ShellRoute.Control -> BulbControlScreen(
                         viewModel = viewModel,
-                        // INTEGRATION POINT (#10): the route already carries the whole pick —
-                        // swap this for `targetMacs = route.macs` when #10's multi-target
-                        // Control screen lands; until then it shows the pick's first bulb.
-                        bulbMac = route.macs.first(),
+                        targetMacs = route.macs,
                         onBack = {
                             viewModel.selectBulb(null)
                             nav.popIfCurrent(route)

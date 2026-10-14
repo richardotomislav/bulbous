@@ -1,6 +1,8 @@
 package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.AppSettings
+import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import kotlinx.coroutines.CompletableDeferred
@@ -797,6 +799,123 @@ class BulbRepositoryTest {
             // A writer that persisted without the lock would let its parked, partial snapshot
             // land last and wipe the other two edits from storage.
             assertEquals(repository.settings.value, persistence.loadSettings().getOrThrow())
+        }
+    }
+
+    // ── multi-target scope + Scene capture (ticket #10) ──────────────
+
+    @Test
+    fun `toggleTargets fans out and succeeds while any target answers`() {
+        val protocol = FakeBulbousProtocol()
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulbA)
+            fixture.repository.addBulb(bulbB)
+            runCurrent()
+            protocol.failControlForIp += bulbB.ip
+
+            val result = fixture.repository.toggleTargets(listOf(bulbA.mac, bulbB.mac))
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            assertTrue(protocol.turnOnCalls.any { it.first == bulbA.ip })
+            assertTrue(protocol.turnOnCalls.any { it.first == bulbB.ip })
+            // Every target ran its own optimistic update + rollback: A stays on, B is back off.
+            assertEquals(true, fixture.repository.bulbs.value.first { it.mac == bulbA.mac }.state)
+            assertEquals(false, fixture.repository.bulbs.value.first { it.mac == bulbB.mac }.state)
+        }
+    }
+
+    @Test
+    fun `toggleTargets fails only when every target failed`() {
+        val protocol = FakeBulbousProtocol()
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false)
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulbA)
+            fixture.repository.addBulb(bulbB)
+            runCurrent()
+            protocol.failControlCalls = true
+
+            val result = fixture.repository.toggleTargets(listOf(bulbA.mac, bulbB.mac))
+            runCurrent()
+
+            assertTrue(result.isFailure)
+            assertTrue(fixture.repository.bulbs.value.none { it.state }, "every target rolled back")
+        }
+    }
+
+    @Test
+    fun `applyParams turns an off target on before applying the mode temperature`() {
+        val protocol = FakeBulbousProtocol()
+        val bulb = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false, dimming = 10)
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulb)
+            runCurrent()
+
+            val result = fixture.repository.applyParams(listOf(bulb.mac), LightMode.FOCUS.params)
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            // "Turn it on" and "apply the light output" are separate setPilot calls, so an apply
+            // on an off target is the turn-on datagram plus the temperature one, at the mode's dimming.
+            assertEquals(listOf(bulb.ip to LightMode.FOCUS.dimming), protocol.turnOnCalls)
+            assertEquals(listOf(Triple(bulb.ip, LightMode.FOCUS.temp, LightMode.FOCUS.dimming)), protocol.setTemperatureCalls)
+        }
+    }
+
+    @Test
+    fun `applyParams brings every member of a mixed Room up`() {
+        val protocol = FakeBulbousProtocol()
+        val alreadyOn = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = true, dimming = 100)
+        val switchedOff = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false, dimming = 100)
+        protocol.refreshableByMac[alreadyOn.mac] = alreadyOn
+        protocol.refreshableByMac[switchedOff.mac] = switchedOff
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(alreadyOn)
+            fixture.repository.addBulb(switchedOff)
+            runCurrent()
+            fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf(alreadyOn.mac, switchedOff.mac))
+            runCurrent()
+            val roomId = fixture.repository.settings.value.rooms.first().id
+            protocol.turnOnCalls.clear()
+            protocol.setTemperatureCalls.clear()
+
+            val result = fixture.repository.applyParams(listOf(roomId), LightMode.RELAX.params)
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            // The Room's aggregate state must not stand in for its members': the member that was
+            // already on needs its own on-command too, or a mixed Room never comes up together.
+            assertTrue(protocol.turnOnCalls.any { it.first == alreadyOn.ip })
+            assertTrue(protocol.turnOnCalls.any { it.first == switchedOff.ip })
+            assertTrue(protocol.setTemperatureCalls.contains(Triple(alreadyOn.ip, LightMode.RELAX.temp, LightMode.RELAX.dimming)))
+            assertTrue(protocol.setTemperatureCalls.contains(Triple(switchedOff.ip, LightMode.RELAX.temp, LightMode.RELAX.dimming)))
+        }
+    }
+
+    @Test
+    fun `captureScene persists the captured scope parameters through the settings seam`() {
+        val persistence = FakeBulbPersistence()
+        runRepositoryTest(persistence = persistence) { fixture ->
+            val scene = CapturedScene(
+                id = "scene_1",
+                name = "Cocina",
+                scopeMacs = listOf("room_kitchen"),
+                params = LightMode.RELAX.params
+            )
+
+            val result = fixture.repository.captureScene(scene)
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            // Read back through persistence, not just the in-memory flow: #13 loads from here.
+            assertEquals(listOf(scene), persistence.loadSettings().getOrThrow().scenes)
         }
     }
 }

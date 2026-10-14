@@ -6,6 +6,7 @@ import androidx.compose.runtime.ProvidableCompositionLocal
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import com.rtapps.bulbous.model.WizBulb
 
 /**
  * App accents Material 3 cannot express: an ink hierarchy beyond onSurface/onSurfaceVariant,
@@ -61,6 +62,41 @@ val TemperatureGradientStops: List<Color> = listOf(
     Color(0xFFE1F2FF),
     Color(0xFF7FC8FF)
 )
+
+/** Grey a bulb shows while it is off; warm amber when it reports no color information at all. */
+private val EmittedOffColor = Color(0xFF9E9E9E)
+private val EmittedWarmColor = Color(0xFFFFC107)
+
+/**
+ * The color a Bulb or Room is emitting right now: its RGB channels when known, else the
+ * temperature ramp, else warm amber — grey while it is off. One definition for both the list
+ * cards' gradient bars and the Control hero glow.
+ */
+fun emittedColor(entity: WizBulb): Color {
+    if (!entity.state) return EmittedOffColor
+
+    val r = entity.r
+    val g = entity.g
+    val b = entity.b
+    if (r != null && g != null && b != null) {
+        return Color(
+            (r / 255f).coerceIn(0f, 1f),
+            (g / 255f).coerceIn(0f, 1f),
+            (b / 255f).coerceIn(0f, 1f)
+        )
+    }
+
+    val temp = entity.temp
+    if (temp != null) {
+        val t = ((temp - MIN_EMITTED_TEMP) / (MAX_EMITTED_TEMP - MIN_EMITTED_TEMP)).coerceIn(0f, 1f)
+        return Color(red = 1f - t * 0.3f, green = 0.8f + t * 0.15f, blue = 0.4f + t * 0.6f)
+    }
+
+    return EmittedWarmColor
+}
+
+private const val MIN_EMITTED_TEMP = 2200f
+private const val MAX_EMITTED_TEMP = 6500f
 
 /**
  * Accessor object mirroring `MaterialTheme` for the app accents. Usage: `BulbousTheme.colors.ink2`.

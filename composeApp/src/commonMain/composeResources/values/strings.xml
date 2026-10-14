@@ -185,6 +185,13 @@
     
     <!-- Dim to Warm -->
     <string name="dim_to_warm">Dim to Warm</string>
+    <string name="light_mode_warm_white">Warm white</string>
+    <string name="light_mode_daylight">Daylight</string>
+    <string name="light_mode_relax">Relax</string>
+    <string name="light_mode_focus">Focus</string>
+    <string name="capture_scene_hint">Save the current settings as a scene</string>
+    <string name="scene_saved">Scene saved</string>
+    <string name="selected_lights">%1$d lights</string>
     <string name="dim_to_warm_description">Temperature adjusts automatically with brightness. Manual temperature control is disabled.</string>
     <string name="scene_dim_to_warm">Dim to Warm</string>
     <string name="bulb_offline">Offline</string>
@@ -192,8 +199,7 @@
     <string name="more_options">More options</string>
     <string name="bulb_offline_warning_title">Bulb Offline</string>
     <string name="bulb_offline_warning_message">This bulb is not reachable on the current network.</string>
-    <string name="modes">Modes</string>
-    <string name="minimal_energy_mode">Minimal energy mode</string>
+    <string name="modes">Light modes</string>
     <string name="rgb_values">RGB (%1$d, %2$d, %3$d)</string>
     <string name="icon_selection_title">Select fixture type</string>
     <string name="icon_standard">Standard</string>
@@ -202,7 +208,6 @@
     <string name="icon_desk">Desk</string>
     <string name="icon_wall">Wall</string>
     <string name="icon_strip">Light strip</string>
-    <string name="dim_to_warm_short_description">Warmer light at lower brightness</string>
     <string name="rename_bulb_description">Enter a new name for this bulb.</string>
     <string name="bulb_name_label">Bulb name</string>
     <string name="manage_lights_hint">Manage your WiZ lights</string>
@@ -210,7 +215,6 @@
     <string name="manage_title">Manage</string>
     <!-- Multi-selection (Luces bulk bar) -->
     <string name="select">Select</string>
-    <string name="selected_lights">%1$d lights</string>
     <string name="exit_selection">Exit selection</string>
     <string name="control">Control</string>
     <string name="auto_switch_title">Auto-switch home via Wi-Fi</string>
@@ -245,10 +249,14 @@
     <string name="error_add_bulb_ip_failed">Failed to add bulb by IP: %s</string>
     <string name="error_flash_bulb_failed">Failed to flash bulb: %s</string>
     <string name="deep_scan_starting">Starting deep scan...</string>
+    <string name="error_toggle_failed">Could not switch the light: %s</string>
+    <string name="error_light_mode">Could not apply the light mode: %s</string>
+    <string name="error_color_update">Color update failed: %s</string>
+    <string name="error_capture_scene">Could not save the scene</string>
     <string name="error_deep_scan_failed">Deep scan failed: %s</string>
-    <string name="tray_tooltip_format">%1$s — %2$d bulbs found</string>
-    <string name="tray_bulb_status_on">%1$s — %2$d%%</string>
-    <string name="tray_bulb_status_off">%1$s — Off</string>
+    <string name="tray_tooltip_format">%1$s — %2$d bulbs and rooms</string>
+    <string name="tray_bulb_status_on">%1$s - On, %2$s</string>
+    <string name="tray_bulb_status_off">%1$s - Off</string>
     <string name="rooms">Rooms</string>
     <string name="new_room">New Room</string>
     <string name="no_rooms_found">No rooms created in this home yet.</string>

@@ -6,6 +6,11 @@ import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
+import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.aggregateBulb
+import com.rtapps.bulbous.model.toSceneParams
+import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.repository.BulbActionsFacade
@@ -16,6 +21,9 @@ import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
+
+/** How long the Control screen keeps showing its "scene saved" confirmation. */
+private const val SCENE_CAPTURE_CONFIRMATION_MS = 1600L
 
 /**
  * ViewModel for managing bulb state and UI interactions. Throttles slider changes to prevent
@@ -64,6 +72,10 @@ class BulbViewModel(
     private val _lastError = MutableStateFlow<WizError?>(null)
     val lastError: StateFlow<WizError?> = _lastError.asStateFlow()
 
+    // True briefly after a successful Scene capture, so the Control screen can confirm it.
+    private val _sceneCaptured = MutableStateFlow(false)
+    val sceneCaptured: StateFlow<Boolean> = _sceneCaptured.asStateFlow()
+
     // Discovery/onboarding — delegated to DiscoveryController (same public surface below)
     private val discoveryController = DiscoveryController(
         repository = repository,
@@ -84,17 +96,17 @@ class BulbViewModel(
     val currentScanningIp: StateFlow<String?> = discoveryController.currentScanningIp
     val discoveredSetupBulbs: StateFlow<List<WizBulb>> = discoveryController.discoveredSetupBulbs
 
-    // Throttled brightness updates
-    private data class BrightnessUpdate(val mac: String, val dimming: Int)
+    // Throttled brightness updates (scope = one MAC, or every MAC of a Room/multi-selection)
+    private data class BrightnessUpdate(val macs: List<String>, val dimming: Int)
     private val brightnessFlow = MutableSharedFlow<BrightnessUpdate>(extraBufferCapacity = 64)
 
-    // Throttled bulk brightness updates (one emission carries the whole selection)
-    private data class SelectionBrightnessUpdate(val macs: List<String>, val dimming: Int)
-    private val selectionBrightnessFlow = MutableSharedFlow<SelectionBrightnessUpdate>(extraBufferCapacity = 64)
-
     // Throttled temperature updates
-    private data class TemperatureUpdate(val mac: String, val temp: Int)
+    private data class TemperatureUpdate(val macs: List<String>, val temp: Int)
     private val temperatureFlow = MutableSharedFlow<TemperatureUpdate>(extraBufferCapacity = 64)
+
+    // Throttled color updates (the wheel streams during a drag)
+    private data class ColorUpdate(val macs: List<String>, val r: Int, val g: Int, val b: Int)
+    private val colorFlow = MutableSharedFlow<ColorUpdate>(extraBufferCapacity = 64)
 
     // Global control throttle flows
     private data class GlobalBrightnessUpdate(val dimming: Int)
@@ -134,21 +146,17 @@ class BulbViewModel(
 
         // Debounce brightness slider changes to ~100ms
         collectThrottled(brightnessFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_brightness_update) { update ->
-            repository.setBrightness(update.mac, update.dimming)
-        }
-
-        // Debounce bulk brightness (each emission fans out to the whole selection)
-        collectThrottled(selectionBrightnessFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_brightness_update) { update ->
-            for (mac in update.macs) {
-                val result = repository.setBrightness(mac, update.dimming)
-                if (result.isFailure) return@collectThrottled result
-            }
-            Result.success(Unit)
+            repository.setTargetsBrightness(update.macs, update.dimming)
         }
 
         // Debounce temperature slider changes
         collectThrottled(temperatureFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_temperature_update) { update ->
-            repository.setTemperature(update.mac, update.temp)
+            repository.setTargetsTemperature(update.macs, update.temp)
+        }
+
+        // Debounce color changes
+        collectThrottled(colorFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_color_update) { update ->
+            repository.setTargetsColor(update.macs, update.r, update.g, update.b)
         }
 
         // Debounce global brightness changes
@@ -283,39 +291,75 @@ class BulbViewModel(
         }
     }
 
-    fun setBrightness(mac: String, dimming: Int) {
-        brightnessFlow.tryEmit(BrightnessUpdate(mac, dimming))
-    }
+    // ── Scope control (pushed Control screen: Bulb, Room, multi-selection) ──────────────────
 
-    fun setTemperature(mac: String, temp: Int) {
-        temperatureFlow.tryEmit(TemperatureUpdate(mac, temp))
-    }
-
-    fun setColor(mac: String, r: Int, g: Int, b: Int) {
+    /** Flips power for every MAC in [macs] (a Room's or a multi-selection's scope). */
+    fun toggleTargets(macs: List<String>) {
         viewModelScope.launch {
-            repository.setColor(mac, r, g, b)
+            val result = repository.toggleTargets(macs)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_toggle_failed)
         }
     }
 
-    fun setScene(mac: String, sceneId: Int) {
+    fun setBrightness(macs: List<String>, dimming: Int) {
+        brightnessFlow.tryEmit(BrightnessUpdate(macs, dimming))
+    }
+
+    fun setTemperature(macs: List<String>, temp: Int) {
+        temperatureFlow.tryEmit(TemperatureUpdate(macs, temp))
+    }
+
+    fun setColor(macs: List<String>, r: Int, g: Int, b: Int) {
+        colorFlow.tryEmit(ColorUpdate(macs, r, g, b))
+    }
+
+    /** Applies a one-tap light mode (Modo de luz) to every MAC in [macs]. */
+    fun applyLightMode(macs: List<String>, mode: LightMode) {
         viewModelScope.launch {
-            repository.setScene(mac, sceneId)
+            val result = repository.applyParams(macs, mode.params)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_light_mode)
         }
     }
+
+    /**
+     * Captures the current scope's applied protocol parameters as a Scene and persists them
+     * (ticket #10; #13 adds listing, applying, renaming and deleting). [sceneCaptured] flips true
+     * briefly on success so the screen can confirm it.
+     */
+    fun captureScene(macs: List<String>, name: String) {
+        viewModelScope.launch {
+            val entities = bulbs.value.filter { it.mac in macs }
+            if (entities.isEmpty()) {
+                _lastError.value = WizError.BulbError(getString(Res.string.error_capture_scene))
+                return@launch
+            }
+            val scene = CapturedScene(
+                id = "scene_${currentTimeMillis()}",
+                name = name,
+                scopeMacs = entities.map { it.mac },
+                params = entities.aggregateBulb().toSceneParams()
+            )
+            val result = repository.captureScene(scene)
+            if (result.isFailure) {
+                _lastError.value = controlError(result, Res.string.error_capture_scene)
+            } else {
+                _sceneCaptured.value = true
+                delay(SCENE_CAPTURE_CONFIRMATION_MS)
+                _sceneCaptured.value = false
+            }
+        }
+    }
+
+    private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource) =
+        result.exceptionOrNull() as? WizError
+            ?: WizError.BulbError(getString(errorRes, result.exceptionOrNull()?.message ?: ""))
 
     // ── Bulk selection (Luces multi-selection bar, ticket #11) ───────────────────────────────
-    // The per-mac brightness flow above collapses concurrent emissions (its debounce keeps only
-    // the latest), so a selection needs its own stream; and a bulk bar needs explicit on/off —
-    // flipping a mixed pick would turn half of it the wrong way.
 
-    /** Applies [dimming] to every MAC in the selection, throttled like a single slider drag. */
-    fun setSelectionBrightness(macs: List<String>, dimming: Int) {
-        if (macs.isEmpty()) return
-        repository.resetRateLimiter()
-        selectionBrightnessFlow.tryEmit(SelectionBrightnessUpdate(macs.distinct(), dimming))
-    }
-
-    /** Turns every MAC in the selection [on] or off; the first failure surfaces as the error. */
+    /**
+     * Turns every MAC in the selection [on] or off. The bulk bar cannot use [toggleTargets]: a
+     * mixed pick would come back half-flipped. The first failure surfaces as the error.
+     */
     fun setSelectionPower(macs: List<String>, on: Boolean) {
         if (macs.isEmpty()) return
         repository.resetRateLimiter()

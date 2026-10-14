@@ -230,7 +230,7 @@ fun LucesScreen(
                                 },
                                 onLongClick = { selection.toggle(room.mac) },
                                 onToggle = { viewModel.toggle(room.mac) },
-                                onDimmingChange = { viewModel.setBrightness(room.mac, it) }
+                                onDimmingChange = { viewModel.setBrightness(listOf(room.mac), it) }
                             )
                         }
                     }
@@ -252,7 +252,7 @@ fun LucesScreen(
                                 },
                                 onLongClick = { selection.toggle(bulb.mac) },
                                 onToggle = { viewModel.toggle(bulb.mac) },
-                                onDimmingChange = { viewModel.setBrightness(bulb.mac, it) }
+                                onDimmingChange = { viewModel.setBrightness(listOf(bulb.mac), it) }
                             )
                         }
                     }
@@ -272,7 +272,7 @@ fun LucesScreen(
                 onControl = { onSelectionControl(selectedMacs) },
                 onClear = { selection.clear() },
                 onPower = { on -> viewModel.setSelectionPower(selectedMacs, on) },
-                onBrightness = { viewModel.setSelectionBrightness(selectedMacs, it) }
+                onBrightness = { viewModel.setBrightness(selectedMacs, it) }
             )
         }
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Controlador WiZ</string>
+    <string name="app_name">Bulbous</string>
     
     <!-- General -->
     <string name="discover">Descubrir</string>
@@ -86,12 +86,17 @@
     <string name="more_colors">Más colores</string>
 
     <!-- Control screen -->
-    <string name="modes">Modos</string>
-    <string name="minimal_energy_mode">Modo de energía mínima</string>
+    <string name="modes">Modos de luz</string>
     <string name="dim_to_warm">Atenuar a Cálido</string>
-    <string name="dim_to_warm_short_description">Luz más cálida con menos brillo</string>
     <string name="bulb_offline_warning_title">Bombilla sin conexión</string>
     <string name="bulb_offline_warning_message">Esta bombilla no está accesible en la red actual.</string>
+    <string name="light_mode_warm_white">Blanco cálido</string>
+    <string name="light_mode_daylight">Luz de día</string>
+    <string name="light_mode_relax">Relax</string>
+    <string name="light_mode_focus">Concentración</string>
+    <string name="capture_scene_hint">Guardar la configuración actual como escena</string>
+    <string name="scene_saved">Escena guardada</string>
+    <string name="selected_lights">%1$d luces</string>
     <string name="more_options">Más opciones</string>
     <string name="pick_a_color">Elige un color</string>
     <string name="rgb_values">RGB (%1$d, %2$d, %3$d)</string>
@@ -217,7 +222,6 @@
     <string name="manage_title">Gestionar</string>
     <!-- Multi-selection (Luces bulk bar) -->
     <string name="select">Seleccionar</string>
-    <string name="selected_lights">%1$d luces</string>
     <string name="exit_selection">Salir de la selección</string>
     <string name="control">Control</string>
     <string name="move_bulb_title">Mover \"%1$s\"</string>
@@ -254,6 +258,10 @@
     <string name="error_global_brightness_update">Error al actualizar brillo global: %s</string>
     <string name="error_global_temperature_update">Error al actualizar temperatura global: %s</string>
     <string name="error_remove_bulb_failed">Error al eliminar bombilla: %s</string>
+    <string name="error_toggle_failed">No se pudo cambiar la luz: %s</string>
+    <string name="error_light_mode">No se pudo aplicar el modo de luz: %s</string>
+    <string name="error_color_update">Error al actualizar el color: %s</string>
+    <string name="error_capture_scene">No se pudo guardar la escena</string>
     <string name="error_setup_discovery_failed">Error en descubrimiento de configuración: %s</string>
     <string name="error_temperature_update">Error al actualizar la temperatura: %s</string>
 
@@ -280,9 +288,9 @@
     <string name="wifi_auto_switch_hint">La app cambiará a este hogar cuando se detecte esta Wi-Fi.</string>
 
     <!-- Tray & System -->
-    <string name="tray_tooltip_format">%1$s — %2$d bombillas encontradas</string>
-    <string name="tray_bulb_status_on">%1$s — %2$d%%</string>
-    <string name="tray_bulb_status_off">%1$s — Apagada</string>
+    <string name="tray_tooltip_format">%1$s — %2$d bombillas y salas</string>
+    <string name="tray_bulb_status_on">%1$s - Encendida, %2$s</string>
+    <string name="tray_bulb_status_off">%1$s - Apagada</string>
     <string name="show_window">Mostrar ventana</string>
     <string name="exit">Salir</string>
 </resources>
