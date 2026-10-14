@@ -58,7 +58,7 @@ import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.screens.BulbControlScreen
 import com.rtapps.bulbous.ui.screens.LucesScreen
 import com.rtapps.bulbous.ui.screens.LucesSelectionState
-import com.rtapps.bulbous.ui.screens.ManageBulbsScreen
+import com.rtapps.bulbous.ui.screens.ManageScreen
 import com.rtapps.bulbous.ui.screens.SettingsScreen
 import com.rtapps.bulbous.ui.theme.LocalReduceMotion
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -168,7 +168,7 @@ fun AppShell(
                             nav.push(ShellRoute.Control(entity.mac))
                         },
                         onSelectionControl = { macs -> nav.push(ShellRoute.Control(macs)) },
-                        onSetupClick = { nav.push(ShellRoute.Manage(startOnAddTab = true)) },
+                        onSetupClick = { nav.push(ShellRoute.Manage(ManageSection.AddBulbs)) },
                         onManageClick = { nav.push(ShellRoute.Manage()) },
                         bottomContentPadding = ShellBarClearance
                     )
@@ -194,9 +194,9 @@ fun AppShell(
                         }
                     )
 
-                    is ShellRoute.Manage -> ManageBulbsScreen(
+                    is ShellRoute.Manage -> ManageScreen(
                         viewModel = viewModel,
-                        startOnAddTab = route.startOnAddTab,
+                        startSection = route.section,
                         onBack = { nav.popIfCurrent(route) }
                     )
                 }
