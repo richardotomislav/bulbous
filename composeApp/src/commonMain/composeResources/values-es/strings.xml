@@ -86,12 +86,17 @@
     <string name="more_colors">Más colores</string>
 
     <!-- Control screen -->
-    <string name="modes">Modos</string>
-    <string name="minimal_energy_mode">Modo de energía mínima</string>
+    <string name="modes">Modos de luz</string>
     <string name="dim_to_warm">Atenuar a Cálido</string>
-    <string name="dim_to_warm_short_description">Luz más cálida con menos brillo</string>
     <string name="bulb_offline_warning_title">Bombilla sin conexión</string>
     <string name="bulb_offline_warning_message">Esta bombilla no está accesible en la red actual.</string>
+    <string name="light_mode_warm_white">Blanco cálido</string>
+    <string name="light_mode_daylight">Luz de día</string>
+    <string name="light_mode_relax">Relax</string>
+    <string name="light_mode_focus">Concentración</string>
+    <string name="capture_scene_hint">Guardar la configuración actual como escena</string>
+    <string name="scene_saved">Escena guardada</string>
+    <string name="selected_lights">%1$d luces</string>
     <string name="more_options">Más opciones</string>
     <string name="pick_a_color">Elige un color</string>
     <string name="rgb_values">RGB (%1$d, %2$d, %3$d)</string>
@@ -198,7 +203,7 @@
     <string name="home_name_label">Nombre del hogar</string>
     <string name="rename_home">Renombrar hogar</string>
     <string name="delete_home">Eliminar hogar</string>
-    <string name="delete_home_confirm">¿Eliminar \"%1$s\"? %2$s</string>
+    <string name="delete_home_confirm">¿Eliminar "%1$s"? %2$s</string>
     <string name="create_home">Crear hogar</string>
     <string name="home_active_status">Activo</string>
     <string name="move_to_home">Mover a hogar</string>
@@ -213,6 +218,15 @@
     <string name="room_bulb_count">%1$d bombilla(s)</string>
     <string name="no_rooms_found">Aún no se han creado salas en este hogar.</string>
     <string name="delete_room">Eliminar sala</string>
+    <string name="delete_room_confirm">¿Eliminar "%1$s"? Sus bombillas se quedan en tu hogar.</string>
+    <string name="rename_room">Renombrar sala</string>
+    <string name="assign_room">Asignar sala</string>
+    <string name="assign_room_title">Asignar "%1$s"</string>
+    <string name="no_room">Sin sala</string>
+    <string name="room_single_hint">Una bombilla pertenece a una sola sala; asignarla aquí la quita de la actual.</string>
+    <string name="move_up">Subir</string>
+    <string name="move_down">Bajar</string>
+    <string name="invalid_ip">Introduce una dirección IP válida</string>
 
     <!-- Bulbs Management -->
     <string name="all_bulbs">Todas las bombillas</string>
@@ -223,8 +237,12 @@
     <string name="manage_bulbs">Gestionar bombillas</string>
     <string name="manage_lights_hint">Gestiona tus luces WiZ</string>
     <string name="manage_title">Gestionar</string>
-    <string name="move_bulb_title">Mover \"%1$s\"</string>
-    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a \"%2$s\".</string>
+    <!-- Multi-selection (Luces bulk bar) -->
+    <string name="select">Seleccionar</string>
+    <string name="exit_selection">Salir de la selección</string>
+    <string name="control">Control</string>
+    <string name="move_bulb_title">Mover "%1$s"</string>
+    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a "%2$s"</string>
     <string name="no_bulbs_added">Aún no se han añadido bombillas.</string>
     <string name="no_bulbs_in_home">No hay bombillas disponibles en este hogar.</string>
     <string name="rename_bulb_description">Introduce un nuevo nombre para esta bombilla.</string>
@@ -257,6 +275,10 @@
     <string name="error_global_brightness_update">Error al actualizar brillo global: %s</string>
     <string name="error_global_temperature_update">Error al actualizar temperatura global: %s</string>
     <string name="error_remove_bulb_failed">Error al eliminar bombilla: %s</string>
+    <string name="error_toggle_failed">No se pudo cambiar la luz: %s</string>
+    <string name="error_light_mode">No se pudo aplicar el modo de luz: %s</string>
+    <string name="error_color_update">Error al actualizar el color: %s</string>
+    <string name="error_capture_scene">No se pudo guardar la escena</string>
     <string name="error_setup_discovery_failed">Error en descubrimiento de configuración: %s</string>
     <string name="error_temperature_update">Error al actualizar la temperatura: %s</string>
 

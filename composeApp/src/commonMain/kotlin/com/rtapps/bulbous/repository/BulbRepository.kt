@@ -1,6 +1,9 @@
 package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.BulbIconType
+import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.model.WizConstants
@@ -511,6 +514,85 @@ class BulbRepository(
 
     suspend fun setGlobalColor(r: Int, g: Int, b: Int): Result<Unit> = globalActionExecutor.setGlobalColor(r, g, b)
 
+    // ── Multi-target control ────────────────────────────────────────────────────────────────
+    // A pushed Control screen acts on a scope of one or many MACs (Bulb, Room, multi-selection).
+    // Per-mac functions above are already Room-aware, so these wrappers stay thin; each target
+    // keeps its own optimistic update + rollback.
+
+    suspend fun toggleTargets(macs: List<String>): Result<Unit> =
+        fanOutToTargets(macs, "toggle") { toggleBulb(it) }
+
+    suspend fun setTargetsBrightness(macs: List<String>, dimming: Int): Result<Unit> =
+        fanOutToTargets(macs, "set brightness") { setBrightness(it, dimming) }
+
+    suspend fun setTargetsTemperature(macs: List<String>, temp: Int, dimming: Int? = null): Result<Unit> =
+        fanOutToTargets(macs, "set temperature") { setTemperature(it, temp, dimming) }
+
+    suspend fun setTargetsColor(macs: List<String>, r: Int, g: Int, b: Int): Result<Unit> =
+        fanOutToTargets(macs, "set color") { setColor(it, r, g, b, null) }
+
+    /**
+     * Applies [params] to every MAC in [macs]. THE apply seam: light modes (#10) pass a
+     * [LightMode]'s params, captured Scenes (#13) pass a stored [CapturedScene]'s.
+     *
+     * `state` and the light output are separate `setPilot` concerns, so an "on" apply is a
+     * turn-on followed by the params. The turn-on is issued unconditionally rather than only
+     * when the target looks off: a Room's members can be mixed, and each member needs its own
+     * on-command to come up.
+     */
+    suspend fun applyParams(macs: List<String>, params: SceneParams): Result<Unit> =
+        fanOutToTargets(macs, "apply settings") { mac ->
+            if (!params.state) return@fanOutToTargets turnOff(mac)
+
+            val onResult = turnOn(mac, params.dimming)
+            if (onResult.isFailure) return@fanOutToTargets onResult
+
+            val r = params.r
+            val g = params.g
+            val b = params.b
+            val temp = params.temp
+            when {
+                params.sceneId != 0 -> setScene(mac, params.sceneId)
+                temp != null -> setTemperature(mac, temp, params.dimming)
+                r != null && g != null && b != null -> setColor(mac, r, g, b, params.dimming)
+                else -> Result.success(Unit)
+            }
+        }
+
+    /**
+     * Appends a captured Scene to the persisted settings (#10 capture end-to-end). #13 lists,
+     * applies, renames and deletes on top of `settings.scenes`.
+     */
+    suspend fun captureScene(scene: CapturedScene): Result<Unit> =
+        updateSettings { it.copy(scenes = it.scenes + scene) }
+
+    /**
+     * Fans [action] out to every MAC in [macs] in parallel and aggregates like the Room fan-out:
+     * the scope only fails when EVERY target failed, and then with the first target's own error
+     * (each target has already rolled its optimistic state back by itself).
+     */
+    private suspend fun fanOutToTargets(
+        macs: List<String>,
+        actionName: String,
+        action: suspend (String) -> Result<Unit>
+    ): Result<Unit> = runCatchingCancellable("${actionName}Targets") {
+        val targets = macs.distinct()
+        if (targets.isEmpty()) return@runCatchingCancellable Result.success(Unit)
+
+        val results = coroutineScope { targets.map { async { action(it) } }.awaitAll() }
+        if (results.all { it.isFailure }) {
+            Result.failure(
+                results.firstNotNullOfOrNull { it.exceptionOrNull() }
+                    ?: WizError.BulbError("All targets failed to $actionName")
+            )
+        } else {
+            if (results.any { it.isFailure }) {
+                logger.w("BulbRepository", "Some targets failed to $actionName", context = mapOf("targets" to targets.size.toString()))
+            }
+            Result.success(Unit)
+        }
+    }
+
     suspend fun discoverByMac(mac: String): Result<WizBulb> = discoveryCoordinator.discoverByMac(mac) { addBulb(it) }
 
     /**
@@ -573,8 +655,8 @@ class BulbRepository(
     }
 
     // ── Home Management ─────────────────────────────────────────────
-    // (moveBulbsFromHome/updateBulbHome/createRoom/renameRoom/assignBulbsToRoom/deleteRoom
-    // delegate to homeRoomManager)
+    // (moveBulbsFromHome/updateBulbHome/createRoom/renameRoom/assignBulbsToRoom/setBulbRoom/
+    // updateRoom/deleteRoom delegate to homeRoomManager)
 
     override suspend fun moveBulbsFromHome(fromHomeId: String, toHomeId: String): Result<Unit> =
         homeRoomManager.moveBulbsFromHome(fromHomeId, toHomeId)
@@ -596,6 +678,18 @@ class BulbRepository(
         homeRoomManager.assignBulbsToRoom(roomId, bulbMacs)
 
     suspend fun deleteRoom(roomId: String): Result<Unit> = homeRoomManager.deleteRoom(roomId)
+
+    /** Renames, re-icons and re-members [roomId] in one settings write. */
+    suspend fun updateRoom(
+        roomId: String,
+        name: String,
+        iconType: BulbIconType,
+        bulbMacs: List<String>
+    ): Result<Unit> = homeRoomManager.updateRoom(roomId, name, iconType, bulbMacs)
+
+    /** Assigns [mac] to [roomId], or removes it from every Room when [roomId] is null. */
+    suspend fun setBulbRoom(mac: String, roomId: String?): Result<Unit> =
+        homeRoomManager.setBulbRoom(mac, roomId)
 
     /**
      * Cleans up repository resources and cancels background coroutines.

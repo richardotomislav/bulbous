@@ -288,9 +288,9 @@ Design system v2 — Material 3 Expressive (canonical decision in `docs/adr/0001
 
 - `ui/theme/` — `Theme.kt` (`MaterialExpressiveTheme` with the expressive `MotionScheme`, M3 baseline color scheme, app typeface on the M3E type scale, `LocalReduceMotion`), `ExtendedColors.kt` (`BulbousTheme.colors`: ink2/ink3/chip/glow/statusOnline/..., derived from the active `ColorScheme`), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact` + squircle), `Spacing.kt`. Use tokens, never literal colors/radii/spacing.
 - `ui/shell/` — the app shell: `AppShell.kt` (2 tabs Luces | Ajustes + center quick-actions button, Control/Manage as pushed routes, bottom bar leaves the screen while a pushed route shows), `ShellNav.kt` (route/tab state), `ErrorSurface.kt` (the one root-level error banner, in the layout flow so it never covers actions).
-- `ui/components/` — shared controls replace raw Material equivalents: `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`, `SquircleIconBox`, `OneUiSegmentedTabRow`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via `drawWithCache` — keep it that way, it was the worst UI hotspot).
+- `ui/components/` — shared controls replace raw Material equivalents: `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`, `SquircleIconBox`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via `drawWithCache` — keep it that way, it was the worst UI hotspot).
 - **Dialogs**: everything goes through `OneUiDialog` (real backdrop blur via haze; `App.kt` root is the `hazeSource` and the only `hazeEffect` consumer), which submits itself to the app's single `DialogHost` (`ui/components/DialogHost.kt`, rendered once from `App.kt`) — one dialog at a time, a second request replaces the first. Never add a raw `AlertDialog`/`Dialog`.
-- `ui/screens/` — `BulbListScreen`, `BulbControlScreen` (+ `control/` sections), `ManageBulbsScreen` (+ `manage/` sections), `SettingsScreen`, `OnboardingScreen`, `ScanningScreen`.
+- `ui/screens/` — `LucesScreen`, `BulbControlScreen` (+ `control/` sections), `ManageScreen` (+ `manage/` sections, sections keyed on the route's `ManageSection`), `SettingsScreen`, `OnboardingScreen`, `ScanningScreen`.
 - Strings are localized (EN + ES) in `composeResources/values(-es)/strings.xml`; keep both in sync.
 
 ---
@@ -382,7 +382,7 @@ composeApp/src/
 │   ├── repository/                  # BulbRepository + collaborators, BulbActionsFacade, core/ (persistence, storage)
 │   ├── ui/
 │   │   ├── components/              # BulbousSwitch/Slider, OneUiDialog, ColorWheel, BulbCard, ...
-│   │   ├── screens/                 # BulbList, BulbControl (+control/), ManageBulbs (+manage/), Settings, Onboarding, Scanning
+│   │   ├── screens/                 # Luces, BulbControl (+control/), Manage (+manage/), Settings, Onboarding, Scanning
 │   │   └── theme/                   # Theme, ExtendedColors, Shapes, Spacing
 │   ├── util/                        # AppLogger (expect), HttpLogServer (expect, debug-gated), haptics, error handling
 │   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeRoomController, ThemeViewModel

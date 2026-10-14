@@ -18,6 +18,8 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SecondaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -32,17 +34,21 @@ import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.CollapsingHeader
 import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
-import com.rtapps.bulbous.ui.components.OneUiSegmentedTabRow
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
+import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
 /** Shipped UI languages offered in Ajustes; [AppSettings.LANGUAGE_SYSTEM] follows the device. */
-private val AppLanguages = listOf(AppSettings.LANGUAGE_SYSTEM, "en", "es")
+private val AppLanguages = listOf(
+    AppSettings.LANGUAGE_SYSTEM to Res.string.language_system,
+    "en" to Res.string.language_english,
+    "es" to Res.string.language_spanish
+)
 
 /** Kept in step with `packageVersion` in composeApp/build.gradle.kts. */
 private const val AppVersion = "1.0.0"
@@ -147,20 +153,28 @@ fun SettingsScreen(
                         }
                     }
 
-                    // The segmented row carries the screen's own horizontal padding, so it is
-                    // not wrapped in a card (house pattern, see ManageBulbsScreen).
+                    // The tab row carries the screen's own horizontal padding, so it is
+                    // not wrapped in a card (house pattern, see ManageScreen).
                     item {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             SectionLabel(stringResource(Res.string.settings_language))
-                            OneUiSegmentedTabRow(
-                                selectedTabIndex = AppLanguages.indexOf(settings.language).coerceAtLeast(0),
-                                tabs = listOf(
-                                    stringResource(Res.string.language_system),
-                                    stringResource(Res.string.language_english),
-                                    stringResource(Res.string.language_spanish)
-                                ),
-                                onTabSelected = { viewModel.setLanguage(AppLanguages[it]) }
-                            )
+                            val selectedLanguage =
+                                AppLanguages.indexOfFirst { it.first == settings.language }.coerceAtLeast(0)
+                            SecondaryTabRow(
+                                selectedTabIndex = selectedLanguage,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                AppLanguages.forEachIndexed { index, (tag, label) ->
+                                    Tab(
+                                        selected = index == selectedLanguage,
+                                        onClick = {
+                                            haptic.clickFeedback()
+                                            viewModel.setLanguage(tag)
+                                        },
+                                        text = { Text(stringResource(label)) }
+                                    )
+                                }
+                            }
                         }
                     }
 

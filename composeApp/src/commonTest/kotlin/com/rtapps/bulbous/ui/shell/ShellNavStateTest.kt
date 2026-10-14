@@ -32,8 +32,8 @@ class ShellNavStateTest {
         nav.push(ShellRoute.Manage())
         nav.push(ShellRoute.Control("a8bb50a4f94d"))
 
-        // A stale back press for the covered Manage route must not pop anything.
-        nav.popIfCurrent(ShellRoute.Manage(startOnAddTab = true))
+        // A stale back press for another Manage section must not pop anything either.
+        nav.popIfCurrent(ShellRoute.Manage(ManageSection.AddBulbs))
         nav.popIfCurrent(ShellRoute.Manage())
         assertEquals(ShellRoute.Control("a8bb50a4f94d"), nav.current)
 

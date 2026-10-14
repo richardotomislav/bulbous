@@ -7,6 +7,11 @@ import com.rtapps.bulbous.util.exportLogs
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
+import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.aggregateBulb
+import com.rtapps.bulbous.model.toSceneParams
+import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.repository.BulbActionsFacade
@@ -18,6 +23,9 @@ import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
+/** How long the Control screen keeps showing its "scene saved" confirmation. */
+private const val SCENE_CAPTURE_CONFIRMATION_MS = 1600L
+
 /**
  * ViewModel for managing bulb state and UI interactions. Throttles slider changes to prevent
  * UDP flooding. [repository] is resolved via Koin (single instance per process).
@@ -25,7 +33,7 @@ import bulbous.composeapp.generated.resources.*
  * Discovery/onboarding and home/room management are delegated to [DiscoveryController]/
  * [HomeRoomController] (plain classes constructed here, not Koin-managed, since they close over
  * this ViewModel's [viewModelScope] and error/selection state). Public StateFlows/methods are
- * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageBulbsScreen) are unaffected.
+ * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageScreen) are unaffected.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
 class BulbViewModel(
@@ -72,6 +80,10 @@ class BulbViewModel(
     private val _lastError = MutableStateFlow<WizError?>(null)
     val lastError: StateFlow<WizError?> = _lastError.asStateFlow()
 
+    // True briefly after a successful Scene capture, so the Control screen can confirm it.
+    private val _sceneCaptured = MutableStateFlow(false)
+    val sceneCaptured: StateFlow<Boolean> = _sceneCaptured.asStateFlow()
+
     // Discovery/onboarding — delegated to DiscoveryController (same public surface below)
     private val discoveryController = DiscoveryController(
         repository = repository,
@@ -84,7 +96,8 @@ class BulbViewModel(
     // Home/room management — delegated to HomeRoomController (same public surface below)
     private val homeRoomController = HomeRoomController(
         repository = repository,
-        scope = viewModelScope
+        scope = viewModelScope,
+        onError = { _lastError.value = it }
     )
 
     val isDiscovering: StateFlow<Boolean> = discoveryController.isDiscovering
@@ -92,13 +105,17 @@ class BulbViewModel(
     val currentScanningIp: StateFlow<String?> = discoveryController.currentScanningIp
     val discoveredSetupBulbs: StateFlow<List<WizBulb>> = discoveryController.discoveredSetupBulbs
 
-    // Throttled brightness updates
-    private data class BrightnessUpdate(val mac: String, val dimming: Int)
+    // Throttled brightness updates (scope = one MAC, or every MAC of a Room/multi-selection)
+    private data class BrightnessUpdate(val macs: List<String>, val dimming: Int)
     private val brightnessFlow = MutableSharedFlow<BrightnessUpdate>(extraBufferCapacity = 64)
 
     // Throttled temperature updates
-    private data class TemperatureUpdate(val mac: String, val temp: Int)
+    private data class TemperatureUpdate(val macs: List<String>, val temp: Int)
     private val temperatureFlow = MutableSharedFlow<TemperatureUpdate>(extraBufferCapacity = 64)
+
+    // Throttled color updates (the wheel streams during a drag)
+    private data class ColorUpdate(val macs: List<String>, val r: Int, val g: Int, val b: Int)
+    private val colorFlow = MutableSharedFlow<ColorUpdate>(extraBufferCapacity = 64)
 
     // Global control throttle flows
     private data class GlobalBrightnessUpdate(val dimming: Int)
@@ -138,12 +155,17 @@ class BulbViewModel(
 
         // Debounce brightness slider changes to ~100ms
         collectThrottled(brightnessFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_brightness_update) { update ->
-            repository.setBrightness(update.mac, update.dimming)
+            repository.setTargetsBrightness(update.macs, update.dimming)
         }
 
         // Debounce temperature slider changes
         collectThrottled(temperatureFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_temperature_update) { update ->
-            repository.setTemperature(update.mac, update.temp)
+            repository.setTargetsTemperature(update.macs, update.temp)
+        }
+
+        // Debounce color changes
+        collectThrottled(colorFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_color_update) { update ->
+            repository.setTargetsColor(update.macs, update.r, update.g, update.b)
         }
 
         // Debounce global brightness changes
@@ -278,23 +300,85 @@ class BulbViewModel(
         }
     }
 
-    fun setBrightness(mac: String, dimming: Int) {
-        brightnessFlow.tryEmit(BrightnessUpdate(mac, dimming))
-    }
+    // ── Scope control (pushed Control screen: Bulb, Room, multi-selection) ──────────────────
 
-    fun setTemperature(mac: String, temp: Int) {
-        temperatureFlow.tryEmit(TemperatureUpdate(mac, temp))
-    }
-
-    fun setColor(mac: String, r: Int, g: Int, b: Int) {
+    /** Flips power for every MAC in [macs] (a Room's or a multi-selection's scope). */
+    fun toggleTargets(macs: List<String>) {
         viewModelScope.launch {
-            repository.setColor(mac, r, g, b)
+            val result = repository.toggleTargets(macs)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_toggle_failed)
         }
     }
 
-    fun setScene(mac: String, sceneId: Int) {
+    fun setBrightness(macs: List<String>, dimming: Int) {
+        brightnessFlow.tryEmit(BrightnessUpdate(macs, dimming))
+    }
+
+    fun setTemperature(macs: List<String>, temp: Int) {
+        temperatureFlow.tryEmit(TemperatureUpdate(macs, temp))
+    }
+
+    fun setColor(macs: List<String>, r: Int, g: Int, b: Int) {
+        colorFlow.tryEmit(ColorUpdate(macs, r, g, b))
+    }
+
+    /** Applies a one-tap light mode (Modo de luz) to every MAC in [macs]. */
+    fun applyLightMode(macs: List<String>, mode: LightMode) {
         viewModelScope.launch {
-            repository.setScene(mac, sceneId)
+            val result = repository.applyParams(macs, mode.params)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_light_mode)
+        }
+    }
+
+    /**
+     * Captures the current scope's applied protocol parameters as a Scene and persists them
+     * (ticket #10; #13 adds listing, applying, renaming and deleting). [sceneCaptured] flips true
+     * briefly on success so the screen can confirm it.
+     */
+    fun captureScene(macs: List<String>, name: String) {
+        viewModelScope.launch {
+            val entities = bulbs.value.filter { it.mac in macs }
+            if (entities.isEmpty()) {
+                _lastError.value = WizError.BulbError(getString(Res.string.error_capture_scene))
+                return@launch
+            }
+            val scene = CapturedScene(
+                id = "scene_${currentTimeMillis()}",
+                name = name,
+                scopeMacs = entities.map { it.mac },
+                params = entities.aggregateBulb().toSceneParams()
+            )
+            val result = repository.captureScene(scene)
+            if (result.isFailure) {
+                _lastError.value = controlError(result, Res.string.error_capture_scene)
+            } else {
+                _sceneCaptured.value = true
+                delay(SCENE_CAPTURE_CONFIRMATION_MS)
+                _sceneCaptured.value = false
+            }
+        }
+    }
+
+    private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource) =
+        result.exceptionOrNull() as? WizError
+            ?: WizError.BulbError(getString(errorRes, result.exceptionOrNull()?.message ?: ""))
+
+    // ── Bulk selection (Luces multi-selection bar, ticket #11) ───────────────────────────────
+
+    /**
+     * Turns every MAC in the selection [on] or off. The bulk bar cannot use [toggleTargets]: a
+     * mixed pick would come back half-flipped. The first failure surfaces as the error.
+     */
+    fun setSelectionPower(macs: List<String>, on: Boolean) {
+        if (macs.isEmpty()) return
+        repository.resetRateLimiter()
+        viewModelScope.launch {
+            val results = macs.distinct().map { mac ->
+                async { if (on) repository.turnOn(mac, null) else repository.turnOff(mac) }
+            }.awaitAll()
+            results.firstOrNull { it.isFailure }?.exceptionOrNull()?.let { error ->
+                _lastError.value = error as? WizError ?: WizError.BulbError(error.message ?: "", error)
+            }
         }
     }
 
@@ -415,6 +499,11 @@ class BulbViewModel(
         homeRoomController.createRoom(name, bulbMacs, iconType)
 
     fun deleteRoom(roomId: String) = homeRoomController.deleteRoom(roomId)
+
+    fun updateRoom(roomId: String, name: String, iconType: BulbIconType, bulbMacs: List<String>) =
+        homeRoomController.updateRoom(roomId, name, iconType, bulbMacs)
+
+    fun setBulbRoom(mac: String, roomId: String?) = homeRoomController.setBulbRoom(mac, roomId)
 
     fun updateHomeOrder(homeId: String, newOrder: List<String>) = homeRoomController.updateHomeOrder(homeId, newOrder)
 
