@@ -109,6 +109,10 @@ import bulbous.composeapp.generated.resources.selected_lights
  * `BulbActionsFacade.visibleEntities()` — the single place active-home + hidden filtering is
  * defined. Never re-filter `viewModel.bulbs` here.
  *
+ * Long-press (or the `Seleccionar` header button) starts a multi-selection: taps then toggle picks
+ * instead of opening Control, and the bulk bar below the list acts on all of them — including
+ * Control, which the bar pushes as `ShellRoute.Control(macs)`.
+ *
  * Offline entities stay visible with their controls disabled; every interaction is scoped to its
  * own row, so one unreachable bulb never blocks the rest of the surface.
  */
@@ -160,13 +164,24 @@ fun LucesScreen(
         ordered.rooms().filter { roomMembers[it.mac].orEmpty().isNotEmpty() }
     }
 
+    val surfaceMacs = remember(ordered) { ordered.map { it.mac } }
+
+    // A pick counts physical bulbs: a Room and its members are the same lights, so a selection
+    // holding both must neither read as twice the lights nor fan a command out twice.
+    val selectedBulbs = remember(selection.macs, roomMembers, bulbEntities) {
+        val visible = bulbEntities.associateBy { it.mac }
+        selection.macs
+            .flatMap { mac -> roomMembers[mac].orEmpty().map { it.mac }.ifEmpty { listOf(mac) } }
+            .distinct()
+            .mapNotNull { visible[it] }
+    }
+    val selectedMacs = remember(selectedBulbs) { selectedBulbs.map { it.mac } }
+
     val headerSubtitle = when {
-        selection.isActive -> stringResource(Res.string.selected_lights, selection.macs.size)
+        selection.isActive -> stringResource(Res.string.selected_lights, selectedBulbs.size)
         entities.isNotEmpty() -> stringResource(Res.string.bulbs_active, entities.count { it.state }, entities.size)
         else -> stringResource(Res.string.manage_lights_hint)
     }
-
-    val surfaceMacs = remember(ordered) { ordered.map { it.mac } }
 
     // A pick that left the surface (home switch, bulb hidden or forgotten) must stop counting.
     LaunchedEffect(surfaceMacs) { selection.retain(surfaceMacs) }
@@ -254,11 +269,11 @@ fun LucesScreen(
             exit = slideOutVertically { it } + fadeOut()
         ) {
             BulkSelectionBar(
-                selected = ordered.filter { it.mac in selection.macs },
-                onControl = { onSelectionControl(selection.macs.toList()) },
+                selected = selectedBulbs,
+                onControl = { onSelectionControl(selectedMacs) },
                 onClear = { selection.clear() },
-                onPower = { on -> viewModel.setSelectionPower(selection.macs.toList(), on) },
-                onBrightness = { viewModel.setSelectionBrightness(selection.macs.toList(), it) }
+                onPower = { on -> viewModel.setSelectionPower(selectedMacs, on) },
+                onBrightness = { viewModel.setSelectionBrightness(selectedMacs, it) }
             )
         }
     }
