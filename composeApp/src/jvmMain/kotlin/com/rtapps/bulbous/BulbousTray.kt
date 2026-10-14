@@ -74,7 +74,9 @@ fun ApplicationScope.BulbousTray(
                 bulbs.forEach { bulb ->
                     CheckboxItem(
                         text = if (bulb.state)
-                            stringResource(Res.string.tray_bulb_status_on, bulb.name, bulb.dimming)
+                            // The percent sign travels as an argument: the desktop resource
+                            // formatter does not collapse an escaped "%%" (it renders "30%%").
+                            stringResource(Res.string.tray_bulb_status_on, bulb.name, "${bulb.dimming}%")
                         else
                             stringResource(Res.string.tray_bulb_status_off, bulb.name),
                         checked = bulb.state,
