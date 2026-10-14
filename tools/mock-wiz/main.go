@@ -41,6 +41,7 @@ type wizRequest struct {
 
 type wizResponse struct {
     Method string                 `json:"method"`
+    Id     *int                   `json:"id,omitempty"`
     Env    string                 `json:"env,omitempty"`
     Result map[string]interface{} `json:"result,omitempty"`
     Error  interface{}            `json:"error,omitempty"`
@@ -105,9 +106,9 @@ func handlePacket(conn *net.UDPConn, remote *net.UDPAddr, data []byte, bulb *Bul
     switch strings.ToLower(req.Method) {
     case "registration":
         // Discovery packet – simply answer with a getPilot‑style payload.
-        sendResponse(conn, remote, buildGetPilotResponse(bulb, idx))
+        sendResponse(conn, remote, buildGetPilotResponse(bulb, idx, req.ID))
     case "getpilot":
-        sendResponse(conn, remote, buildGetPilotResponse(bulb, idx))
+        sendResponse(conn, remote, buildGetPilotResponse(bulb, idx, req.ID))
     case "setpilot":
         // Mutate bulb state according to supplied parameters.
         var params map[string]interface{}
@@ -140,15 +141,16 @@ func handlePacket(conn *net.UDPConn, remote *net.UDPAddr, data []byte, bulb *Bul
                 bulb.mu.Unlock()
             }
         }
-        // A generic success response matches what the real bulbs send.
-        sendResponse(conn, remote, wizResponse{Method: "setPilot", Env: "pro", Result: map[string]interface{}{ "success": true }})
+        // A generic success response matches what the real bulbs send (id echoed for the
+        // app's cross-talk guard).
+        sendResponse(conn, remote, wizResponse{Method: "setPilot", Id: req.ID, Env: "pro", Result: map[string]interface{}{ "success": true }})
     default:
         // Unknown/unsupported method – still acknowledge success.
-        sendResponse(conn, remote, wizResponse{Method: req.Method, Env: "pro", Result: map[string]interface{}{ "success": true }})
+        sendResponse(conn, remote, wizResponse{Method: req.Method, Id: req.ID, Env: "pro", Result: map[string]interface{}{ "success": true }})
     }
 }
 
-func buildGetPilotResponse(bulb *BulbState, index int) wizResponse {
+func buildGetPilotResponse(bulb *BulbState, index int, id *int) wizResponse {
     bulb.mu.Lock()
     defer bulb.mu.Unlock()
     // Simulate a distinct IP per bulb (e.g., 192.168.0.100 + index)
@@ -166,7 +168,7 @@ func buildGetPilotResponse(bulb *BulbState, index int) wizResponse {
         "b":       bulb.B,
         "speed":   bulb.Speed,
     }
-    return wizResponse{Method: "getPilot", Env: "pro", Result: result}
+    return wizResponse{Method: "getPilot", Id: id, Env: "pro", Result: result}
 }
 
 func sendResponse(conn *net.UDPConn, remote *net.UDPAddr, resp wizResponse) {
