@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.withLock
 
 /**
  * Owns home-reassignment and Room CRUD ([moveBulbsFromHome], [updateBulbHome], [createRoom],
- * [renameRoom], [assignBulbsToRoom], [deleteRoom]) — extracted out of [BulbRepository], which
+ * [renameRoom], [assignBulbsToRoom], [setBulbRoom], [deleteRoom]) — extracted out of [BulbRepository], which
  * still exposes these as its own public/override methods (thin delegation) since two of them
  * ([moveBulbsFromHome]/[updateBulbHome]) are part of the [com.rtapps.bulbous.repository.core.BulbStateManager]
  * interface contract.
@@ -101,6 +101,22 @@ class HomeRoomManager(
             return@persistRooms Result.failure(WizError.BulbError("Room $roomId not found"))
         }
         Result.success(current.rooms.assignBulbs(roomId, bulbMacs))
+    }
+
+    /**
+     * Assigns the single bulb [mac] to [roomId], taking it out of whatever Room held it, or —
+     * when [roomId] is null — out of every Room. Succeeds even if no Room currently holds [mac];
+     * an unknown [roomId] fails and leaves the Rooms untouched.
+     */
+    suspend fun setBulbRoom(mac: String, roomId: String?): Result<Unit> = persistRooms("setBulbRoom") { current ->
+        when (roomId) {
+            null -> Result.success(current.rooms.map { it.copy(bulbMacs = it.bulbMacs.filterNot { m -> m == mac }) })
+            else -> {
+                val room = current.rooms.firstOrNull { it.id == roomId }
+                    ?: return@persistRooms Result.failure(WizError.BulbError("Room $roomId not found"))
+                Result.success(current.rooms.assignBulbs(roomId, room.bulbMacs + mac))
+            }
+        }
     }
 
     suspend fun deleteRoom(roomId: String): Result<Unit> = persistRooms("deleteRoom") { current ->

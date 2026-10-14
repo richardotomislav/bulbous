@@ -252,10 +252,19 @@
     <string name="select_bulbs">Select bulbs</string>
     <string name="no_bulbs_in_home">No bulbs available in this home.</string>
     <string name="delete_room">Delete Room</string>
+    <string name="delete_room_confirm">Delete \"%1$s\"? Its bulbs stay in your home.</string>
+    <string name="rename_room">Rename Room</string>
+    <string name="assign_room">Assign Room</string>
+    <string name="assign_room_title">Assign \"%1$s\"</string>
+    <string name="no_room">No Room</string>
+    <string name="room_single_hint">A bulb belongs to exactly one Room; assigning it here takes it out of its current one.</string>
     <string name="reorder_bulbs">Reorder Bulbs</string>
     <string name="identify_bulb">Identify</string>
     <string name="flash_bulb">Flash</string>
     <string name="save_order">Save Order</string>
+    <string name="move_up">Move up</string>
+    <string name="move_down">Move down</string>
+    <string name="invalid_ip">Enter a valid IP address</string>
     <string name="tab_manage">Manage</string>
     <string name="tab_add_bulbs">Add Bulbs</string>
 

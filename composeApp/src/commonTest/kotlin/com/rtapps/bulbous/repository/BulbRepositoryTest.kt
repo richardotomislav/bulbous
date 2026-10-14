@@ -421,6 +421,52 @@ class BulbRepositoryTest {
     }
 
     @Test
+    fun `setBulbRoom takes the bulb out of the Room that held it`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf("AAAAAAAAAAAA"))
+        fixture.repository.createRoom(name = "Comedor", bulbMacs = emptyList())
+        runCurrent()
+        val rooms = fixture.repository.settings.value.rooms
+        val cocinaId = rooms.first { it.name == "Cocina" }.id
+        val comedorId = rooms.first { it.name == "Comedor" }.id
+
+        val result = fixture.repository.setBulbRoom("AAAAAAAAAAAA", comedorId)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val updated = fixture.repository.settings.value.rooms
+        assertEquals(emptyList(), updated.first { it.id == cocinaId }.bulbMacs)
+        assertEquals(listOf("AAAAAAAAAAAA"), updated.first { it.id == comedorId }.bulbMacs)
+    }
+
+    @Test
+    fun `setBulbRoom null empties the Rooms and succeeds when no Room holds the bulb`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf("AAAAAAAAAAAA"))
+        runCurrent()
+        val cocinaId = fixture.repository.settings.value.rooms.single().id
+
+        val result = fixture.repository.setBulbRoom("AAAAAAAAAAAA", null)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertTrue(fixture.repository.settings.value.rooms.all { it.bulbMacs.isEmpty() })
+        assertEquals(emptyList(), fixture.repository.settings.value.rooms.first { it.id == cocinaId }.bulbMacs)
+        assertTrue(fixture.repository.setBulbRoom("AAAAAAAAAAAA", null).isSuccess)
+    }
+
+    @Test
+    fun `setBulbRoom fails for an unknown Room and changes nothing`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf("AAAAAAAAAAAA"))
+        runCurrent()
+        val before = fixture.repository.settings.value.rooms
+
+        val result = fixture.repository.setBulbRoom("AAAAAAAAAAAA", "room_unknown")
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertEquals(before, fixture.repository.settings.value.rooms)
+    }
+
+    @Test
     fun `deleteRoom removes the Room and its virtual bulb`() = runRepositoryTest { fixture ->
         fixture.repository.createRoom(name = "Cocina", bulbMacs = emptyList())
         runCurrent()

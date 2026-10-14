@@ -9,13 +9,26 @@ import androidx.compose.runtime.setValue
 /** Root tabs: 2 tabs plus a center quick-actions button (redesign brief). */
 enum class ShellTab { Luces, Ajustes }
 
+/** Sections of the pushed Manage surface (ticket #14). */
+enum class ManageSection {
+    /** Homes, Rooms and Bulbs management. */
+    Overview,
+
+    /** Adding bulbs: LAN discovery and manual IP. */
+    AddBulbs
+}
+
 /** Pushed (stacked) destinations — never tabs. */
 sealed interface ShellRoute {
-    /** Control for one bulb (rooms and multi-selection arrive with tickets #9/#10). */
+    /** Control for one bulb (multi-selection arrives with ticket #11). */
     data class Control(val mac: String) : ShellRoute
 
-    /** Stopgap Manage surface until ticket #14; [startOnAddTab] keeps the "Add bulbs" deep link alive. */
-    data class Manage(val startOnAddTab: Boolean = false) : ShellRoute
+    /**
+     * The Manage surface, opening on [section]. Every entry point names its section in the
+     * route (Luces empty state -> [ManageSection.AddBulbs], header -> [ManageSection.Overview]),
+     * so the add-bulb path cannot land anywhere but the add section.
+     */
+    data class Manage(val section: ManageSection = ManageSection.Overview) : ShellRoute
 }
 
 /**
