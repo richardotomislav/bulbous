@@ -31,6 +31,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.model.physical
@@ -38,6 +39,7 @@ import com.rtapps.bulbous.ui.components.OneUiSegmentedTabRow
 import com.rtapps.bulbous.ui.screens.manage.AddBulbsSection
 import com.rtapps.bulbous.ui.screens.manage.BulbsSection
 import com.rtapps.bulbous.ui.screens.manage.RoomsSection
+import com.rtapps.bulbous.ui.screens.manage.ScenesSection
 import com.rtapps.bulbous.ui.screens.manage.HomesSection
 import com.rtapps.bulbous.ui.screens.manage.ManageBulbsDialogs
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -91,6 +93,8 @@ fun ManageBulbsScreen(
     val deletingRoomId = remember { mutableStateOf<String?>(null) }
     val movingBulb = remember { mutableStateOf<WizBulb?>(null) }
     val pendingAddBulb = remember { mutableStateOf<WizBulb?>(null) }
+    val renamingScene = remember { mutableStateOf<CapturedScene?>(null) }
+    val deletingScene = remember { mutableStateOf<CapturedScene?>(null) }
 
     val unknownHomeName = stringResource(Res.string.unknown)
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
@@ -200,6 +204,16 @@ fun ManageBulbsScreen(
                         )
                     }
 
+                    item {
+                        ScenesSection(
+                            scenes = settings.scenes,
+                            bulbs = bulbs,
+                            onApply = { viewModel.applyScene(it) },
+                            onRename = { renamingScene.value = it },
+                            onDelete = { deletingScene.value = it }
+                        )
+                    }
+
                     item { Spacer(modifier = Modifier.height(Spacing.XL)) }
                 }
             } else {
@@ -248,6 +262,8 @@ fun ManageBulbsScreen(
         deletingHome = deletingHome,
         movingBulb = movingBulb,
         showCreateRoomDialog = showCreateRoomDialog,
-        deletingRoomId = deletingRoomId
+        deletingRoomId = deletingRoomId,
+        renamingScene = renamingScene,
+        deletingScene = deletingScene
     )
 }

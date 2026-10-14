@@ -30,6 +30,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.WizScene
 import com.rtapps.bulbous.model.aggregateBulb
+import com.rtapps.bulbous.ui.components.SceneNameDialog
 import com.rtapps.bulbous.ui.components.getModeDescription
 import com.rtapps.bulbous.ui.screens.control.BrightnessSection
 import com.rtapps.bulbous.ui.screens.control.ColorPresetsBlock
@@ -61,6 +63,7 @@ import bulbous.composeapp.generated.resources.bulb_offline_warning_title
 import bulbous.composeapp.generated.resources.capture_scene_hint
 import bulbous.composeapp.generated.resources.scene
 import bulbous.composeapp.generated.resources.scene_saved
+import bulbous.composeapp.generated.resources.save_scene
 import bulbous.composeapp.generated.resources.selected_lights
 
 /**
@@ -118,12 +121,29 @@ fun BulbControlScreen(
         scope.displayName
     }
 
+    // Capture is named, not silently labelled after the scope: the dialog starts on the scope's
+    // own title so "just accept" stays one tap, and the user can distinguish two captured states.
+    var showCaptureDialog by remember(scope.mac) { mutableStateOf(false) }
+    if (showCaptureDialog) {
+        SceneNameDialog(
+            title = stringResource(Res.string.capture_scene_hint),
+            initialName = title,
+            confirmLabel = stringResource(Res.string.save_scene),
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+            onConfirm = { name ->
+                viewModel.captureScene(targetMacs, name)
+                showCaptureDialog = false
+            },
+            onDismiss = { showCaptureDialog = false }
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         ControlTopBar(
             title = title,
             subtitle = getModeDescription(scope),
             isCaptured = sceneCaptured,
-            onCapture = { viewModel.captureScene(targetMacs, title) },
+            onCapture = { showCaptureDialog = true },
             onBack = onBack
         )
 

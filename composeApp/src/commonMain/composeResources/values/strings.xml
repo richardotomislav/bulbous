@@ -249,6 +249,9 @@
     <string name="error_light_mode">Could not apply the light mode: %s</string>
     <string name="error_color_update">Color update failed: %s</string>
     <string name="error_capture_scene">Could not save the scene</string>
+    <string name="error_apply_scene">Could not apply the scene: %s</string>
+    <string name="error_rename_scene">Could not rename the scene: %s</string>
+    <string name="error_delete_scene">Could not delete the scene: %s</string>
     <string name="error_deep_scan_failed">Deep scan failed: %s</string>
     <string name="tray_tooltip_format">%1$s — %2$d bulbs and rooms</string>
     <string name="tray_bulb_status_on">%1$s - On, %2$s</string>
@@ -261,6 +264,17 @@
     <string name="select_bulbs">Select bulbs</string>
     <string name="no_bulbs_in_home">No bulbs available in this home.</string>
     <string name="delete_room">Delete Room</string>
+
+    <!-- Captured Scenes -->
+    <string name="scenes">Scenes</string>
+    <string name="no_scenes">No scenes captured yet.</string>
+    <string name="scene_name_label">Scene name</string>
+    <string name="save_scene">Save scene</string>
+    <string name="rename_scene">Rename Scene</string>
+    <string name="delete_scene">Delete Scene</string>
+    <string name="delete_scene_confirm">Delete \"%1$s\"?</string>
+    <string name="scene_scope_missing">No lights</string>
+    <string name="scene_scope_more">%1$s +%2$d</string>
     <string name="reorder_bulbs">Reorder Bulbs</string>
     <string name="identify_bulb">Identify</string>
     <string name="flash_bulb">Flash</string>
