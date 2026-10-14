@@ -88,7 +88,6 @@
     <string name="save">Save</string>
     <string name="cancel">Cancel</string>
     <string name="close">Close</string>
-    <string name="reset">Reset</string>
 
     <!-- Dialogs -->
     <string name="rename_bulb">Rename Bulb</string>
@@ -115,9 +114,20 @@
     <string name="haptic_feedback">Haptic Feedback</string>
     <string name="haptic_feedback_description">Tactile vibration on slider adjustments and button presses</string>
     <string name="app_version">App Version</string>
-    <string name="reset_settings">Reset Settings</string>
-    <string name="reset_settings_description">Restore all settings to default</string>
-    <string name="reset_settings_confirm">Are you sure you want to reset all settings to default?</string>
+    <string name="settings_language">Language</string>
+    <string name="language_system">System</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="hidden_bulbs">Hidden bulbs</string>
+    <string name="hidden_bulbs_description">Hidden bulbs stay out of every list - Luces, its rooms and the platform surfaces - until you show them again.</string>
+    <string name="no_hidden_bulbs">No hidden bulbs in this home</string>
+    <string name="local_communication">Local communication</string>
+    <string name="local_communication_description">Bulbous controls your bulbs directly over your local network, with no cloud account. WiZ bulbs only accept those commands while local communication is allowed.</string>
+    <string name="local_communication_steps">In the official WiZ app:\n1. Open Settings, then Security.\n2. Open Local communication settings.\n3. Turn on Allow local.\n4. Keep this device on the same Wi-Fi network as the bulbs.</string>
+    <string name="local_communication_note">Bulbs that stopped answering after a firmware update or a router change usually need this switch turned back on.</string>
+    <string name="logs">Logs</string>
+    <string name="export">Export</string>
+    <string name="export_logs_description">Save the app's logs to a file so you can attach them to a bug report.</string>
     
     <!-- Signal strength -->
     <string name="signal_excellent">Excellent</string>

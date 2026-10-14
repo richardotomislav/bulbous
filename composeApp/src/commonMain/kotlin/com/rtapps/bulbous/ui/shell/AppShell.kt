@@ -54,7 +54,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
-import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.screens.BulbControlScreen
 import com.rtapps.bulbous.ui.screens.BulbListScreen
 import com.rtapps.bulbous.ui.screens.ManageBulbsScreen
@@ -93,10 +92,11 @@ private sealed interface ShellDestination {
 fun AppShell(
     viewModel: BulbViewModel,
     themeViewModel: ThemeViewModel,
-    settings: AppSettings,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // Hoisted so a language switch (which re-keys the content below `App`) does not drop the
+    // user back to the Luces tab; the default keeps the shell self-contained for other callers.
+    nav: ShellNavState = remember { ShellNavState() }
 ) {
-    val nav = remember { ShellNavState() }
     var quickActionsOpen by remember { mutableStateOf(false) }
 
     val destination: ShellDestination =
@@ -169,12 +169,8 @@ fun AppShell(
                     )
 
                     ShellTab.Ajustes -> SettingsScreen(
+                        viewModel = viewModel,
                         themeViewModel = themeViewModel,
-                        isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
-                        onGlassmorphismEnabledChange = { viewModel.setGlassmorphismEnabled(it) },
-                        isHapticFeedbackEnabled = settings.isHapticFeedbackEnabled,
-                        onHapticFeedbackEnabledChange = { viewModel.setHapticFeedbackEnabled(it) },
-                        onBack = { nav.selectTab(ShellTab.Luces) },
                         bottomContentPadding = ShellBarClearance
                     )
                 }

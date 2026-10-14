@@ -22,6 +22,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -36,9 +37,11 @@ import com.rtapps.bulbous.ui.screens.OnboardingScreen
 import com.rtapps.bulbous.ui.screens.ScanningScreen
 import com.rtapps.bulbous.ui.shell.AppShell
 import com.rtapps.bulbous.ui.shell.ErrorSurface
+import com.rtapps.bulbous.ui.shell.ShellNavState
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.LocalReduceMotion
 import com.rtapps.bulbous.util.AppBackHandler
+import com.rtapps.bulbous.util.LocalAppLocale
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
@@ -54,6 +57,11 @@ import dev.chrisbanes.haze.rememberHazeState
  *    screen and it takes space instead of covering buttons,
  * 3. ONE app-level [DialogHost] above it all (screens submit through `HostedDialog`, so two
  *    dialogs can never stack).
+ *
+ * Everything language-dependent sits under the Ajustes language selection: Compose resources
+ * read their language from the platform locale (see [LocalAppLocale]), so applying the tag and
+ * re-keying the content is what makes every string re-read. Shell navigation state is created
+ * here, above the key, so switching language does not throw the user back to the Luces tab.
  */
 @Composable
 fun App(
@@ -90,107 +98,113 @@ fun App(
         }
     }
 
+    val shellNav = remember { ShellNavState() }
+
     BulbousTheme(darkTheme = isDarkTheme) {
-        val isInitializing by viewModel.isInitializing.collectAsState()
-        val reduceMotion = LocalReduceMotion.current
+        CompositionLocalProvider(LocalAppLocale provides settings.languageTag) {
+            key(settings.languageTag) {
+                val isInitializing by viewModel.isInitializing.collectAsState()
+                val reduceMotion = LocalReduceMotion.current
 
-        // Internal onboarding flow state
-        var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
+                // Internal onboarding flow state
+                var onboardingStep by remember { mutableStateOf(if (settings.isOnboardingCompleted) "none" else "onboarding") }
 
-        // Set onboarding flag when entering setup flow to prevent auto-discovery conflicts.
-        // LaunchedEffect (not a bare call in composition): fires once per state transition
-        // instead of on every recomposition until the async settings write lands.
-        LaunchedEffect(onboardingStep, settings.isInOnboarding) {
-            if (onboardingStep == "onboarding" && !settings.isInOnboarding) {
-                viewModel.updateSettings { it.copy(isInOnboarding = true) }
-            }
-        }
-
-        // Main content is a plain flat background — no ambient gradient wash. Glass stays
-        // scoped to dialogs (the `isGlassmorphismEnabled` setting controls blur intensity via
-        // [LocalHazeState]); this root is the blur SOURCE and `OneUiDialog` the only consumer.
-        val hazeState = rememberHazeState(blurEnabled = settings.isGlassmorphismEnabled)
-
-        CompositionLocalProvider(LocalHazeState provides hazeState) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .hazeSource(state = hazeState)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                ) {
-                    Box(modifier = Modifier.weight(1f).fillMaxSize()) {
-                        when {
-                            isInitializing -> {
-                                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator()
-                                }
-                            }
-
-                            !settings.isOnboardingCompleted -> {
-                                // Pre-nav linear flow: no shell until onboarding completes.
-                                AnimatedContent(
-                                    targetState = onboardingStep,
-                                    modifier = Modifier.fillMaxSize(),
-                                    transitionSpec = {
-                                        when {
-                                            reduceMotion -> fadeIn() togetherWith fadeOut()
-                                            targetState == "scanning" && initialState == "onboarding" ->
-                                                (slideInHorizontally { it } + fadeIn()) togetherWith
-                                                    (slideOutHorizontally { -it } + fadeOut())
-                                            else ->
-                                                (fadeIn() + slideInHorizontally { it }) togetherWith
-                                                    (fadeOut() + slideOutHorizontally { -it })
-                                        }
-                                    },
-                                    label = "onboarding",
-                                    contentAlignment = Alignment.Center
-                                ) { step ->
-                                    when (step) {
-                                        "scanning" -> {
-                                            AppBackHandler { onboardingStep = "onboarding" }
-                                            ScanningScreen(
-                                                viewModel = viewModel,
-                                                onComplete = {
-                                                    viewModel.completeOnboarding()
-                                                    onboardingStep = "none"
-                                                }
-                                            )
-                                        }
-                                        else -> {
-                                            OnboardingScreen(
-                                                onStartDiscovery = { onboardingStep = "scanning" },
-                                                onSkip = {
-                                                    viewModel.completeOnboarding()
-                                                    onboardingStep = "none"
-                                                }
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-
-                            else -> AppShell(
-                                viewModel = viewModel,
-                                themeViewModel = themeViewModel,
-                                settings = settings
-                            )
-                        }
+                // Set onboarding flag when entering setup flow to prevent auto-discovery conflicts.
+                // LaunchedEffect (not a bare call in composition): fires once per state transition
+                // instead of on every recomposition until the async settings write lands.
+                LaunchedEffect(onboardingStep, settings.isInOnboarding) {
+                    if (onboardingStep == "onboarding" && !settings.isInOnboarding) {
+                        viewModel.updateSettings { it.copy(isInOnboarding = true) }
                     }
-
-                    ErrorSurface(
-                        error = error,
-                        onDismiss = { viewModel.clearError() }
-                    )
                 }
 
-                // ONE dialog host for the whole app (onboarding included), inside the haze
-                // provider so glass dialogs can still blur the content behind them.
-                DialogHost()
+                // Main content is a plain flat background — no ambient gradient wash. Glass stays
+                // scoped to dialogs (the `isGlassmorphismEnabled` setting controls blur intensity via
+                // [LocalHazeState]); this root is the blur SOURCE and `OneUiDialog` the only consumer.
+                val hazeState = rememberHazeState(blurEnabled = settings.isGlassmorphismEnabled)
+
+                CompositionLocalProvider(LocalHazeState provides hazeState) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(MaterialTheme.colorScheme.background)
+                            .hazeSource(state = hazeState)
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                        ) {
+                            Box(modifier = Modifier.weight(1f).fillMaxSize()) {
+                                when {
+                                    isInitializing -> {
+                                        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            CircularProgressIndicator()
+                                        }
+                                    }
+
+                                    !settings.isOnboardingCompleted -> {
+                                        // Pre-nav linear flow: no shell until onboarding completes.
+                                        AnimatedContent(
+                                            targetState = onboardingStep,
+                                            modifier = Modifier.fillMaxSize(),
+                                            transitionSpec = {
+                                                when {
+                                                    reduceMotion -> fadeIn() togetherWith fadeOut()
+                                                    targetState == "scanning" && initialState == "onboarding" ->
+                                                        (slideInHorizontally { it } + fadeIn()) togetherWith
+                                                            (slideOutHorizontally { -it } + fadeOut())
+                                                    else ->
+                                                        (fadeIn() + slideInHorizontally { it }) togetherWith
+                                                            (fadeOut() + slideOutHorizontally { -it })
+                                                }
+                                            },
+                                            label = "onboarding",
+                                            contentAlignment = Alignment.Center
+                                        ) { step ->
+                                            when (step) {
+                                                "scanning" -> {
+                                                    AppBackHandler { onboardingStep = "onboarding" }
+                                                    ScanningScreen(
+                                                        viewModel = viewModel,
+                                                        onComplete = {
+                                                            viewModel.completeOnboarding()
+                                                            onboardingStep = "none"
+                                                        }
+                                                    )
+                                                }
+                                                else -> {
+                                                    OnboardingScreen(
+                                                        onStartDiscovery = { onboardingStep = "scanning" },
+                                                        onSkip = {
+                                                            viewModel.completeOnboarding()
+                                                            onboardingStep = "none"
+                                                        }
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    else -> AppShell(
+                                        viewModel = viewModel,
+                                        themeViewModel = themeViewModel,
+                                        nav = shellNav
+                                    )
+                                }
+                            }
+
+                            ErrorSurface(
+                                error = error,
+                                onDismiss = { viewModel.clearError() }
+                            )
+                        }
+
+                        // ONE dialog host for the whole app (onboarding included), inside the haze
+                        // provider so glass dialogs can still blur the content behind them.
+                        DialogHost()
+                    }
+                }
             }
         }
     }

@@ -1,45 +1,74 @@
 package com.rtapps.bulbous.ui.screens
 
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.rtapps.bulbous.viewmodel.ThemeViewModel
+import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.CollapsingHeader
 import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
-import com.rtapps.bulbous.ui.components.OneUiAlertDialog
+import com.rtapps.bulbous.ui.components.OneUiSegmentedTabRow
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
+import com.rtapps.bulbous.viewmodel.BulbViewModel
+import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
 
+/** Shipped UI languages offered in Ajustes; [AppSettings.LANGUAGE_SYSTEM] follows the device. */
+private val AppLanguages = listOf(AppSettings.LANGUAGE_SYSTEM, "en", "es")
+
+/** Kept in step with `packageVersion` in composeApp/build.gradle.kts. */
+private const val AppVersion = "1.0.0"
+
+/**
+ * Ajustes: appearance, language, hidden bulbs, local-communication help, log export and about.
+ *
+ * Every write goes through [BulbViewModel] (i.e. `BulbRepository.updateSettings`), never through
+ * a local `settings.copy(...)` — settings changes are serialized on the repository, and a stale
+ * copy would resurrect whatever else changed meanwhile.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
+    viewModel: BulbViewModel,
     themeViewModel: ThemeViewModel,
-    isGlassmorphismEnabled: Boolean,
-    onGlassmorphismEnabledChange: (Boolean) -> Unit,
-    isHapticFeedbackEnabled: Boolean,
-    onHapticFeedbackEnabledChange: (Boolean) -> Unit,
-    onBack: () -> Unit,
-    bottomContentPadding: androidx.compose.ui.unit.Dp = 0.dp
+    bottomContentPadding: Dp = 0.dp
 ) {
+    val settings by viewModel.repository.settings.collectAsState()
+    val hiddenBulbs by viewModel.hiddenBulbs.collectAsState()
     val darkTheme by themeViewModel.darkTheme.collectAsState()
     val followSystem by themeViewModel.followSystem.collectAsState()
-    var showResetDialog by remember { mutableStateOf(false) }
 
     val listState = rememberLazyListState()
 
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background
-    ) { innerPadding ->
+    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -66,170 +95,222 @@ fun SettingsScreen(
                     }
 
                     item {
-                        Text(
-                            text = stringResource(Res.string.appearance),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = BulbousTheme.colors.ink2,
-                            modifier = Modifier.padding(top = Spacing.MD, bottom = Spacing.XS)
-                        )
+                        SettingsSection(title = stringResource(Res.string.appearance)) {
+                            SettingsRow(
+                                title = stringResource(Res.string.dark_theme),
+                                subtitle = if (darkTheme) {
+                                    stringResource(Res.string.dark_mode_enabled)
+                                } else {
+                                    stringResource(Res.string.light_mode_enabled)
+                                },
+                                trailing = {
+                                    BulbousSwitch(
+                                        checked = darkTheme,
+                                        onCheckedChange = { themeViewModel.toggleTheme() },
+                                        enabled = !followSystem
+                                    )
+                                }
+                            )
+                            RowDivider()
+                            SettingsRow(
+                                title = stringResource(Res.string.follow_system_theme),
+                                subtitle = stringResource(Res.string.follow_system_theme_description),
+                                trailing = {
+                                    BulbousSwitch(
+                                        checked = followSystem,
+                                        onCheckedChange = { themeViewModel.setFollowSystem(it) }
+                                    )
+                                }
+                            )
+                            RowDivider()
+                            SettingsRow(
+                                title = stringResource(Res.string.glassmorphism),
+                                subtitle = stringResource(Res.string.glassmorphism_description),
+                                trailing = {
+                                    BulbousSwitch(
+                                        checked = settings.isGlassmorphismEnabled,
+                                        onCheckedChange = { viewModel.setGlassmorphismEnabled(it) }
+                                    )
+                                }
+                            )
+                            RowDivider()
+                            SettingsRow(
+                                title = stringResource(Res.string.haptic_feedback),
+                                subtitle = stringResource(Res.string.haptic_feedback_description),
+                                trailing = {
+                                    BulbousSwitch(
+                                        checked = settings.isHapticFeedbackEnabled,
+                                        onCheckedChange = { viewModel.setHapticFeedbackEnabled(it) }
+                                    )
+                                }
+                            )
+                        }
+                    }
+
+                    // The segmented row carries the screen's own horizontal padding, so it is
+                    // not wrapped in a card (house pattern, see ManageBulbsScreen).
+                    item {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            SectionLabel(stringResource(Res.string.settings_language))
+                            OneUiSegmentedTabRow(
+                                selectedTabIndex = AppLanguages.indexOf(settings.language).coerceAtLeast(0),
+                                tabs = listOf(
+                                    stringResource(Res.string.language_system),
+                                    stringResource(Res.string.language_english),
+                                    stringResource(Res.string.language_spanish)
+                                ),
+                                onTabSelected = { viewModel.setLanguage(AppLanguages[it]) }
+                            )
+                        }
                     }
 
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = BulbousShapes.card,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                        ) {
-                            Column {
-                                SettingsItem(
-                                    title = stringResource(Res.string.dark_theme),
-                                    subtitle = if (darkTheme) stringResource(Res.string.dark_mode_enabled) else stringResource(Res.string.light_mode_enabled),
-                                    trailing = {
-                                        BulbousSwitch(
-                                            checked = darkTheme,
-                                            onCheckedChange = { themeViewModel.toggleTheme() },
-                                            enabled = !followSystem
-                                        )
-                                    }
-                                )
-
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                                SettingsItem(
-                                    title = stringResource(Res.string.follow_system_theme),
-                                    subtitle = stringResource(Res.string.follow_system_theme_description),
-                                    trailing = {
-                                        BulbousSwitch(
-                                            checked = followSystem,
-                                            onCheckedChange = { themeViewModel.setFollowSystem(it) }
-                                        )
-                                    }
-                                )
-
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                                SettingsItem(
-                                    title = stringResource(Res.string.glassmorphism),
-                                    subtitle = stringResource(Res.string.glassmorphism_description),
-                                    trailing = {
-                                        BulbousSwitch(
-                                            checked = isGlassmorphismEnabled,
-                                            onCheckedChange = onGlassmorphismEnabledChange
-                                        )
-                                    }
-                                )
-
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                                SettingsItem(
-                                    title = stringResource(Res.string.haptic_feedback),
-                                    subtitle = stringResource(Res.string.haptic_feedback_description),
-                                    trailing = {
-                                        BulbousSwitch(
-                                            checked = isHapticFeedbackEnabled,
-                                            onCheckedChange = onHapticFeedbackEnabledChange
-                                        )
-                                    }
-                                )
+                        SettingsSection(title = stringResource(Res.string.hidden_bulbs)) {
+                            SettingsParagraph(stringResource(Res.string.hidden_bulbs_description))
+                            if (hiddenBulbs.isEmpty()) {
+                                RowDivider()
+                                SettingsRow(title = stringResource(Res.string.no_hidden_bulbs))
+                            } else {
+                                hiddenBulbs.forEach { bulb ->
+                                    RowDivider()
+                                    SettingsRow(
+                                        title = bulb.displayName,
+                                        trailing = {
+                                            TextButton(onClick = { viewModel.toggleBulbHidden(bulb.mac) }) {
+                                                Text(stringResource(Res.string.unhide_bulb))
+                                            }
+                                        }
+                                    )
+                                }
                             }
                         }
                     }
 
                     item {
-                        Text(
-                            text = stringResource(Res.string.about),
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                            color = BulbousTheme.colors.ink2,
-                            modifier = Modifier.padding(top = Spacing.LG, bottom = Spacing.XS)
-                        )
+                        SettingsSection(title = stringResource(Res.string.local_communication)) {
+                            SettingsParagraph(stringResource(Res.string.local_communication_description))
+                            RowDivider()
+                            SettingsParagraph(stringResource(Res.string.local_communication_steps))
+                            RowDivider()
+                            SettingsParagraph(stringResource(Res.string.local_communication_note))
+                        }
                     }
 
                     item {
-                        Card(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = BulbousShapes.card,
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
-                        ) {
-                            Column {
-                                SettingsItem(
-                                    title = stringResource(Res.string.app_version),
-                                    subtitle = "1.0.0",
-                                    trailing = null
-                                )
-
-                                HorizontalDivider(modifier = Modifier.padding(horizontal = Spacing.MD), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f))
-
-                                SettingsItem(
-                                    title = stringResource(Res.string.reset_settings),
-                                    subtitle = stringResource(Res.string.reset_settings_description),
-                                    trailing = {
-                                        TextButton(onClick = { showResetDialog = true }) {
-                                            Text(stringResource(Res.string.reset))
-                                        }
+                        SettingsSection(title = stringResource(Res.string.logs)) {
+                            SettingsRow(
+                                title = stringResource(Res.string.export_logs),
+                                subtitle = stringResource(Res.string.export_logs_description),
+                                trailing = {
+                                    TextButton(onClick = { viewModel.exportLogsToFile() }) {
+                                        Text(stringResource(Res.string.export))
                                     }
-                                )
-                            }
+                                }
+                            )
+                        }
+                    }
+
+                    item {
+                        SettingsSection(title = stringResource(Res.string.about)) {
+                            SettingsRow(
+                                title = stringResource(Res.string.app_version),
+                                subtitle = AppVersion
+                            )
+                            RowDivider()
+                            SettingsParagraph(stringResource(Res.string.welcome_description))
                         }
                     }
                 }
             }
         }
+    }
+}
 
-        if (showResetDialog) {
-            OneUiAlertDialog(
-                onDismissRequest = { showResetDialog = false },
-                title = stringResource(Res.string.reset_settings),
-                message = stringResource(Res.string.reset_settings_confirm),
-                confirmText = stringResource(Res.string.reset),
-                onConfirm = {
-                    showResetDialog = false
-                    themeViewModel.resetToDefault()
-                },
-                dismissText = stringResource(Res.string.cancel)
-            )
+/** Section label above a card of rows. */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+        color = BulbousTheme.colors.ink2,
+        modifier = Modifier.padding(top = Spacing.SM, bottom = Spacing.XS)
+    )
+}
+
+/** One Ajustes section: its label plus the card holding [content]. */
+@Composable
+private fun SettingsSection(
+    title: String,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SectionLabel(title)
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = BulbousShapes.card,
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+        ) {
+            Column(content = content)
         }
     }
 }
 
+/**
+ * Row height is a minimum rather than a fixed value: the smallest rows keep the 56dp rhythm,
+ * longer copy grows instead of clipping (the local-communication help is a multi-line paragraph).
+ */
 @Composable
-private fun SettingsItem(
+private fun SettingsRow(
     title: String,
     subtitle: String? = null,
     trailing: @Composable (() -> Unit)? = null
 ) {
-    Box(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (subtitle != null) 72.dp else 56.dp)
-            .padding(horizontal = Spacing.MD),
-        contentAlignment = Alignment.CenterStart
+            .heightIn(min = 56.dp)
+            .padding(horizontal = Spacing.MD, vertical = Spacing.SM),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+            )
+            if (subtitle != null) {
                 Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold)
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                if (subtitle != null) {
-                    Text(
-                        text = subtitle,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
             }
-            if (trailing != null) {
-                Box(modifier = Modifier.padding(start = Spacing.MD)) {
-                    trailing()
-                }
+        }
+        if (trailing != null) {
+            Box(modifier = Modifier.padding(start = Spacing.MD)) {
+                trailing()
             }
         }
     }
 }
 
+/** Explanatory copy inside a section card (help text, hidden-bulb blurb, about blurb). */
+@Composable
+private fun SettingsParagraph(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = Spacing.MD, vertical = Spacing.SM)
+    )
+}
 
-
+@Composable
+private fun RowDivider() {
+    HorizontalDivider(
+        modifier = Modifier.padding(horizontal = Spacing.MD),
+        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.1f)
+    )
+}

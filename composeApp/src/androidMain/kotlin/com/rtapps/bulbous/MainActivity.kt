@@ -9,7 +9,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
-import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import java.lang.ref.WeakReference
@@ -33,7 +32,7 @@ class MainActivity : ComponentActivity() {
     private val viewModelFactory = object : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return BulbViewModel(get<BulbRepository>()) as T
+            return BulbViewModel(get(), get()) as T
         }
     }
 

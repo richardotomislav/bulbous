@@ -3,11 +3,13 @@ package com.rtapps.bulbous.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rtapps.bulbous.util.AppLogger
+import com.rtapps.bulbous.util.exportLogs
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -26,12 +28,22 @@ import bulbous.composeapp.generated.resources.*
  * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageBulbsScreen) are unaffected.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class BulbViewModel(val repository: BulbRepository) : ViewModel() {
+class BulbViewModel(
+    val repository: BulbRepository,
+    private val facade: BulbActionsFacade
+) : ViewModel() {
 
     private val log = AppLogger("BulbViewModel", false)
 
     /** Reactive bulbs list, fed by the single process-wide repository instance. */
     val bulbs: StateFlow<List<WizBulb>> = repository.bulbs
+
+    /**
+     * Bulbs hidden in the active home, from the facade's single visibility definition — the
+     * Ajustes "Hidden bulbs" section reads this instead of filtering [bulbs] itself.
+     */
+    val hiddenBulbs: StateFlow<List<WizBulb>> = facade.hiddenEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     // Filtered bulbs based on active home and visibility
     val homeFilteredBulbs: StateFlow<List<WizBulb>> = combine(bulbs, repository.settings) { list, settings ->
@@ -410,6 +422,30 @@ class BulbViewModel(val repository: BulbRepository) : ViewModel() {
 
     fun setHapticFeedbackEnabled(enabled: Boolean) = updateSettingsCatching("haptic feedback") {
         it.copy(isHapticFeedbackEnabled = enabled)
+    }
+
+    /**
+     * Ajustes' language selection: [AppSettings.LANGUAGE_SYSTEM] or a BCP 47 tag ("en", "es").
+     * `App` observes the value and re-keys the UI, which is what re-reads every string.
+     */
+    fun setLanguage(language: String) = updateSettingsCatching("language") {
+        it.copy(language = language)
+    }
+
+    /**
+     * Ajustes' "Export logs": hands the log sinks to the platform's own save flow (desktop file
+     * dialog / Android create-document). A read failure surfaces on the root error surface —
+     * never swallowed.
+     */
+    fun exportLogsToFile() {
+        viewModelScope.launch {
+            getLogsForExport()
+                .onSuccess { exportLogs(it) }
+                .onFailure { cause ->
+                    _lastError.value = cause as? WizError
+                        ?: WizError.UnknownError("Failed to export logs", cause)
+                }
+        }
     }
 
     /**
