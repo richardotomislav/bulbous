@@ -19,7 +19,7 @@ cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jb
 - **Android builds**: Android Studio JBR (path above) works.
 - **Desktop packaging** (`createReleaseDistributable`, `packageMsi`, `suggestRuntimeModules`) needs jpackage, which JBR **lacks** — use the full JDK at `%USERPROFILE%\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`. The daemon and configuration cache pin the old JVM: run `gradlew --stop` first (add `--no-configuration-cache` if the wrong JDK persists).
 - Usually **no device is attached** (`adb devices` empty). On-device steps must be flagged as pending, never silently skipped.
-- R8/lint emit kotlin-metadata "incompatible version" warnings with Kotlin 2.4.21 — noise; judge by the build result.
+- R8/lint emit "R8: An error occurred when parsing kotlin metadata" warnings with Kotlin 2.4.21 (R8 8.13.19 knows Kotlin 2.3) — noise on minified release builds; judge by the build result.
 
 ## Commands
 

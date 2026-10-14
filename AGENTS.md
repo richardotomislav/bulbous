@@ -57,6 +57,8 @@ Two Gradle modules: `:composeApp` (the KMP app) and `:baselineprofile` (androidx
 
 Ceilings (upgraded 2026-10-14, ticket #3): the 2026 Compose family (CMP 1.12+/material3 1.5+/lifecycle 2.11/haze 2) declares `minAndroidGradlePluginVersion=9.1` and `minCompileSdk=37` in its AAR metadata; AGP 9 in turn drops KMP compatibility with `com.android.application` in a single module (the Android entry point must move to its own module). AGP 8.13.2 + Gradle 9.5.1 is therefore the newest toolchain this module layout supports. Gradle 9.6+ is blocked too: it removed the `InternalProblems` API AGP 8.x still uses.
 
+Known trap, re-tested on material3 1.11.0-alpha07 (and 1.12.0-alpha03): an overflowing `ButtonGroup` whose measure receives an exact-width constraint (`Modifier.fillMaxWidth()`) still throws `IllegalArgumentException: maxWidth must be >= than minWidth` inside `ModalBottomSheet` (`ButtonGroupMeasurePolicy.measure`: it copies a narrower `maxWidth` onto constraints whose `minWidth` equals the sheet width). Keep the group wrap-content (no `fillMaxWidth`) — a `fillMaxWidth` parent Box is fine, the group itself must not be exact-width.
+
 Release builds: R8 minification + resource shrinking on Android (`composeApp/proguard-rules.pro` — kotlinx.serialization and Glance keep rules, Log.v/d stripping); ProGuard-optimized (unobfuscated) desktop release with a jlink-trimmed JRE (`desktop-proguard-rules.pro`).
 
 ### 2.2 expect/actual Pattern
