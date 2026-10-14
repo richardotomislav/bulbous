@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.ui.components.EntityCard
@@ -67,6 +66,7 @@ import bulbous.composeapp.generated.resources.*
 fun BulbsSection(
     bulbs: List<WizBulb>,
     roomNameFor: (String) -> String?,
+    canReorder: Boolean,
     onReorderClick: () -> Unit,
     onRename: (WizBulb) -> Unit,
     onAssignRoom: (WizBulb) -> Unit,
@@ -86,7 +86,7 @@ fun BulbsSection(
                     haptic.clickFeedback()
                     onReorderClick()
                 },
-                enabled = bulbs.isNotEmpty()
+                enabled = canReorder
             ) {
                 Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(Spacing.XXS))
@@ -96,7 +96,7 @@ fun BulbsSection(
 
         if (bulbs.isEmpty()) {
             Text(
-                text = stringResource(Res.string.no_bulbs_found_description),
+                text = stringResource(Res.string.no_bulbs_in_home),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(vertical = Spacing.XS)
@@ -225,7 +225,9 @@ private fun BulbRowMenu(
     onMoveHome: () -> Unit,
     onForget: () -> Unit
 ) {
-    var menuOpen by remember { mutableStateOf(false) }
+    // Keyed on the mac: the list re-sorts as bulbs come online, and an open menu must stay with
+    // its own bulb (Forget/Hide act on whichever row it is attached to).
+    var menuOpen by remember(bulb.mac) { mutableStateOf(false) }
 
     Box {
         IconButton(onClick = { haptic.clickFeedback(); menuOpen = true }) {
@@ -304,8 +306,7 @@ fun AddBulbsSection(
     discoveredBulbs: List<WizBulb>,
     onScan: () -> Unit,
     onSetupAction: (WizBulb) -> Unit,
-    onFlash: (WizBulb) -> Unit,
-    bottomContentPadding: Dp = 0.dp
+    onFlash: (WizBulb) -> Unit
 ) {
     val ipIsValid = WizBulb.isValidIp(manualIp.trim())
 
@@ -314,7 +315,7 @@ fun AddBulbsSection(
             .fillMaxSize()
             .padding(horizontal = Spacing.MD),
         verticalArrangement = Arrangement.spacedBy(Spacing.MD),
-        contentPadding = PaddingValues(top = Spacing.MD, bottom = Spacing.LG + bottomContentPadding)
+        contentPadding = PaddingValues(top = Spacing.MD, bottom = Spacing.XXL)
     ) {
         item(key = "manual") {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {

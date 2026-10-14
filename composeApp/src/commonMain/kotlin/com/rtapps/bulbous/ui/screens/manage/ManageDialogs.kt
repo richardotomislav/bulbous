@@ -88,7 +88,8 @@ class ManageDialogState {
     var deletingRoom by mutableStateOf<Room?>(null)
 
     /** Bulbs. */
-    var reordering by mutableStateOf(false)
+    /** The home whose order the reorder dialog edits, frozen while it is open. */
+    var reorderingHomeId by mutableStateOf<String?>(null)
     var assigningBulb by mutableStateOf<WizBulb?>(null)
     var movingBulb by mutableStateOf<WizBulb?>(null)
 
@@ -108,15 +109,17 @@ fun ManageDialogs(
     viewModel: BulbViewModel,
     dialogs: ManageDialogState,
     bulbs: List<WizBulb>,
+    allBulbs: List<WizBulb>,
     rooms: List<Room>,
     homes: List<WizHome>,
-    activeHomeId: String,
     reorderItems: List<WizBulb>,
     isGlassmorphismEnabled: Boolean
 ) {
     val renamingBulbMac by viewModel.renamingBulbMac.collectAsState()
     renamingBulbMac?.let { mac ->
-        bulbs.find { it.mac == mac }?.let { bulb ->
+        // Resolved against every home's bulbs: a rename started on the Control screen must still
+        // show when the active home changes under it.
+        allBulbs.find { it.mac == mac }?.let { bulb ->
             RenameDialog(
                 initialName = bulb.displayName,
                 initialIconType = bulb.iconType,
@@ -174,7 +177,7 @@ fun ManageDialogs(
     }
 
     dialogs.deletingHome?.let { home ->
-        val bulbCount = bulbs.count { it.homeId == home.id }
+        val bulbCount = allBulbs.count { it.homeId == home.id }
         val moveHint = if (bulbCount > 0) {
             stringResource(Res.string.move_bulbs_hint, bulbCount, stringResource(Res.string.my_home))
         } else {
@@ -219,9 +222,9 @@ fun ManageDialogs(
             bulbs = bulbs,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             onConfirm = { name, macs, icon ->
-                viewModel.renameRoom(room.id, name)
-                viewModel.setBulbIcon(room.id, icon)
-                viewModel.assignBulbsToRoom(room.id, macs)
+                // One atomic write: name, icon and membership together (three separate writes
+                // could revert the name, which the Room's virtual bulb re-derives).
+                viewModel.updateRoom(room.id, name, icon, macs)
                 dialogs.editingRoom = null
             },
             onDismiss = { dialogs.editingRoom = null }
@@ -309,15 +312,15 @@ fun ManageDialogs(
         )
     }
 
-    if (dialogs.reordering) {
+    dialogs.reorderingHomeId?.let { homeId ->
         ReorderDialog(
             items = reorderItems,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             onConfirm = { newOrder ->
-                viewModel.updateHomeOrder(activeHomeId, newOrder)
-                dialogs.reordering = false
+                viewModel.updateHomeOrder(homeId, newOrder)
+                dialogs.reorderingHomeId = null
             },
-            onDismiss = { dialogs.reordering = false }
+            onDismiss = { dialogs.reorderingHomeId = null }
         )
     }
 }
@@ -444,6 +447,11 @@ private fun RoomDialog(
     var name by remember { mutableStateOf(initialName) }
     val selectedMacs = remember { mutableStateListOf<String>().apply { addAll(initialMemberMacs) } }
     var selectedIcon by remember { mutableStateOf(initialIconType) }
+    // Members this home's bulb list cannot show (moved to another home, or forgotten): listed by
+    // mac so the row's member count stays honest and they can still be taken out here.
+    val unlistedMembers = remember(bulbs, initialMemberMacs) {
+        initialMemberMacs.filter { mac -> bulbs.none { it.mac == mac } }
+    }
 
     OneUiDialog(
         onDismissRequest = onDismiss,
@@ -485,7 +493,7 @@ private fun RoomDialog(
                             .fillMaxWidth()
                             .heightIn(max = 160.dp)
                     ) {
-                        if (bulbs.isEmpty()) {
+                        if (bulbs.isEmpty() && unlistedMembers.isEmpty()) {
                             Text(
                                 stringResource(Res.string.no_bulbs_in_home),
                                 style = MaterialTheme.typography.bodySmall,
@@ -498,28 +506,30 @@ private fun RoomDialog(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 items(bulbs, key = { it.mac }) { bulb ->
-                                    val isChecked = selectedMacs.contains(bulb.mac)
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .clip(MaterialTheme.shapes.small)
-                                            .clickable {
-                                                haptic.clickFeedback()
-                                                if (isChecked) selectedMacs.remove(bulb.mac)
-                                                else selectedMacs.add(bulb.mac)
+                                    RoomMemberRow(
+                                        label = bulb.displayName,
+                                        isChecked = selectedMacs.contains(bulb.mac),
+                                        onToggle = {
+                                            if (selectedMacs.contains(bulb.mac)) {
+                                                selectedMacs.remove(bulb.mac)
+                                            } else {
+                                                selectedMacs.add(bulb.mac)
                                             }
-                                            .padding(vertical = Spacing.XXS, horizontal = Spacing.XS),
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Checkbox(checked = isChecked, onCheckedChange = null)
-                                        Spacer(modifier = Modifier.width(Spacing.XS))
-                                        Text(
-                                            text = bulb.displayName,
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
+                                        }
+                                    )
+                                }
+                                items(unlistedMembers, key = { it }) { mac ->
+                                    RoomMemberRow(
+                                        label = mac,
+                                        isChecked = selectedMacs.contains(mac),
+                                        onToggle = {
+                                            if (selectedMacs.contains(mac)) {
+                                                selectedMacs.remove(mac)
+                                            } else {
+                                                selectedMacs.add(mac)
+                                            }
+                                        }
+                                    )
                                 }
                             }
                         }
@@ -545,6 +555,31 @@ private fun RoomDialog(
             }
         }
     )
+}
+
+/** One checkable Room member: a bulb of this home, or a member only reachable by its mac. */
+@Composable
+private fun RoomMemberRow(label: String, isChecked: Boolean, onToggle: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.small)
+            .clickable {
+                haptic.clickFeedback()
+                onToggle()
+            }
+            .padding(vertical = Spacing.XXS, horizontal = Spacing.XS),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Checkbox(checked = isChecked, onCheckedChange = null)
+        Spacer(modifier = Modifier.width(Spacing.XS))
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
 }
 
 /** Assigns one bulb to a Room, or takes it out of every Room. */
@@ -764,7 +799,8 @@ private fun ReorderDialog(
     onConfirm: (List<String>) -> Unit,
     onDismiss: () -> Unit
 ) {
-    val mutableItems = remember { mutableStateListOf<WizBulb>().apply { addAll(items) } }
+    // Keyed on `items`: a different home (or a changed list) must never reuse the previous rows.
+    val mutableItems = remember(items) { mutableStateListOf<WizBulb>().apply { addAll(items) } }
 
     OneUiDialog(
         onDismissRequest = onDismiss,
@@ -778,7 +814,7 @@ private fun ReorderDialog(
             ) {
                 if (mutableItems.isEmpty()) {
                     Text(
-                        stringResource(Res.string.no_bulbs_found_description),
+                        stringResource(Res.string.no_bulbs_in_home),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.align(Alignment.Center)

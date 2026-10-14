@@ -26,8 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
@@ -73,8 +71,7 @@ import bulbous.composeapp.generated.resources.tab_manage
 fun ManageScreen(
     viewModel: BulbViewModel,
     startSection: ManageSection = ManageSection.Overview,
-    onBack: () -> Unit,
-    bottomContentPadding: Dp = 0.dp
+    onBack: () -> Unit
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
     val settings by viewModel.repository.settings.collectAsState()
@@ -105,6 +102,13 @@ fun ManageScreen(
     // "One Room per Bulb", so a bulb mac maps to at most one Room name — shown on its row.
     val roomNameByBulb = remember(settings.rooms) {
         settings.rooms.flatMap { room -> room.bulbMacs.map { it to room.name } }.toMap()
+    }
+
+    // The dialog reorders exactly what the sections show, in the sections' own order (Rooms
+    // first, then bulbs) — never a second, divergent sort.
+    val reorderItems = remember(orderedRooms, orderedBulbs) {
+        orderedRooms.map { WizBulb(ip = "", mac = it.id, alias = it.name, iconType = it.iconType) } +
+            orderedBulbs
     }
 
     var section by remember(startSection) { mutableStateOf(startSection) }
@@ -162,8 +166,7 @@ fun ManageScreen(
                     orderedRooms = orderedRooms,
                     orderedBulbs = orderedBulbs,
                     roomNameFor = { mac -> roomNameByBulb[mac] },
-                    dialogs = dialogs,
-                    bottomContentPadding = bottomContentPadding
+                    dialogs = dialogs
                 )
 
                 ManageSection.AddBulbs -> AddBulbsSection(
@@ -177,8 +180,7 @@ fun ManageScreen(
                     discoveredBulbs = discoveredBulbs,
                     onScan = { viewModel.setupDiscovery() },
                     onSetupAction = { dialogs.pendingAddBulb = it },
-                    onFlash = { viewModel.flashBulb(it.ip) },
-                    bottomContentPadding = bottomContentPadding
+                    onFlash = { viewModel.flashBulb(it.ip) }
                 )
             }
         }
@@ -188,10 +190,10 @@ fun ManageScreen(
         viewModel = viewModel,
         dialogs = dialogs,
         bulbs = homeBulbs,
+        allBulbs = allBulbs,
         rooms = homeRooms,
         homes = homes,
-        activeHomeId = activeHomeId,
-        reorderItems = reorderItems(homeRooms, homeBulbs, customOrder),
+        reorderItems = reorderItems,
         isGlassmorphismEnabled = settings.isGlassmorphismEnabled
     )
 }
@@ -211,15 +213,14 @@ private fun OverviewSection(
     orderedRooms: List<Room>,
     orderedBulbs: List<WizBulb>,
     roomNameFor: (String) -> String?,
-    dialogs: ManageDialogState,
-    bottomContentPadding: Dp
+    dialogs: ManageDialogState
 ) {
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = Spacing.MD),
         verticalArrangement = Arrangement.spacedBy(Spacing.MD),
-        contentPadding = PaddingValues(top = Spacing.MD, bottom = Spacing.LG + bottomContentPadding)
+        contentPadding = PaddingValues(top = Spacing.MD, bottom = Spacing.XXL)
     ) {
         item(key = "homes") {
             HomesSection(
@@ -251,7 +252,8 @@ private fun OverviewSection(
             BulbsSection(
                 bulbs = orderedBulbs,
                 roomNameFor = roomNameFor,
-                onReorderClick = { dialogs.reordering = true },
+                canReorder = orderedRooms.isNotEmpty() || orderedBulbs.isNotEmpty(),
+                onReorderClick = { dialogs.reorderingHomeId = activeHomeId },
                 onRename = { viewModel.requestRename(it.mac) },
                 onAssignRoom = { dialogs.assigningBulb = it },
                 onToggleHidden = { viewModel.toggleBulbHidden(it.mac) },
@@ -261,19 +263,6 @@ private fun OverviewSection(
         }
     }
 }
-
-/** The reorder dialog's single list: Rooms and bulbs in one order; Rooms lead when unsorted yet. */
-private fun reorderItems(
-    rooms: List<Room>,
-    bulbs: List<WizBulb>,
-    customOrder: List<String>
-): List<WizBulb> =
-    (rooms.map { WizBulb(ip = "", mac = it.id, alias = it.name, iconType = it.iconType) } + bulbs)
-        .ordered(
-            customOrder,
-            key = { it.mac },
-            fallback = compareByDescending<WizBulb> { it.isRoom }.thenBy { it.displayName }
-        )
 
 /** Order within [customOrder]; entities missing from the order sink to the bottom, in [fallback] order. */
 private fun <T> List<T>.ordered(

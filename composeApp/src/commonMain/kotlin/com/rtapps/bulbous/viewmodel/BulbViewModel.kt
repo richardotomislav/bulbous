@@ -409,10 +409,8 @@ class BulbViewModel(
 
     fun deleteRoom(roomId: String) = homeRoomController.deleteRoom(roomId)
 
-    fun renameRoom(roomId: String, name: String) = homeRoomController.renameRoom(roomId, name)
-
-    fun assignBulbsToRoom(roomId: String, bulbMacs: List<String>) =
-        homeRoomController.assignBulbsToRoom(roomId, bulbMacs)
+    fun updateRoom(roomId: String, name: String, iconType: BulbIconType, bulbMacs: List<String>) =
+        homeRoomController.updateRoom(roomId, name, iconType, bulbMacs)
 
     fun setBulbRoom(mac: String, roomId: String?) = homeRoomController.setBulbRoom(mac, roomId)
 

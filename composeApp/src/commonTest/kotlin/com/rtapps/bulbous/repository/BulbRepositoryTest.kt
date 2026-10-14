@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.AppSettings
+import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import kotlinx.coroutines.CompletableDeferred
@@ -460,6 +461,51 @@ class BulbRepositoryTest {
         val before = fixture.repository.settings.value.rooms
 
         val result = fixture.repository.setBulbRoom("AAAAAAAAAAAA", "room_unknown")
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertEquals(before, fixture.repository.settings.value.rooms)
+    }
+
+    @Test
+    fun `updateRoom renames, re-icons and reassigns membership in one call`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf("AAAAAAAAAAAA"))
+        fixture.repository.createRoom(name = "Comedor", bulbMacs = listOf("BBBBBBBBBBBB"))
+        runCurrent()
+        val rooms = fixture.repository.settings.value.rooms
+        val cocinaId = rooms.first { it.name == "Cocina" }.id
+        val comedorId = rooms.first { it.name == "Comedor" }.id
+
+        val result = fixture.repository.updateRoom(
+            roomId = cocinaId,
+            name = "Cocina nueva",
+            iconType = BulbIconType.STRIP,
+            bulbMacs = listOf("BBBBBBBBBBBB")
+        )
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val updated = fixture.repository.settings.value.rooms
+        val cocina = updated.first { it.id == cocinaId }
+        assertEquals("Cocina nueva", cocina.name)
+        assertEquals(BulbIconType.STRIP, cocina.iconType)
+        assertEquals(listOf("BBBBBBBBBBBB"), cocina.bulbMacs)
+        assertEquals(emptyList(), updated.first { it.id == comedorId }.bulbMacs)
+        assertEquals("Cocina nueva", fixture.repository.bulbs.value.single { it.mac == cocinaId }.alias)
+    }
+
+    @Test
+    fun `updateRoom fails for an unknown Room and changes nothing`() = runRepositoryTest { fixture ->
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf("AAAAAAAAAAAA"))
+        runCurrent()
+        val before = fixture.repository.settings.value.rooms
+
+        val result = fixture.repository.updateRoom(
+            roomId = "room_unknown",
+            name = "Comedor",
+            iconType = BulbIconType.CEILING,
+            bulbMacs = listOf("BBBBBBBBBBBB")
+        )
         runCurrent()
 
         assertTrue(result.isFailure)

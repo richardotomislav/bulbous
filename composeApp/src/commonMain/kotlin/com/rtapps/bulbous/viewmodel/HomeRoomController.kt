@@ -20,7 +20,7 @@ import kotlinx.coroutines.launch
  *
  * Takes the owning ViewModel's [scope] (so launched work is cancelled with the ViewModel) plus
  * [onError] for cross-cutting error state that still lives on the ViewModel (`_lastError`), so
- * Room-write failures (`createRoom`/`deleteRoom`/`renameRoom`/`assignBulbsToRoom`/`setBulbRoom`)
+ * Room-write failures (`createRoom`/`updateRoom`/`setBulbRoom`/`deleteRoom`)
  * are no longer dropped on the floor.
  */
 class HomeRoomController(
@@ -160,28 +160,16 @@ class HomeRoomController(
         }
     }
 
-    fun renameRoom(roomId: String, name: String) {
+    /** Renames, re-icons and re-members [roomId] in one repository write. */
+    fun updateRoom(roomId: String, name: String, iconType: BulbIconType, bulbMacs: List<String>) {
         scope.launch {
             try {
-                val result = repository.renameRoom(roomId, name)
-                if (result.isFailure) onError(result.exceptionOrNull().asWizError("Failed to rename room"))
-                else log.i("HomeRoomController", "Renamed room $roomId to: $name")
+                val result = repository.updateRoom(roomId, name, iconType, bulbMacs)
+                if (result.isFailure) onError(result.exceptionOrNull().asWizError("Failed to update room"))
+                else log.i("HomeRoomController", "Updated room $roomId to '$name' with ${bulbMacs.size} bulbs")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeRoomController", "Failed to rename room", null, e)
-            }
-        }
-    }
-
-    fun assignBulbsToRoom(roomId: String, bulbMacs: List<String>) {
-        scope.launch {
-            try {
-                val result = repository.assignBulbsToRoom(roomId, bulbMacs)
-                if (result.isFailure) onError(result.exceptionOrNull().asWizError("Failed to assign bulbs to room"))
-                else log.i("HomeRoomController", "Assigned ${bulbMacs.size} bulbs to room $roomId")
-            } catch (e: Exception) {
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                log.e("HomeRoomController", "Failed to assign bulbs to room", null, e)
+                log.e("HomeRoomController", "Failed to update room", null, e)
             }
         }
     }
