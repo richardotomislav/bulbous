@@ -45,8 +45,14 @@ gradlew.bat :composeApp:packageMsi               # needs full JDK, see above
 # Compose compiler skippability/recomposition reports (opt-in)
 gradlew.bat :composeApp:compileDebugKotlin -PcomposeReports   # → build/compose_reports
 
-# Mock WiZ bulb for end-to-end UDP testing without hardware
+# Mock WiZ bulb for end-to-end UDP testing without hardware.
+# Terminal 1: fake bulb(s) on UDP 38899 (-n N for N bulbs; echoes the request id,
+# so the protocol's response-id cross-talk guard accepts the replies).
 go run tools/mock-wiz/main.go
+
+# Terminal 2: the desktop app discovers on startup and logs "Found bulbs | Context: count=N";
+# the mock appears in the bulb list. (Skipped in onboarding mode — tap Scan there instead.)
+cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat :composeApp:run"
 ```
 
 Tests are `kotlin-test` in `composeApp/src/commonTest`, executed via `jvmTest` (the primary local gate; CI runs these same two tasks on every push). Test names use backtick-quoted sentences: `` `toggleBulb rolls back optimistic state on network failure`() ``. Fakes live alongside tests (`FakeBulbousProtocol`, `FakeBulbPersistence`).
