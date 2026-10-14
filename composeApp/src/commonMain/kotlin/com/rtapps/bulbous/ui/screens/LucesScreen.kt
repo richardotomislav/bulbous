@@ -208,10 +208,8 @@ fun LucesScreen(
                             activeHomeId = settings.activeHomeId,
                             subtitle = headerSubtitle,
                             isDiscovering = isDiscovering,
-                            selecting = selection.isActive,
                             onSwitchHome = { viewModel.setActiveHome(it) },
                             onRefresh = { viewModel.discover() },
-                            onSelectAll = { selection.selectAll(surfaceMacs) },
                             onManageClick = onManageClick
                         )
                     }
@@ -238,7 +236,12 @@ fun LucesScreen(
                     }
 
                     if (bulbEntities.isNotEmpty()) {
-                        item(key = "bulbs-label") { SectionLabel(stringResource(Res.string.my_bulbs)) }
+                        item(key = "bulbs-label") {
+                            BulbsSectionLabel(
+                                selecting = selection.isActive,
+                                onSelectAll = { selection.selectAll(surfaceMacs) }
+                            )
+                        }
                         items(bulbEntities, key = { it.mac }) { bulb ->
                             BulbRow(
                                 bulb = bulb,
@@ -283,10 +286,8 @@ private fun LucesHeader(
     activeHomeId: String,
     subtitle: String,
     isDiscovering: Boolean,
-    selecting: Boolean,
     onSwitchHome: (String) -> Unit,
     onRefresh: () -> Unit,
-    onSelectAll: () -> Unit,
     onManageClick: () -> Unit
 ) {
     var menuOpen by remember { mutableStateOf(false) }
@@ -380,13 +381,6 @@ private fun LucesHeader(
         TextButton(onClick = { haptic.clickFeedback(); onManageClick() }) {
             Text(stringResource(Res.string.manage_title))
         }
-
-        if (!selecting) {
-            // Second, always-visible way into multi-selection: long-press is the hidden one.
-            TextButton(onClick = { haptic.clickFeedback(); onSelectAll() }) {
-                Text(stringResource(Res.string.select))
-            }
-        }
     }
 }
 
@@ -398,6 +392,33 @@ private fun SectionLabel(text: String) {
         fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.None)
     )
+}
+
+/**
+ * "Mis bombillas" plus the always-visible way into multi-selection (long-press is the fast one).
+ * It lives here rather than in the header: at 420dp the header row already carries the home chip,
+ * refresh and Gestionar, and a fourth control wrapped its own label.
+ */
+@Composable
+private fun BulbsSectionLabel(selecting: Boolean, onSelectAll: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = Spacing.XS),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = stringResource(Res.string.my_bulbs),
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold
+        )
+        Spacer(modifier = Modifier.weight(1f))
+        if (!selecting) {
+            TextButton(onClick = { haptic.clickFeedback(); onSelectAll() }) {
+                Text(stringResource(Res.string.select))
+            }
+        }
+    }
 }
 
 @Composable
