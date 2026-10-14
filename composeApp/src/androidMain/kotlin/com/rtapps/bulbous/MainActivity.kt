@@ -26,14 +26,14 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Resolves [BulbViewModel] with the Koin-provided [BulbRepository] singleton, while still
-     * letting Android's `ViewModelStore` own the instance's lifecycle (survives config changes)
-     * — avoids pulling in koin-compose-viewmodel for a single call site.
+     * Resolves [BulbViewModel] with the Koin-provided repository and visibility facade
+     * singletons, while still letting Android's `ViewModelStore` own the instance's lifecycle
+     * (survives config changes) — avoids pulling in koin-compose-viewmodel for a single call site.
      */
     private val viewModelFactory = object : ViewModelProvider.Factory {
         override fun <T : ViewModel> create(modelClass: Class<T>, extras: CreationExtras): T {
             @Suppress("UNCHECKED_CAST")
-            return BulbViewModel(get<BulbRepository>()) as T
+            return BulbViewModel(get<BulbRepository>(), get()) as T
         }
     }
 

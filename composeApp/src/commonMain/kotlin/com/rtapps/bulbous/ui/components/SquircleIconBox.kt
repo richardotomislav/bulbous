@@ -22,8 +22,8 @@ object SquircleIconBoxSize {
 
 /**
  * Shared squircle-shaped icon container (theme `squircle` token), replacing
- * the ad hoc `CircleShape` icon boxes previously duplicated across BulbCard,
- * BulbListScreen's EmptyState, and ManageBulbsScreen's RoomIconOption.
+ * the ad hoc `CircleShape` icon boxes previously duplicated across entity
+ * cards, the Luces empty state, and ManageBulbsScreen's RoomIconOption.
  */
 @Composable
 fun SquircleIconBox(

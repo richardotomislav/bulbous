@@ -8,6 +8,7 @@ import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -26,18 +27,23 @@ import bulbous.composeapp.generated.resources.*
  * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageBulbsScreen) are unaffected.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class BulbViewModel(val repository: BulbRepository) : ViewModel() {
+class BulbViewModel(
+    val repository: BulbRepository,
+    facade: BulbActionsFacade
+) : ViewModel() {
 
     private val log = AppLogger("BulbViewModel", false)
 
     /** Reactive bulbs list, fed by the single process-wide repository instance. */
     val bulbs: StateFlow<List<WizBulb>> = repository.bulbs
 
-    // Filtered bulbs based on active home and visibility
-    val homeFilteredBulbs: StateFlow<List<WizBulb>> = combine(bulbs, repository.settings) { list, settings ->
-        val activeHomeId = settings.activeHomeId
-        list.filter { it.homeId == activeHomeId && !it.isHidden }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /**
+     * Entities visible in the active home — active-home + `!isHidden` filtering is delegated to
+     * [BulbActionsFacade.visibleEntities], the single definition of that filter; do NOT re-derive
+     * it here or at any call site. Consumed by the Luces surface and the desktop tray.
+     */
+    val homeFilteredBulbs: StateFlow<List<WizBulb>> = facade.visibleEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isInitializing = MutableStateFlow(true)
     val isInitializing: StateFlow<Boolean> = _isInitializing.asStateFlow()
