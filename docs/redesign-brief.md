@@ -1,6 +1,6 @@
 # Bulbous redesign — grill brief (2026-10-14)
 
-Status: awaiting shared-understanding confirmation. Feeds `/to-spec`.
+Status: shared understanding confirmed 2026-10-14; prototype folded back (findings below). Feeds `/to-spec`.
 Sources: grill rounds 1-4, ADB research of the official app, `docs/adr/0001`, `GLOSSARY.md`.
 
 ## Destination
@@ -67,19 +67,41 @@ Quality bar: publish-grade — complete EN+ES, no silently dropped errors, a11y 
 - **Pre-phase**: persistence cluster, single-repo + settings races, mock-wiz, codec JsonNull.
 - **Already fixed** (verify only): scene chips, home-name wrap.
 
-## Prototype brief (next step)
+## Prototype findings (done 2026-10-14)
 
-Location: `prototype/nav-m3e` branch out of main (throwaway code, kept as a primary source).
-Must answer:
+Built and launch-verified: branch `prototype/nav-m3e` @ `641fa4e` (throwaway mini-project at
+`prototype/`; run `gradlew.bat --project-dir prototype run` with JAVA_HOME = Android Studio JBR
+from that worktree). Full report `prototype/REPORT.md`; screenshots `prototype/screenshots/`.
 
-1. Does the 2-tab + center + pushed-Control flow feel right on desktop (`:composeApp:run`,
-   no emulator) — incl. inline brightness bars and multi-select discoverability?
-2. M3E smoke on the pinned line: `MaterialExpressiveTheme` + `MotionScheme` + 3 components
-   compile and run on desktop AND Android debug.
-3. Does one hero morph + spring + paired haptics feel Cider-grade?
-4. Where does Scene capture live on control screens?
+Answers to the four questions:
 
-Findings hand back to the grill thread, then `/to-spec`.
+1. **Flow: yes, with reservations.** 2 tabs + center pill + pushed Control works at 412dp;
+   every room card and bulb row opens Control in one click; the sheet gives all-on/all-off in
+   two. Carry into the spec: the Luces header is crowded at 412dp (home name + hint + Gestionar
+   + Seleccionar); the bottom bar stays live while Control is pushed (reads as a second nav
+   layer — hide or morph it); bulk bar + snackbar + bottom bar can stack ~300dp of chrome over
+   the list.
+2. **M3E smoke: passes on the pinned `1.10.0-alpha05`** — `MaterialExpressiveTheme`,
+   `MotionScheme.expressive()`, `ToggleButton`, `ButtonGroup`, morphing `LoadingIndicator`,
+   `ModalBottomSheet` and shared-element hero morph all ran. **Crash found**: `ButtonGroup`
+   (overflow overload) dies inside `ModalBottomSheet` (`IllegalArgumentException: maxWidth must
+   be >= than minWidth`, ButtonGroupKt measure) — worked around; re-test after the dependency
+   upgrade (1.13.0-alpha02 line). The simple `ButtonGroup` overload is deprecated in this
+   version, so a sheet-hosted group has no clean option on this alpha today.
+3. **Tactility: wired and spring-snapped** — hero morph row(40dp)→hero(200dp) via
+   `SharedTransitionLayout`, orb/bars on expressive springs, haptics fire (desktop no-ops).
+   Not verified on desktop: the mid-flight transition frame and reduced-motion paths — verify
+   with a device screen recording during implementation.
+4. **Scene capture: app-bar action top-right of every Control screen** (room / bulb /
+   multi-selection alike). Inline bottom-row placement rejected — falls under the fold and
+   collides with the snackbar/bulk-bar zone.
+
+Prototype bugs worth carrying (not shipping): the snackbar overlaps bottom content and swallows
+clicks there — the spec's single error surface must reserve space and never overlap actions.
+Long-press → multi-select is wired but gesture-unverified on desktop; keep the explicit
+`Seleccionar` affordance alongside long-press (reachability + discoverability).
+
+Next: `/to-spec`.
 
 ## References
 
