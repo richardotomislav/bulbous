@@ -33,7 +33,7 @@
     <string name="state_on">Encendido</string>
     <string name="state_off">Apagado</string>
     <string name="controls_bulb_room_subtitle">Sala de bombillas</string>
-    <string name="controls_room_on_subtitle">Sala | Encendido|Sala | Encendido (%1$d%%)</string>
-    <string name="controls_room_off_subtitle">Sala | Encendido|Sala | Apagado</string>
+    <string name="controls_room_on_subtitle">Sala | Encendido (%1$d%%)</string>
+    <string name="controls_room_off_subtitle">Sala | Apagado</string>
     <string name="controls_bulb_on_subtitle">Encendido | %1$d%%</string>
 </resources>
