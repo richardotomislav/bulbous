@@ -24,7 +24,7 @@ class BulbActionsFacade(
     suspend fun awaitReady() = repository.awaitInitialization()
 
     /**
-     * Live stream of bulbs/groups visible in the currently active home — i.e. belonging to
+     * Live stream of bulbs/rooms visible in the currently active home — i.e. belonging to
      * [com.rtapps.bulbous.model.AppSettings.activeHomeId] and not marked [WizBulb.isHidden].
      * This is the single filtering definition consumers should observe instead of re-filtering
      * `repository.bulbs` themselves.
@@ -40,7 +40,7 @@ class BulbActionsFacade(
      */
     suspend fun visibleEntitiesNow(): List<WizBulb> = visibleEntities().first()
 
-    /** Toggles a single bulb or group by [mac] — delegates straight to the repository. */
+    /** Toggles a single bulb or room by [mac] — delegates straight to the repository. */
     suspend fun toggleEntity(mac: String): Result<Unit> = repository.toggleBulb(mac)
 
     /**

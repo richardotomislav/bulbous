@@ -1,7 +1,7 @@
 package com.rtapps.bulbous.repository.core
 
 import com.rtapps.bulbous.model.AppSettings
-import com.rtapps.bulbous.model.BulbGroup
+import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -23,7 +23,7 @@ class BulbStoragePersistenceAdapterTest {
             val adapter = BulbStoragePersistenceAdapter(BulbStorage())
             val settings = AppSettings(
                 activeHomeId = "home-2",
-                groups = listOf(BulbGroup(id = "group_1", name = "Sala", bulbMacs = listOf(bulb.mac)))
+                rooms = listOf(Room(id = "room_1", name = "Sala", bulbMacs = listOf(bulb.mac)))
             )
 
             // Cache-only writes: the 1s debounce has not elapsed.
@@ -36,7 +36,7 @@ class BulbStoragePersistenceAdapterTest {
             assertEquals(true, loadedBulbs.single().isHidden)
             val loadedSettings = FileBulbStorage().loadSettings()
             assertEquals("home-2", loadedSettings.activeHomeId)
-            assertEquals(listOf(bulb.mac), loadedSettings.groups.single().bulbMacs)
+            assertEquals(listOf(bulb.mac), loadedSettings.rooms.single().bulbMacs)
         }
     }
 

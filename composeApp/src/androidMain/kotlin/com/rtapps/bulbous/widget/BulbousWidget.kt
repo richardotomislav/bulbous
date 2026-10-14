@@ -142,7 +142,7 @@ private fun BulbousWidgetContent(
     val isShort = height < 120.dp
     
     val sortedBulbs = bulbs.sortedWith(
-        compareBy<WizBulb> { !it.isGroup }
+        compareBy<WizBulb> { !it.isRoom }
             .thenBy { it.displayName }
     )
 
@@ -250,8 +250,8 @@ private fun ErrorWidgetContent(context: Context) {
 @Composable
 private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
     val rowBg = if (bulb.state) CardBgActive else CardBgInactive
-    val isGroup = bulb.isGroup
-    val displayName = if (isGroup && isCompact) "${bulb.displayName} (Group)" else bulb.displayName
+    val isRoom = bulb.isRoom
+    val displayName = if (isRoom && isCompact) "${bulb.displayName} (Room)" else bulb.displayName
 
     Row(
         modifier = GlanceModifier
@@ -286,8 +286,8 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
                 maxLines = 1
             )
             if (!isCompact) {
-                val subtitleText = if (isGroup) {
-                    if (bulb.state) "Group | On" else "Group | Off"
+                val subtitleText = if (isRoom) {
+                    if (bulb.state) "Room | On" else "Room | Off"
                 } else {
                     if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.bulb_off)
                 }
@@ -321,8 +321,8 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
 @Composable
 private fun BulbTile(context: Context, bulb: WizBulb) {
     val tileBg = if (bulb.state) CardBgActive else CardBgInactive
-    val isGroup = bulb.isGroup
-    val displayName = if (isGroup) "${bulb.displayName} (Group)" else bulb.displayName
+    val isRoom = bulb.isRoom
+    val displayName = if (isRoom) "${bulb.displayName} (Room)" else bulb.displayName
 
     Box(
         modifier = GlanceModifier
@@ -358,7 +358,7 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
                 ),
                 maxLines = 1
             )
-            val subtitleText = if (isGroup) {
+            val subtitleText = if (isRoom) {
                 if (bulb.state) "ON" else "OFF"
             } else {
                 if (bulb.state) "${bulb.dimming}%" else "OFF"

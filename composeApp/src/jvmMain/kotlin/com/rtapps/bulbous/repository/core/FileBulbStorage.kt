@@ -146,7 +146,7 @@ class FileBulbStorage {
     suspend fun loadSettings(): com.rtapps.bulbous.model.AppSettings = withContext(Dispatchers.IO) {
         if (!settingsFile.exists()) return@withContext com.rtapps.bulbous.model.AppSettings()
         try {
-            json.decodeFromString(settingsFile.readText())
+            decodeStoredSettings(settingsFile.readText())
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             quarantine(settingsFile)

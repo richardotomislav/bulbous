@@ -21,7 +21,7 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     /** When true, every control operation (turnOn/turnOff/setBrightness/etc.) fails. */
     var failControlCalls: Boolean = false
 
-    /** IPs for which control operations fail, independent of [failControlCalls] — lets tests script partial group failures. */
+    /** IPs for which control operations fail, independent of [failControlCalls] — lets tests script partial room failures. */
     val failControlForIp: MutableSet<String> = mutableSetOf()
 
     /** When true, [discover] returns a failure. */

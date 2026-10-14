@@ -32,14 +32,14 @@ import com.rtapps.bulbous.util.exportLogs
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
-import com.rtapps.bulbous.model.groups
+import com.rtapps.bulbous.model.rooms
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.ui.components.BulbCard
 import com.rtapps.bulbous.ui.components.BrightnessSliderControl
 import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.CollapsingHeader
 import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
-import com.rtapps.bulbous.ui.components.GroupCardCompact
+import com.rtapps.bulbous.ui.components.RoomCardCompact
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.ColorWheel
 import com.rtapps.bulbous.ui.components.SquircleIconBox
@@ -81,7 +81,7 @@ fun BulbListScreen(
             )
         }
     }
-    val groupBulbs = remember(bulbs) { bulbs.groups() }
+    val roomBulbs = remember(bulbs) { bulbs.rooms() }
     val physicalBulbs = remember(bulbs) { bulbs.physical() }
     val isDiscovering by viewModel.isDiscovering.collectAsState()
     val isInitializing by viewModel.isInitializing.collectAsState()
@@ -217,7 +217,7 @@ fun BulbListScreen(
                 } else {
                     // Rows remembered here (composable scope — remember is illegal inside
                     // LazyListScope) so chunking isn't recomputed per recomposition.
-                    val groupRows = remember(groupBulbs) { groupBulbs.chunked(2) }
+                    val roomRows = remember(roomBulbs) { roomBulbs.chunked(2) }
                     LazyColumn(
                         state = listState,
                         modifier = Modifier.fillMaxSize(),
@@ -245,10 +245,10 @@ fun BulbListScreen(
                             )
                         }
 
-                        if (groupBulbs.isNotEmpty()) {
+                        if (roomBulbs.isNotEmpty()) {
                             item {
                                 Text(
-                                    text = stringResource(Res.string.groups),
+                                    text = stringResource(Res.string.rooms),
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     modifier = Modifier.padding(top = Spacing.XS, bottom = Spacing.XXS)
@@ -256,9 +256,9 @@ fun BulbListScreen(
                             }
 
                             // Kept as ONE card (not per-row lazy items) to preserve the single
-                            // grouped-card visual with row dividers; unchanged group rows skip
+                            // joined-card visual with row dividers; unchanged room rows skip
                             // via stable WizBulb.
-                            val rows = groupRows
+                            val rows = roomRows
                             item {
                                 Card(
                                     modifier = Modifier.fillMaxWidth(),
@@ -268,24 +268,24 @@ fun BulbListScreen(
                                     )
                                 ) {
                                     Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
-                                        rows.forEachIndexed { rowIndex, rowGroups ->
+                                        rows.forEachIndexed { rowIndex, roomRow ->
                                             Row(
                                                 modifier = Modifier.fillMaxWidth(),
                                                 horizontalArrangement = Arrangement.SpaceEvenly
                                             ) {
-                                                rowGroups.forEachIndexed { colIndex, group ->
-                                                    GroupCardCompact(
-                                                        group = group,
-                                                        grouped = true,
-                                                        onClick = { onBulbClick(group) },
-                                                        onToggle = { viewModel.toggle(group.mac) },
+                                                roomRow.forEachIndexed { colIndex, room ->
+                                                    RoomCardCompact(
+                                                        room = room,
+                                                        joined = true,
+                                                        onClick = { onBulbClick(room) },
+                                                        onToggle = { viewModel.toggle(room.mac) },
                                                         modifier = Modifier.weight(1f)
                                                     )
-                                                    if (colIndex < rowGroups.size - 1) {
+                                                    if (colIndex < roomRow.size - 1) {
                                                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                                                     }
                                                 }
-                                                if (rowGroups.size == 1) {
+                                                if (roomRow.size == 1) {
                                                     Spacer(modifier = Modifier.weight(1f))
                                                 }
                                             }
@@ -320,7 +320,7 @@ fun BulbListScreen(
                                         physicalBulbs.forEachIndexed { index, bulb ->
                                             BulbCard(
                                                 bulb = bulb,
-                                                grouped = true,
+                                                joined = true,
                                                 isLoading = isDiscovering && !bulb.isOnline,
                                                 onToggle = { viewModel.toggle(bulb.mac) },
                                                 onClick = { onBulbClick(bulb) },

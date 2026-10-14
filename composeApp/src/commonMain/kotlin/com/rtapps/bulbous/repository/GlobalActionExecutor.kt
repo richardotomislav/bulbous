@@ -15,7 +15,7 @@ import kotlinx.coroutines.sync.withLock
  * Owns the "act on every visible bulb in the active home at once" operations
  * ([toggleAll]/[setGlobalBrightness]/[setGlobalTemperature]/[setGlobalScene]/[setGlobalColor]) —
  * extracted out of [BulbRepository] since these are a self-contained unit that never needs to
- * recurse into per-bulb group-fanout logic (they always operate on the flat list of physical
+ * recurse into per-bulb room-fanout logic (they always operate on the flat list of physical
  * bulbs in the active home).
  *
  * Takes the repository's bulb list/mutex directly (rather than duplicating state) so it mutates

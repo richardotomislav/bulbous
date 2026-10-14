@@ -131,7 +131,7 @@ enum class WizScene(val id: Int, val displayName: String) {
 }
 
 /**
- * Grouping buckets for the scene tile grid, in display order.
+ * Category buckets for the scene tile grid, in display order.
  */
 enum class SceneCategory {
     WHITES,
@@ -142,7 +142,7 @@ enum class SceneCategory {
 }
 
 /**
- * Presentation metadata for a scene: grouping category plus the muted 2-stop
+ * Presentation metadata for a scene: display category plus the muted 2-stop
  * gradient pair (~<=25% saturation, mid luminance) derived from the scene's
  * character so tile labels stay legible in both themes.
  *

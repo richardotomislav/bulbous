@@ -1,7 +1,7 @@
 package com.rtapps.bulbous.repository.core
 
 import com.rtapps.bulbous.model.AppSettings
-import com.rtapps.bulbous.model.BulbGroup
+import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
@@ -40,14 +40,14 @@ class FileBulbStorageTest {
     }
 
     @Test
-    fun `settings round-trip preserves groups and home assignment`() = runTest {
+    fun `settings round-trip preserves Rooms and home assignment`() = runTest {
         withStorageHome {
             val storage = FileBulbStorage()
             val settings = AppSettings(
                 activeHomeId = "home-2",
-                groups = listOf(
-                    BulbGroup(
-                        id = "group_1",
+                rooms = listOf(
+                    Room(
+                        id = "room_1",
                         name = "Sala",
                         bulbMacs = listOf("AABBCCDDEEFF", "112233445566"),
                         homeId = "home-2"

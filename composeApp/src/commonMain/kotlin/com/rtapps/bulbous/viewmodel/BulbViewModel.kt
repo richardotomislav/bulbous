@@ -20,8 +20,8 @@ import bulbous.composeapp.generated.resources.*
  * ViewModel for managing bulb state and UI interactions. Throttles slider changes to prevent
  * UDP flooding. [repository] is resolved via Koin (single instance per process).
  *
- * Discovery/onboarding and home/group management are delegated to [DiscoveryController]/
- * [HomeGroupController] (plain classes constructed here, not Koin-managed, since they close over
+ * Discovery/onboarding and home/room management are delegated to [DiscoveryController]/
+ * [HomeRoomController] (plain classes constructed here, not Koin-managed, since they close over
  * this ViewModel's [viewModelScope] and error/selection state). Public StateFlows/methods are
  * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageBulbsScreen) are unaffected.
  */
@@ -67,8 +67,8 @@ class BulbViewModel(val repository: BulbRepository) : ViewModel() {
         onBulbRemoved = { mac -> if (_selectedBulbMac.value == mac) _selectedBulbMac.value = null }
     )
 
-    // Home/group management — delegated to HomeGroupController (same public surface below)
-    private val homeGroupController = HomeGroupController(
+    // Home/room management — delegated to HomeRoomController (same public surface below)
+    private val homeRoomController = HomeRoomController(
         repository = repository,
         scope = viewModelScope
     )
@@ -148,10 +148,10 @@ class BulbViewModel(val repository: BulbRepository) : ViewModel() {
                 delay(30000) // 30 seconds
                 if (_isAppInForeground.value) {
                     try {
-                        // Physical, visible bulbs only: refreshing a group fans out to its
+                        // Physical, visible bulbs only: refreshing a room fans out to its
                         // members (already refreshed individually), and hidden bulbs don't
                         // need steady-state polling — both just multiply UDP traffic.
-                        val currentBulbs = bulbs.value.filter { !it.isGroup && !it.isHidden }
+                        val currentBulbs = bulbs.value.filter { !it.isRoom && !it.isHidden }
                         if (currentBulbs.isNotEmpty()) {
                             val refreshSemaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY)
                             currentBulbs.forEach { bulb ->
@@ -380,29 +380,29 @@ class BulbViewModel(val repository: BulbRepository) : ViewModel() {
         }
     }
 
-    // ── Home Management (delegated to HomeGroupController) ────────────
+    // ── Home Management (delegated to HomeRoomController) ────────────
 
-    fun setActiveHome(homeId: String) = homeGroupController.setActiveHome(homeId)
+    fun setActiveHome(homeId: String) = homeRoomController.setActiveHome(homeId)
 
     fun createHome(name: String, bssid: String? = null, ssid: String? = null) =
-        homeGroupController.createHome(name, bssid, ssid)
+        homeRoomController.createHome(name, bssid, ssid)
 
-    fun updateHomeBssid(homeId: String, bssid: String?) = homeGroupController.updateHomeBssid(homeId, bssid)
+    fun updateHomeBssid(homeId: String, bssid: String?) = homeRoomController.updateHomeBssid(homeId, bssid)
 
-    fun updateHomeSsid(homeId: String, ssid: String?) = homeGroupController.updateHomeSsid(homeId, ssid)
+    fun updateHomeSsid(homeId: String, ssid: String?) = homeRoomController.updateHomeSsid(homeId, ssid)
 
-    fun renameHome(homeId: String, newName: String) = homeGroupController.renameHome(homeId, newName)
+    fun renameHome(homeId: String, newName: String) = homeRoomController.renameHome(homeId, newName)
 
-    fun deleteHome(homeId: String) = homeGroupController.deleteHome(homeId)
+    fun deleteHome(homeId: String) = homeRoomController.deleteHome(homeId)
 
-    fun moveBulbToHome(mac: String, homeId: String) = homeGroupController.moveBulbToHome(mac, homeId)
+    fun moveBulbToHome(mac: String, homeId: String) = homeRoomController.moveBulbToHome(mac, homeId)
 
-    fun createGroup(name: String, bulbMacs: List<String>, iconType: BulbIconType = BulbIconType.CEILING) =
-        homeGroupController.createGroup(name, bulbMacs, iconType)
+    fun createRoom(name: String, bulbMacs: List<String>, iconType: BulbIconType = BulbIconType.CEILING) =
+        homeRoomController.createRoom(name, bulbMacs, iconType)
 
-    fun deleteGroup(groupId: String) = homeGroupController.deleteGroup(groupId)
+    fun deleteRoom(roomId: String) = homeRoomController.deleteRoom(roomId)
 
-    fun updateHomeOrder(homeId: String, newOrder: List<String>) = homeGroupController.updateHomeOrder(homeId, newOrder)
+    fun updateHomeOrder(homeId: String, newOrder: List<String>) = homeRoomController.updateHomeOrder(homeId, newOrder)
 
     fun setGlassmorphismEnabled(enabled: Boolean) = updateSettingsCatching("glassmorphism") {
         it.copy(isGlassmorphismEnabled = enabled)

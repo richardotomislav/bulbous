@@ -182,7 +182,7 @@
     <string name="nav_settings">Ajustes</string>
     <string name="quick_actions">Acciones rápidas</string>
 
-    <!-- Management - Homes & Groups -->
+    <!-- Management - Homes & Rooms -->
     <string name="active_home">Hogar activo</string>
     <string name="homes">Hogares</string>
     <string name="new_home">Nuevo hogar</string>
@@ -198,13 +198,13 @@
     <string name="no_other_homes">No hay otros hogares disponibles. Crea un nuevo hogar primero.</string>
     <string name="select_home_hint">Selecciona un hogar:</string>
 
-    <!-- Management - Groups -->
-    <string name="groups">Grupos</string>
-    <string name="new_group">Nuevo grupo</string>
-    <string name="group_name_label">Nombre del grupo</string>
-    <string name="group_bulb_count">%1$d bombilla(s)</string>
-    <string name="no_groups_found">Aún no se han creado grupos en este hogar.</string>
-    <string name="delete_group">Eliminar grupo</string>
+    <!-- Management - Rooms -->
+    <string name="rooms">Salas</string>
+    <string name="new_room">Nueva sala</string>
+    <string name="room_name_label">Nombre de la sala</string>
+    <string name="room_bulb_count">%1$d bombilla(s)</string>
+    <string name="no_rooms_found">Aún no se han creado salas en este hogar.</string>
+    <string name="delete_room">Eliminar sala</string>
 
     <!-- Bulbs Management -->
     <string name="all_bulbs">Todas las bombillas</string>
