@@ -11,6 +11,15 @@ interface Platform {
      * report the gap loudly if called from anywhere else.
      */
     val supportsBackupFiles: Boolean
+
+    /**
+     * Whether this platform runs Schedules and Timers (ADR-0002: app-side rules, Android-only —
+     * desktop would need a tray-resident runner, so it hides the whole surface instead of showing a
+     * list that cannot fire). The Programaciones screen, its editor and both Control entry points
+     * are gated on this single flag, the same way Ajustes gates the backup section on
+     * [supportsBackupFiles]; no screen re-derives the platform rule itself.
+     */
+    val supportsSchedules: Boolean
 }
 
 expect fun getPlatform(): Platform

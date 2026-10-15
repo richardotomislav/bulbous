@@ -97,8 +97,8 @@ internal fun ModesSection(
     }
 }
 
-/** Label of a mode; every value exists in both `values/` and `values-es/`. */
-private fun LightMode.label(): StringResource = when (this) {
+/** Label of a mode; every value exists in both `values/` and `values-es/`. Shared with Schedules. */
+internal fun LightMode.label(): StringResource = when (this) {
     LightMode.WARM_WHITE -> Res.string.light_mode_warm_white
     LightMode.DAYLIGHT -> Res.string.light_mode_daylight
     LightMode.RELAX -> Res.string.light_mode_relax

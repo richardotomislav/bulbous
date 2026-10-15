@@ -14,3 +14,12 @@ expect fun localZoneOffsetMillisAt(epochMillis: Long): Int
 
 /** The device's own zone as the scheduling seam reads it: the clock an evaluation needs. */
 val deviceLocalZone: LocalZone = LocalZone { instant -> localZoneOffsetMillisAt(instant) }
+
+/**
+ * Local wall-clock parts of an instant, as a UI has to say them: ISO-8601 weekday (Monday = 1 ...
+ * Sunday = 7, the numbering [com.rtapps.bulbous.model.Schedule.days] uses), hour and minute.
+ */
+data class LocalStamp(val isoDayOfWeek: Int, val hour: Int, val minute: Int)
+
+/** [epochMillis] on the device's own clock — the wall clock a Schedule's hour/minute mean. */
+expect fun localStampOf(epochMillis: Long): LocalStamp

@@ -354,6 +354,55 @@
     <string name="color_wheel_saturation_up">Increase saturation</string>
     <string name="color_wheel_saturation_down">Decrease saturation</string>
 
+    <!-- Schedules and timers (#25, ADR-0002: app-side rules, Android only) -->
+    <string name="schedules">Schedules</string>
+    <string name="schedules_description">Rules that turn a Bulb or Room on or off at the days and times you pick.</string>
+    <string name="schedule_open">Open</string>
+    <string name="schedule_new">New schedule</string>
+    <string name="no_schedules">No schedules yet.</string>
+    <string name="schedule_edit">Edit schedule</string>
+    <string name="schedule_target">Applies to</string>
+    <string name="schedule_days">Days</string>
+    <string name="schedule_time">Time</string>
+    <string name="schedule_action">Action</string>
+    <string name="schedule_needs_phone">A schedule runs only while the app is open on this phone. If the phone is off or the app is closed, the run is missed and never caught up.</string>
+    <string name="schedule_no_targets">No bulbs or rooms in this home yet.</string>
+    <string name="schedule_delete_confirm">Delete "%1$s"? The schedule stops running.</string>
+    <string name="delete_schedule">Delete schedule</string>
+    <string name="schedule_row_subtitle">%1$s · %2$s</string>
+    <string name="schedule_row_disabled">%1$s · %2$s — off</string>
+    <string name="schedule_no_days">No days selected — not running</string>
+    <string name="schedule_flag_scene_gone">The Scene is gone — not running</string>
+    <string name="schedule_flag_mode_gone">The Light mode is gone — not running</string>
+    <string name="schedule_flag_target_gone">The target is gone — not running</string>
+    <string name="schedule_flag_target_other_home">Target in another home — runs there</string>
+    <string name="schedule_action_missing">Action missing</string>
+    <string name="schedule_missed_title">Missed runs</string>
+    <string name="schedule_missed_subtitle">%1$s — did not run on %2$s</string>
+    <string name="schedule_missed_more">%1$d more</string>
+    <string name="schedule_section_title">Schedules and timers</string>
+    <string name="schedule_create">Schedule</string>
+    <string name="schedule_create_hint">Pick the days and the time this target switches.</string>
+    <string name="timer_action">Turn off in...</string>
+    <string name="timer_minutes">%1$d min</string>
+    <string name="timer_custom_label">Minutes</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_running">Off in %1$d min</string>
+    <string name="timer_none">No timer running</string>
+    <string name="timer_cancel">Cancel timer</string>
+    <string name="timer_active_title">Running timers</string>
+    <string name="error_save_schedule">Could not save the schedule: %1$s</string>
+    <string name="error_delete_schedule">Could not delete the schedule: %1$s</string>
+    <string name="error_timer">Could not set the timer: %1$s</string>
+
+    <!-- Weekday chips (Monday first, ISO-8601 like Schedule.days) -->
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="day_sun">Sun</string>
     <!-- Bulb details (#28) -->
     <string name="bulb_details">Bulb details</string>
     <string name="details_state">Status</string>

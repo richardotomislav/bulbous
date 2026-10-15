@@ -15,7 +15,11 @@ import com.rtapps.bulbous.model.Effect
 import com.rtapps.bulbous.model.EffectSpeed
 import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.RunningEffect
+import com.rtapps.bulbous.model.Schedule
+import com.rtapps.bulbous.model.SkippedRun
+import com.rtapps.bulbous.model.Timer
 import com.rtapps.bulbous.model.aggregateBulb
+import com.rtapps.bulbous.model.missedRunsOf
 import com.rtapps.bulbous.model.toSceneParams
 import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.model.WizConstants
@@ -403,6 +407,51 @@ class BulbViewModel(
         }
     }
 
+    // ── Schedules and Timers (#25) ──────────────────────────────────────────────────────────
+    // Delegated to ScheduleController for the same reason home/room CRUD is: the ViewModel keeps
+    // the public surface, the collaborator keeps the logic. Firing is the Android engine's (#26).
+
+    private val scheduleController = ScheduleController(
+        repository = repository,
+        scope = viewModelScope,
+        onError = { _lastError.value = it }
+    )
+
+    /** Schedules in storage order, as the Programaciones list shows them (disabled ones included). */
+    val schedules: StateFlow<List<Schedule>> = repository.settings
+        .map { it.schedules }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Timers that are still armed, soonest first — what the Control screen's timer state shows. */
+    val timers: StateFlow<List<Timer>> = repository.settings
+        .map { it.timers }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /**
+     * Missed Schedule runs for the in-app report, as the evaluating engine published them (see
+     * [BulbRepository.skippedScheduleRuns]) — already narrowed to [SkipReason.MISSED] entries.
+     * Never re-evaluated here: the report must not contradict the engine that applied the runs.
+     */
+    val missedRuns: StateFlow<List<SkippedRun>> = repository.skippedScheduleRuns
+        .map { missedRunsOf(it) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** A free id for a new Schedule — see [ScheduleController.newScheduleId]. */
+    fun newScheduleId(): String = scheduleController.newScheduleId()
+
+    /** Creates or edits a Schedule. */
+    fun saveSchedule(schedule: Schedule) = scheduleController.saveSchedule(schedule)
+
+    /** Turns a Schedule on or off without deleting it. */
+    fun setScheduleEnabled(scheduleId: String, enabled: Boolean) =
+        scheduleController.setScheduleEnabled(scheduleId, enabled)
+
+    fun deleteSchedule(scheduleId: String) = scheduleController.deleteSchedule(scheduleId)
+
+    /** Arms "turn off in [minutes]" for [target] (Bulb MAC or Room id). */
+    fun startTimer(target: String, minutes: Int) = scheduleController.startTimer(target, minutes)
+
+    fun cancelTimer(timerId: String) = scheduleController.cancelTimer(timerId)
     // ── Bulb details (#28) ───────────────────────────────────────────────────────────────────
     // Thin pass-throughs: the sheet owns its own loading/progress state, so these stay suspend.
 

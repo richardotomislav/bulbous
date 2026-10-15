@@ -70,7 +70,8 @@ private const val AppVersion = "1.0.0"
 fun SettingsScreen(
     viewModel: BulbViewModel,
     themeViewModel: ThemeViewModel,
-    bottomContentPadding: Dp = Spacing.None
+    bottomContentPadding: Dp = Spacing.None,
+    onOpenSchedules: () -> Unit
 ) {
     val settings by viewModel.repository.settings.collectAsState()
     val hiddenBulbs by viewModel.hiddenBulbs.collectAsState()
@@ -192,6 +193,27 @@ fun SettingsScreen(
                         }
                     }
 
+                    // Android-only (ADR-0002): the platform flag is the single source of that
+                    // decision, so desktop shows no row into a surface whose rules cannot run.
+                    if (scheduleSurfaceAvailable()) item {
+                        SettingsSection(title = stringResource(Res.string.schedules)) {
+                            SettingsRow(
+                                title = stringResource(Res.string.schedules),
+                                subtitle = stringResource(Res.string.schedules_description),
+                                trailing = {
+                                    TextButton(
+                                        onClick = {
+                                            haptic.clickFeedback()
+                                            onOpenSchedules()
+                                        }
+                                    ) {
+                                        Text(stringResource(Res.string.schedule_open))
+                                    }
+                                }
+                            )
+                        }
+                    }
+
                     // Android-only (ADR-0002): the desktop posts none of the app's two notices, so
                     // the section is absent there rather than shown as something that cannot work.
                     // The row's state comes from the platform (a runtime permission on 13+, the
@@ -218,7 +240,6 @@ fun SettingsScreen(
                             )
                         }
                     }
-
                     item {
                         SettingsSection(title = stringResource(Res.string.hidden_bulbs)) {
                             SettingsParagraph(stringResource(Res.string.hidden_bulbs_description))

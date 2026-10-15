@@ -55,6 +55,8 @@ import com.rtapps.bulbous.ui.screens.BulbControlScreen
 import com.rtapps.bulbous.ui.screens.LucesScreen
 import com.rtapps.bulbous.ui.screens.LucesSelectionState
 import com.rtapps.bulbous.ui.screens.ManageScreen
+import com.rtapps.bulbous.ui.screens.ScheduleEditorScreen
+import com.rtapps.bulbous.ui.screens.SchedulesScreen
 import com.rtapps.bulbous.ui.screens.SettingsScreen
 import com.rtapps.bulbous.ui.theme.LocalReduceMotion
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -198,7 +200,8 @@ private fun SharedTransitionScope.AppShellContent(
                     ShellTab.Ajustes -> SettingsScreen(
                         viewModel = viewModel,
                         themeViewModel = themeViewModel,
-                        bottomContentPadding = ShellBarClearance
+                        bottomContentPadding = ShellBarClearance,
+                        onOpenSchedules = { nav.push(ShellRoute.Schedules) }
                     )
                 }
 
@@ -210,12 +213,33 @@ private fun SharedTransitionScope.AppShellContent(
                         onBack = {
                             viewModel.selectBulb(null)
                             nav.popIfCurrent(route)
+                        },
+                        onSchedule = { target ->
+                            nav.push(ShellRoute.ScheduleEditor(schedule = null, target = target))
                         }
                     )
 
                     is ShellRoute.Manage -> ManageScreen(
                         viewModel = viewModel,
                         startSection = route.section,
+                        onBack = { nav.popIfCurrent(route) }
+                    )
+
+                    is ShellRoute.Schedules -> SchedulesScreen(
+                        viewModel = viewModel,
+                        onBack = { nav.popIfCurrent(route) },
+                        onNewSchedule = {
+                            nav.push(ShellRoute.ScheduleEditor(schedule = null, target = null))
+                        },
+                        onEditSchedule = { schedule ->
+                            nav.push(ShellRoute.ScheduleEditor(schedule = schedule, target = null))
+                        }
+                    )
+
+                    is ShellRoute.ScheduleEditor -> ScheduleEditorScreen(
+                        viewModel = viewModel,
+                        schedule = route.schedule,
+                        initialTarget = route.target,
                         onBack = { nav.popIfCurrent(route) }
                     )
                 }

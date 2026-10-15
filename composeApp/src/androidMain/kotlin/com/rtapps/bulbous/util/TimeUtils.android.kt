@@ -10,3 +10,8 @@ actual fun localZoneOffsetMillisAt(epochMillis: Long): Int =
 
 
 
+
+actual fun localStampOf(epochMillis: Long): LocalStamp {
+    val local = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
+    return LocalStamp(local.dayOfWeek.value, local.hour, local.minute)
+}

@@ -369,6 +369,55 @@
     <string name="color_wheel_saturation_up">Aumentar la saturación</string>
     <string name="color_wheel_saturation_down">Reducir la saturación</string>
 
+    <!-- Schedules and timers (#25, ADR-0002: app-side rules, Android only) -->
+    <string name="schedules">Programaciones</string>
+    <string name="schedules_description">Reglas que encienden o apagan una bombilla o sala a los días y horas que elijas.</string>
+    <string name="schedule_open">Abrir</string>
+    <string name="schedule_new">Nueva programación</string>
+    <string name="no_schedules">Todavía no hay programaciones.</string>
+    <string name="schedule_edit">Editar programación</string>
+    <string name="schedule_target">Aplica a</string>
+    <string name="schedule_days">Días</string>
+    <string name="schedule_time">Hora</string>
+    <string name="schedule_action">Acción</string>
+    <string name="schedule_needs_phone">Una programación solo se ejecuta con la app abierta en este teléfono. Si el teléfono está apagado o la app cerrada, la ejecución se pierde y no se recupera.</string>
+    <string name="schedule_no_targets">Todavía no hay bombillas ni salas en este hogar.</string>
+    <string name="schedule_delete_confirm">¿Eliminar "%1$s"? La programación dejará de ejecutarse.</string>
+    <string name="delete_schedule">Eliminar programación</string>
+    <string name="schedule_row_subtitle">%1$s · %2$s</string>
+    <string name="schedule_row_disabled">%1$s · %2$s — desactivada</string>
+    <string name="schedule_no_days">Sin días elegidos: no se ejecuta</string>
+    <string name="schedule_flag_scene_gone">La escena ya no existe: no se ejecuta</string>
+    <string name="schedule_flag_mode_gone">El modo de luz ya no existe: no se ejecuta</string>
+    <string name="schedule_flag_target_gone">El destino ya no existe: no se ejecuta</string>
+    <string name="schedule_flag_target_other_home">El destino está en otro hogar: se ejecuta allí</string>
+    <string name="schedule_action_missing">Acción no disponible</string>
+    <string name="schedule_missed_title">Ejecuciones perdidas</string>
+    <string name="schedule_missed_subtitle">%1$s — no se ejecutó el %2$s</string>
+    <string name="schedule_missed_more">%1$d más</string>
+    <string name="schedule_section_title">Programaciones y temporizadores</string>
+    <string name="schedule_create">Programar</string>
+    <string name="schedule_create_hint">Elige los días y la hora a la que se cambia este destino.</string>
+    <string name="timer_action">Apagar en...</string>
+    <string name="timer_minutes">%1$d min</string>
+    <string name="timer_custom_label">Minutos</string>
+    <string name="timer_start">Iniciar</string>
+    <string name="timer_running">Se apaga en %1$d min</string>
+    <string name="timer_none">Ningún temporizador activo</string>
+    <string name="timer_cancel">Cancelar temporizador</string>
+    <string name="timer_active_title">Temporizadores activos</string>
+    <string name="error_save_schedule">No se pudo guardar la programación: %1$s</string>
+    <string name="error_delete_schedule">No se pudo eliminar la programación: %1$s</string>
+    <string name="error_timer">No se pudo poner el temporizador: %1$s</string>
+
+    <!-- Weekday chips (Monday first, ISO-8601 like Schedule.days) -->
+    <string name="day_mon">Lun</string>
+    <string name="day_tue">Mar</string>
+    <string name="day_wed">Mié</string>
+    <string name="day_thu">Jue</string>
+    <string name="day_fri">Vie</string>
+    <string name="day_sat">Sáb</string>
+    <string name="day_sun">Dom</string>
     <!-- Bulb details (#28) -->
     <string name="bulb_details">Detalles de la bombilla</string>
     <string name="details_state">Estado</string>
