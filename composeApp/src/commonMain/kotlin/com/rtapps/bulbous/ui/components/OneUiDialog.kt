@@ -2,7 +2,6 @@ package com.rtapps.bulbous.ui.components
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -11,7 +10,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -88,7 +86,6 @@ private fun OneUiDialogSurface(
     isGlassmorphismEnabled: Boolean
 ) {
     Dialog(onDismissRequest = onDismissRequest) {
-        val isDark = isSystemInDarkTheme()
         val hazeState = LocalHazeState.current
 
         // Translucent surface tint the blur (or the flat fallback) sits under.
@@ -136,14 +133,14 @@ private fun OneUiDialogSurface(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
-                        color = if (isDark) Color.White else Color.Black
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(Spacing.MD))
                     content()
                 }
 
                 // Separator before action buttons
-                HorizontalDivider(color = if (isDark) Color(0x14FFFFFF) else Color(0x14000000))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
 
                 // Button Row (56dp height)
                 Row(
@@ -163,7 +160,7 @@ private fun OneUiDialogSurface(
                         }
                         // Vertical divider
                         VerticalDivider(
-                            color = if (isDark) Color(0x14FFFFFF) else Color(0x14000000),
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
                             modifier = Modifier
                                 .fillMaxHeight()
                                 .width(1.dp)

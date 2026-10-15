@@ -2,6 +2,7 @@ package com.rtapps.bulbous.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.MotionScheme
 import androidx.compose.material3.Typography
@@ -88,7 +89,12 @@ fun BulbousTheme(
 
     CompositionLocalProvider(
         LocalExtendedColors provides extendedColors,
-        LocalReduceMotion provides reduceMotion
+        LocalReduceMotion provides reduceMotion,
+        // A `Surface` is what normally publishes an ambient text color, and the app's root is a
+        // bare Box. Without this, a `Text` that forgets its `color` falls back to Compose's
+        // Color.Black and vanishes on a dark background — the Control screen's section titles did
+        // exactly that. Screens and components that are Surfaces keep their own contentColor.
+        LocalContentColor provides colorScheme.onBackground
     ) {
         MaterialExpressiveTheme(
             colorScheme = colorScheme,

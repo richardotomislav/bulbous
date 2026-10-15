@@ -155,8 +155,22 @@ private fun SharedTransitionScope.AppShellContent(
             transitionSpec = {
                 val pushing = initialState is ShellDestination.Tab && targetState is ShellDestination.Pushed
                 val popping = initialState is ShellDestination.Pushed && targetState is ShellDestination.Tab
+                val tabSwap = initialState is ShellDestination.Tab && targetState is ShellDestination.Tab
                 when {
                     reduceMotion -> fadeIn(tween(120)) togetherWith fadeOut(tween(90))
+                    // M3 shared-axis X: both tabs travel together, so a tab change reads as
+                    // movement. A cross-fade in place was reported as "no animation" — nothing
+                    // moves, so there is nothing for the eye to follow.
+                    tabSwap -> {
+                        val forward = (targetState as ShellDestination.Tab).tab.ordinal >
+                            (initialState as ShellDestination.Tab).tab.ordinal
+                        val shift = if (forward) 1 else -1
+                        (
+                            slideInHorizontally(slide) { shift * it / 3 } + fadeIn(fade)
+                            ) togetherWith (
+                            slideOutHorizontally(slide) { -shift * it / 3 } + fadeOut(fade)
+                            )
+                    }
                     pushing -> (
                         slideInHorizontally(slide) { it / 4 } +
                             fadeIn(fade) +
