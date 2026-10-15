@@ -1,0 +1,15 @@
+<resources>
+    <!--
+      Theme for the Quick Settings tile picker only. The tile runs in SystemUI, so its picker is
+      a platform AlertDialog (the app's own dialogs are Compose and a TileService cannot host
+      them) and its look has to come from here: the platform default it used before
+      (Theme_DeviceDefault_Dialog_Alert) rendered as a grey dialog unrelated to the app, while
+      this inherits the light Material base the app itself uses
+      (@android:style/Theme.Material.Light.NoActionBar in AndroidManifest.xml) and the Material 3
+      baseline primary the Compose theme's lightColorScheme() uses, so the selection ripple
+      matches the rest of the app.
+    -->
+    <style name="Theme.Bulbous.Dialog" parent="@android:style/Theme.Material.Light.Dialog.Alert">
+        <item name="android:colorAccent">#6750A4</item>
+    </style>
+</resources>

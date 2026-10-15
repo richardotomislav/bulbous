@@ -4,11 +4,8 @@
     <string name="widget_description">Control bulbs and rooms from the home screen</string>
     <string name="widget_loading">Loading...</string>
     <string name="bulb_off">Off</string>
-    <string name="no_bulbs_discovered">No bulbs discovered</string>
     <string name="bulbs_on_off">%1$d/%2$d on</string>
     <string name="tile_label">Bulbous</string>
-    <string name="tile_all_on">All bulbs on</string>
-    <string name="tile_all_off">All bulbs off</string>
     <string name="no_bulbs_found">No bulbs found</string>
     <string name="tap_to_scan">Tap to scan</string>
     <string name="toast_logs_exported">Logs exported successfully</string>
@@ -37,4 +34,10 @@
     <string name="widget_a11y_entity_on">%1$s, on, %2$d%%</string>
     <string name="widget_a11y_entity_off">%1$s, off</string>
     <string name="widget_a11y_scan_now">No bulbs found. Tap to scan.</string>
+    <!-- Quick Settings tile status line. Kept short on purpose: the shade truncates a tile
+         subtitle well before 20 characters (a real device cut "Todas las bombillas encendidas"
+         down to "...is las bombillas e"), so the tile never reuses the long UI strings. -->
+    <string name="tile_status_all_on">All on</string>
+    <string name="tile_status_all_off">All off</string>
+    <string name="tile_status_no_bulbs">No bulbs</string>
 </resources>

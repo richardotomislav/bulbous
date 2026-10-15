@@ -25,10 +25,17 @@ This is the list of things a human must check on real hardware before the surfac
 - [ ] Several entities: tapping opens the picker — "all bulbs" first, then each Room, then each
       bulb — and each entry toggles exactly what it names; Cancel closes without side effects.
 - [ ] No visible entity: tapping triggers a discovery scan instead of doing nothing dead.
-- [ ] Tile state and status line match the visible, active-home set: all-on => active + "all on",
-      mixed => active + "on/total", all-off => inactive + "all off", none => inactive +
-      "no bulbs discovered".
+- [ ] Tile state and status line match the visible, active-home set: all-on => active + "Todas
+      encendidas" (EN "All on"), mixed => active + "on/total", all-off => inactive + "Todas
+      apagadas" (EN "All off"), none => inactive + "Sin bombillas" (EN "No bulbs") — and the
+      status line is never cut off mid-word at a real tile width.
+- [ ] The tile icon follows the state: filled bulb while any visible bulb is on, outline while
+      all are off (no black blob, no launcher icon).
+- [ ] The picker (several entities) uses the app's light dialog, not the grey platform default,
+      and its first entry reads "all bulbs (on)" only when every visible bulb is on.
 - [ ] Hidden bulb: not counted in that status line and not listed in the picker.
+- [ ] Pick the picker entry of a bulb, then hide it (or switch Home) before the tap lands: the
+      tap fails visibly instead of commanding a bulb no surface shows.
 - [ ] Room entry toggles the whole Room and the tile status follows.
 - [ ] On the lock screen (`isLocked`): tapping still toggles (all-visible fallback) without
       showing the dialog, and nothing crashes.

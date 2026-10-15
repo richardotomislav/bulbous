@@ -168,6 +168,65 @@ class BulbActionsFacadeTest {
         assertEquals(true, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.state)
     }
 
+    @Test
+    fun `toggleEntity refuses a snapshot of a bulb hidden since it was taken`() = runFacadeTest { fixture ->
+        val bulb = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        // The tile dialog / widget row took its snapshot here; the bulb is hidden before the tap
+        // lands, which must not reach the protocol.
+        fixture.repository.setBulbHidden(bulb.mac, true)
+        runCurrent()
+
+        val result = fixture.facade.toggleEntity(bulb.mac)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertTrue(fixture.protocol.turnOnCalls.isEmpty(), "no turn-on traffic for a hidden bulb")
+        assertTrue(fixture.protocol.turnOffCalls.isEmpty(), "no turn-off traffic for a hidden bulb")
+        assertEquals(false, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.state)
+    }
+
+    @Test
+    fun `toggleEntity refuses a snapshot from a home that is no longer active`() = runFacadeTest { fixture ->
+        val otherHomeBulb = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", homeId = "other-home")
+        fixture.repository.addBulb(otherHomeBulb)
+        runCurrent()
+
+        val result = fixture.facade.toggleEntity(otherHomeBulb.mac)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertTrue(fixture.protocol.turnOnCalls.isEmpty())
+        assertTrue(fixture.protocol.turnOffCalls.isEmpty())
+    }
+
+    // ── Rooms with no members are not offered ─────────────────────────
+
+    @Test
+    fun `visibleEntities excludes a Room left with no members`() = runFacadeTest { fixture ->
+        val bulb = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1")
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf(bulb.mac))
+        fixture.repository.createRoom(name = "Comedor", bulbMacs = emptyList())
+        runCurrent()
+        val rooms = fixture.repository.settings.value.rooms
+        val cocinaId = rooms.first { it.name == "Cocina" }.id
+        val comedorId = rooms.first { it.name == "Comedor" }.id
+
+        val entities = fixture.facade.visibleEntitiesNow()
+
+        assertTrue(entities.any { it.mac == cocinaId }, "a Room with members stays listed")
+        assertFalse(entities.any { it.mac == comedorId }, "a member-less Room has nothing to command")
+        assertTrue(entities.any { it.mac == bulb.mac })
+
+        // ...and it comes back the moment it has a member again.
+        fixture.repository.assignBulbsToRoom(comedorId, listOf(bulb.mac))
+        runCurrent()
+        assertTrue(fixture.facade.visibleEntitiesNow().any { it.mac == comedorId })
+    }
+
     // ── awaitReady ──────────────────────────────────────────────────────
 
     @Test

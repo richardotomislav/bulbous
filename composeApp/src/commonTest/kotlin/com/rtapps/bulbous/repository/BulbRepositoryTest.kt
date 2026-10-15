@@ -1373,4 +1373,103 @@ class BulbRepositoryTest {
             assertEquals(listOf("AABBCCDDEEFF"), persistence.loadAllBulbs().getOrThrow().map { it.mac })
         }
     }
+
+    // ── refresh/discovery merge keeps user-owned fields ──────────────
+
+    /** A bulb whose every user-owned field differs from the defaults a protocol read produces. */
+    private fun userOwnedBulb() = testBulb(mac = "AABBCCDDEEFF", ip = "192.168.1.10", isHidden = true)
+        .copy(alias = "Cocina", homeId = "home-2", iconType = BulbIconType.DESK, moduleName = "ESP01_SHRGB_03")
+
+    /** Asserts the user-owned fields of [stored] survived the merge into [actual]. */
+    private fun assertUserFieldsKept(stored: WizBulb, actual: WizBulb) {
+        assertEquals(true, actual.isHidden, "a hidden bulb must stay hidden")
+        assertEquals(stored.alias, actual.alias)
+        assertEquals(stored.homeId, actual.homeId)
+        assertEquals(stored.iconType, actual.iconType)
+    }
+
+    @Test
+    fun `refreshBulb keeps hidden state and user-owned fields of the stored bulb`() = runRepositoryTest { fixture ->
+        val stored = userOwnedBulb()
+        fixture.protocol.refreshableByMac[stored.mac] = stored.copy(isOnline = true)
+        fixture.repository.addBulb(stored)
+        runCurrent()
+
+        // What the bulb answers with: every user-owned field at its default.
+        fixture.protocol.refreshableByMac[stored.mac] = WizBulb(
+            ip = "192.168.1.99",
+            mac = stored.mac,
+            state = true,
+            dimming = 55,
+            moduleName = "ESP01_SHRGB_03"
+        )
+        val result = fixture.repository.refreshBulb(stored.mac)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val refreshed = fixture.repository.bulbs.value.first { it.mac == stored.mac }
+        assertUserFieldsKept(stored, refreshed)
+        // ...while the protocol-owned readings are the fresh ones.
+        assertEquals("192.168.1.99", refreshed.ip)
+        assertEquals(true, refreshed.state)
+        assertEquals(55, refreshed.dimming)
+    }
+
+    @Test
+    fun `refreshBulb keeps a known capability the read does not report`() = runRepositoryTest { fixture ->
+        val stored = userOwnedBulb().copy(hasRgb = true, cctRange = listOf(2200, 2700, 6500))
+        fixture.protocol.refreshableByMac[stored.mac] = stored.copy(isOnline = true)
+        fixture.repository.addBulb(stored)
+        runCurrent()
+
+        fixture.protocol.refreshableByMac[stored.mac] =
+            WizBulb(ip = stored.ip, mac = stored.mac, state = true, moduleName = "ESP01_SHRGB_03")
+        fixture.repository.refreshBulb(stored.mac)
+        runCurrent()
+
+        val refreshed = fixture.repository.bulbs.value.first { it.mac == stored.mac }
+        assertEquals(true, refreshed.hasRgb)
+        assertEquals(listOf(2200, 2700, 6500), refreshed.cctRange)
+    }
+
+    @Test
+    fun `discoverBulbs keeps hidden state and user-owned fields of a known bulb`() = runRepositoryTest { fixture ->
+        val stored = userOwnedBulb()
+        fixture.protocol.refreshableByMac[stored.mac] = stored.copy(isOnline = true)
+        fixture.repository.addBulb(stored)
+        runCurrent()
+
+        // The same bulb found on the network, user-owned fields back at their defaults.
+        fixture.protocol.discoveredBulbs = listOf(
+            WizBulb(ip = "192.168.1.77", mac = stored.mac, state = true, dimming = 30, moduleName = "ESP01_SHRGB_03")
+        )
+        val result = fixture.repository.discoverBulbs()
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val discovered = fixture.repository.bulbs.value.first { it.mac == stored.mac }
+        assertUserFieldsKept(stored, discovered)
+        assertEquals("192.168.1.77", discovered.ip)
+        assertEquals(true, discovered.state)
+        assertEquals(30, discovered.dimming)
+    }
+
+    @Test
+    fun `discoverBulbs keeps hidden state through the capability refresh fan-out`() = runRepositoryTest { fixture ->
+        val stored = userOwnedBulb().copy(moduleName = null)
+        fixture.protocol.refreshableByMac[stored.mac] = stored.copy(isOnline = true)
+        fixture.repository.addBulb(stored)
+        runCurrent()
+        fixture.protocol.refreshCapabilityRequests.clear()
+
+        // moduleName unknown -> discovery follows up with a capability refresh, which must also
+        // not resurrect the hidden bulb.
+        fixture.protocol.discoveredBulbs = listOf(WizBulb(ip = "192.168.1.77", mac = stored.mac, state = true))
+        fixture.repository.discoverBulbs()
+        runCurrent()
+
+        assertTrue(fixture.protocol.refreshCapabilityRequests.any { it.first == stored.mac })
+        val discovered = fixture.repository.bulbs.value.first { it.mac == stored.mac }
+        assertUserFieldsKept(stored, discovered)
+    }
 }

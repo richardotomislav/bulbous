@@ -51,17 +51,9 @@ class BulbRefresher(
             if (result.isSuccess) {
                 val refreshedBulb = result.getOrThrow()
                 logger.d("BulbRefresher", "Successfully refreshed bulb $mac | State: ${refreshedBulb.state}")
-                // Preserve the alias, homeId, iconType, capabilities, and mark as online
-                val finalBulb = refreshedBulb.copy(
-                    alias = oldBulb.alias,
-                    homeId = oldBulb.homeId,
-                    iconType = oldBulb.iconType,
-                    isOnline = true,
-                    hasRgb = refreshedBulb.hasRgb ?: oldBulb.hasRgb,
-                    hasTemp = refreshedBulb.hasTemp ?: oldBulb.hasTemp,
-                    cctRange = refreshedBulb.cctRange ?: oldBulb.cctRange,
-                    moduleName = refreshedBulb.moduleName ?: oldBulb.moduleName
-                )
+                // User-owned fields (alias/home/icon/visibility) and known capabilities survive
+                // the read; see the shared merge definition.
+                val finalBulb = oldBulb.refreshedFrom(refreshedBulb)
                 // Skip the update entirely when nothing changed: no StateFlow emission means
                 // no debounced persistence write on quiet periodic-refresh cycles.
                 if (finalBulb != oldBulb) {

@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.tile
 
 import android.app.AlertDialog
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
@@ -81,10 +82,7 @@ class BulbousTileService : TileService(), KoinComponent {
 
             if (isLocked) {
                 // Locked screen fallback: toggle all physical bulbs directly
-                withContext(Dispatchers.IO) {
-                    facade.toggleAllVisible()
-                }
-                refreshTileState()
+                publishActionResult(withContext(Dispatchers.IO) { facade.toggleAllVisible() })
                 return@launch
             }
 
@@ -92,10 +90,7 @@ class BulbousTileService : TileService(), KoinComponent {
             if (totalControllableEntities == 1) {
                 // Only 1 entity exists: toggle it directly without showing dialog
                 val singleEntity = rooms.firstOrNull() ?: physicalBulbs.first()
-                withContext(Dispatchers.IO) {
-                    facade.toggleEntity(singleEntity.mac)
-                }
-                refreshTileState()
+                publishActionResult(withContext(Dispatchers.IO) { facade.toggleEntity(singleEntity.mac) })
             } else if (totalControllableEntities > 1) {
                 // Multiple entities: show dialog
                 showControlDialog(rooms, physicalBulbs)
@@ -110,14 +105,16 @@ class BulbousTileService : TileService(), KoinComponent {
     }
 
     private fun showControlDialog(rooms: List<com.rtapps.bulbous.model.WizBulb>, bulbs: List<com.rtapps.bulbous.model.WizBulb>) {
-        val builder = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        val builder = AlertDialog.Builder(this, R.style.Theme_Bulbous_Dialog)
         builder.setTitle(getString(R.string.tile_dialog_title))
 
         val items = mutableListOf<String>()
         val actions = mutableListOf<suspend () -> Result<Unit>>()
 
-        // All Bulbs option
-        val allOn = bulbs.any { it.state }
+        // All Bulbs option. The label reads the rule the action follows
+        // (GlobalActionExecutor.toggleAll turns everything off only when everything is already
+        // on) — `any { it.state }` labelled a mixed set as "All Bulbs (On)".
+        val allOn = bulbs.isNotEmpty() && bulbs.all { it.state }
         items.add(getString(if (allOn) R.string.tile_dialog_all_bulbs_on else R.string.tile_dialog_all_bulbs_off))
         actions.add { facade.toggleAllVisible() }
 
@@ -138,11 +135,7 @@ class BulbousTileService : TileService(), KoinComponent {
         builder.setItems(items.toTypedArray()) { dialog, which ->
             serviceScope.launch {
                 try {
-                    val result = actions[which]()
-                    if (result.isFailure) {
-                        updateTileWithFailure(result.exceptionOrNull()?.message ?: getString(R.string.tile_action_failed))
-                    }
-                    refreshTileState()
+                    publishActionResult(actions[which]())
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
                     updateTileWithFailure(e.message ?: getString(R.string.tile_action_failed))
@@ -159,8 +152,21 @@ class BulbousTileService : TileService(), KoinComponent {
         showDialog(dialog)
     }
 
-    private fun updateTileWithFailure(message: String) {
-        val tile = qsTile ?: return
+    /**
+     * Publishes the outcome of a tile action: the refreshed state first, then the failure message
+     * (if any) so it is not overwritten by that refresh. Every path that acts on the repository —
+     * locked, single-entity and picker — goes through here, so a failure is never silently dropped.
+     */
+    private suspend fun publishActionResult(result: Result<Unit>) {
+        refreshTileState()
+        if (result.isFailure) {
+            updateTileWithFailure(result.exceptionOrNull()?.message ?: getString(R.string.tile_action_failed))
+        }
+    }
+
+    /** `qsTile` is a UI object: like every other tile write, this runs on the main thread. */
+    private suspend fun updateTileWithFailure(message: String) = withContext(Dispatchers.Main) {
+        val tile = qsTile ?: return@withContext
         tile.describeStatus(message)
         tile.updateTile()
     }
@@ -200,6 +206,7 @@ class BulbousTileService : TileService(), KoinComponent {
         if (!repository.isInitialized.value) {
             tile.label = getString(R.string.tile_label)
             tile.state = Tile.STATE_INACTIVE
+            tile.icon = Icon.createWithResource(this, R.drawable.ic_bulb_outline)
             tile.describeStatus(getString(R.string.tile_loading))
             tile.updateTile()
             return
@@ -211,18 +218,25 @@ class BulbousTileService : TileService(), KoinComponent {
 
         if (physicalBulbs.isEmpty()) {
             tile.state = Tile.STATE_INACTIVE
-            tile.describeStatus(getString(R.string.no_bulbs_discovered))
+            tile.icon = Icon.createWithResource(this, R.drawable.ic_bulb_outline)
+            tile.describeStatus(getString(R.string.tile_status_no_bulbs))
         } else {
             val onCount = physicalBulbs.count { it.state }
             val totalCount = physicalBulbs.size
-            
+            val anyOn = onCount > 0
+
             // If any bulb is on, the tile is considered active
-            tile.state = if (onCount > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            tile.state = if (anyOn) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
+            // Without this the shade falls back to the launcher mipmap, which renders as a blob.
+            tile.icon = Icon.createWithResource(
+                this,
+                if (anyOn) R.drawable.ic_bulb else R.drawable.ic_bulb_outline
+            )
 
             tile.describeStatus(
                 when {
-                    onCount == totalCount -> getString(R.string.tile_all_on)
-                    onCount == 0 -> getString(R.string.tile_all_off)
+                    onCount == totalCount -> getString(R.string.tile_status_all_on)
+                    onCount == 0 -> getString(R.string.tile_status_all_off)
                     else -> getString(R.string.bulbs_on_off, onCount, totalCount)
                 }
             )
