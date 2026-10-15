@@ -24,17 +24,18 @@
     <string name="tile_action_failed">Action failed</string>
     <string name="state_on">On</string>
     <string name="state_off">Off</string>
-    <string name="controls_bulb_room_subtitle">Room</string>
     <string name="controls_room_on_subtitle">Room | On (%1$d%%)</string>
     <string name="controls_room_off_subtitle">Room | Off</string>
     <string name="controls_bulb_on_subtitle">On | %1$d%%</string>
-    <string name="controls_action_turn_on">Turn on</string>
-    <string name="controls_action_turn_off">Turn off</string>
     <string name="widget_room_suffix">%1$s (Room)</string>
     <string name="widget_room_state_on">Room | On</string>
     <string name="widget_room_state_off">Room | Off</string>
     <string name="widget_a11y_open_app">Open Bulbous</string>
-    <string name="widget_a11y_entity_on">%1$s, on, %2$d%%</string>
-    <string name="widget_a11y_entity_off">%1$s, off</string>
     <string name="widget_a11y_scan_now">No bulbs found. Tap to scan.</string>
+
+    <!-- Appended block (surface fixes): keep new keys contiguous at the end. -->
+    <string name="bulb_offline">Offline</string>
+    <string name="action_turn_on">Turn on</string>
+    <string name="action_turn_off">Turn off</string>
+    <string name="widget_a11y_entity">%1$s, %2$s. %3$s</string>
 </resources>

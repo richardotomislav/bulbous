@@ -12,4 +12,6 @@ They must not come back. Referenced from [AGENTS.md](../AGENTS.md) §7.
 | Coroutine leaks | Scopes never cancelled | `close()` propagation across repository/persistence/protocol; per-subscription jobs cancelled in Controls service |
 | ColorWheel drag jank | ~1480 HSV computations per drag frame | Rasterized once per size via `drawWithCache` + `ImageBitmap` |
 | Stale platform surfaces | Reading repository before init | `awaitReady()` gate in tile/controls/widget |
+| Widget lagging every other surface | Subscribing to `repository.bulbs` only, and a `hasWidgets()` check that could kill the subscription for the process lifetime | `WidgetUpdater` subscribes to the facade's visible set (covers settings/home/order) and re-arms on failure |
+| Widget rows cut off at the widget's edge | Fixed row counts from width/height thresholds instead of the size the launcher supplied | `widgetLayoutPlan` renders only whole rows (`WidgetLayoutPlanTest`) |
 | Localized frames render `%s` | CMP substitutes only positional placeholders (`%1$s`) | `ResourceLintTest` fails on bare `%s`/`%d` in string resources |

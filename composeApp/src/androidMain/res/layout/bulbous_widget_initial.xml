@@ -4,21 +4,21 @@
     android:layout_height="match_parent"
     android:gravity="center"
     android:orientation="vertical"
-    android:background="@android:color/background_dark"
+    android:background="@color/widget_initial_background"
     android:padding="12dp">
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/widget_title"
-        android:textColor="@android:color/white"
+        android:textColor="@color/widget_initial_primary"
         android:textSize="14sp" />
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="@string/widget_loading"
-        android:textColor="#80FFFFFF"
+        android:textColor="@color/widget_initial_secondary"
         android:textSize="12sp" />
 
 </LinearLayout>

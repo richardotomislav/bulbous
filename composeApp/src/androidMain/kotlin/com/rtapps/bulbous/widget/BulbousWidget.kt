@@ -3,21 +3,33 @@ package com.rtapps.bulbous.widget
 
 import android.annotation.SuppressLint
 import android.content.Context
+import androidx.compose.material3.ColorScheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
 import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
 import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionRunCallback
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.DayNightColorProvider
 import androidx.glance.layout.Alignment
+import androidx.glance.layout.Alignment.Companion.CenterHorizontally
+import androidx.glance.layout.Alignment.Companion.CenterVertically
 import androidx.glance.layout.Box
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -26,88 +38,99 @@ import androidx.glance.layout.fillMaxSize
 import androidx.glance.layout.fillMaxWidth
 import androidx.glance.layout.height
 import androidx.glance.layout.padding
-import androidx.glance.layout.width
 import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.semantics.contentDescription
+import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextAlign
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import com.rtapps.bulbous.MainActivity
 import com.rtapps.bulbous.R
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
-import com.rtapps.bulbous.util.AppLogger
-import com.rtapps.bulbous.widget.RefreshAction
+import com.rtapps.bulbous.ui.theme.BulbousCardRadius
+import com.rtapps.bulbous.ui.theme.BulbousCompactRadius
+import com.rtapps.bulbous.ui.theme.BulbousLargeRadius
+import com.rtapps.bulbous.ui.theme.Spacing
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
-import androidx.compose.ui.unit.Dp
-import androidx.glance.LocalSize
-import androidx.glance.appwidget.SizeMode
-import androidx.glance.appwidget.lazy.GridCells
-import androidx.glance.appwidget.lazy.LazyColumn
-import androidx.glance.appwidget.lazy.LazyVerticalGrid
-import androidx.glance.appwidget.lazy.items
+// ── Colors ────────────────────────────────────────────────────────────────
+// The widget is an app surface on the home screen, so it paints the same M3 baseline schemes
+// BulbousTheme() installs instead of a private dark-only palette (the retired amber included).
+// Glance composes outside MaterialTheme, so both schemes are read as plain functions and paired
+// per mode: DayNightColorProvider picks the day or night role from the host's own configuration.
+private val LightScheme = lightColorScheme()
+private val DarkScheme = darkColorScheme()
 
-import androidx.glance.action.actionStartActivity
-import com.rtapps.bulbous.MainActivity
-import com.rtapps.bulbous.ui.theme.Spacing
-import androidx.glance.layout.Alignment.Companion.CenterVertically
-import androidx.glance.layout.Alignment.Companion.CenterHorizontally
-import androidx.glance.Image
-import androidx.glance.ImageProvider
-import androidx.glance.layout.ContentScale
-import androidx.glance.semantics.contentDescription
-import androidx.glance.semantics.semantics
+private fun themeColor(role: (ColorScheme) -> Color): ColorProvider =
+    DayNightColorProvider(day = role(LightScheme), night = role(DarkScheme))
 
-// ── Colors (dark-only for widget, matching app theme) ──────────────────
-// We use ColorProvider which can handle light/dark, but for now we match the app's dark aesthetic
-private val BgColor = ColorProvider(Color(0xFF161622))
-private val CardBgActive = ColorProvider(Color(0xFF33334D))
-private val CardBgInactive = ColorProvider(Color(0xFF1E1E2E))
-private val TextPrimary = ColorProvider(Color.White)
-private val TextSecondary = ColorProvider(Color(0xFF9999AA))
-private val AmberColor = ColorProvider(Color(0xFFFFC107))
+private val BgColor = themeColor { it.surface }
+private val CardBgOn = themeColor { it.primaryContainer }
+private val CardBgOff = themeColor { it.surfaceVariant }
+private val TextPrimary = themeColor { it.onSurface }
+private val TextSecondary = themeColor { it.onSurfaceVariant }
+private val AccentColor = themeColor { it.primary }
+
+/** Below this the widget is too narrow for the count and for full-size rows. */
+private val NarrowWidth = 120.dp
+
+/** Below this the widget is a single row of cells, so rows tighten up. */
+private val ShortHeight = 120.dp
 
 /**
  * Glance-based home screen widget for the active home's bulbs and rooms (visible set from
- * [BulbActionsFacade]).
- * Adaptive layout: Switches between List and Grid based on size.
- * Every tappable element carries an explicit content description for TalkBack.
+ * [BulbActionsFacade], in the active home's custom order like the Luces screen).
+ *
+ * The layout is planned from the size the launcher actually provided ([widgetLayoutPlan]), so it
+ * only ever renders whole rows - a half-visible row at the bottom edge was the device-confirmed
+ * bug. Every tappable element carries an explicit content description for TalkBack, and the name
+ * of every row and tile ellipsizes (Glance's own `Glance.AppWidget.Text` style).
  */
 class BulbousWidget : GlanceAppWidget(), KoinComponent {
 
     override val sizeMode: SizeMode = SizeMode.Exact
 
     private val facade: BulbActionsFacade by inject()
-    // isScanning isn't part of the facade's toggle/filter surface.
+    // isScanning/isInitialized and the active home's custom order aren't part of the facade's
+    // toggle/filter surface.
     private val repository: BulbRepository by inject()
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
+        // Cold start: until the repository has loaded the persisted bulbs the visible set is
+        // empty, which used to paint "No bulbs found / Tap to scan" over a home full of bulbs.
+        facade.awaitReady()
+        val settings = repository.settings.value
+        val customOrder = settings.homes
+            .find { it.id == settings.activeHomeId }
+            ?.customOrder
+            .orEmpty()
         val bulbs = facade.visibleEntitiesNow()
-        provideContent {
-            val isScanning = repository.isScanning.value
-            val size = LocalSize.current
 
+        provideContent {
+            val size = LocalSize.current
             GlanceTheme {
                 Box(
                     modifier = GlanceModifier
                         .fillMaxSize()
                         .background(BgColor)
-                        .cornerRadius(20.dp)
+                        .cornerRadius(BulbousCardRadius)
                 ) {
                     when {
-                        isScanning -> {
-                            ScanningWidgetContent(context)
-                        }
-                        bulbs.isEmpty() -> {
+                        !repository.isInitialized.value ->
+                            StatusWidgetContent(context, R.string.widget_loading)
+                        repository.isScanning.value ->
+                            StatusWidgetContent(context, R.string.scanning)
+                        bulbs.isEmpty() ->
                             ErrorWidgetContent(context)
-                        }
-                        else -> {
-                            BulbousWidgetContent(context, bulbs, size.width, size.height)
-                        }
+                        else ->
+                            BulbousWidgetContent(context, bulbs, customOrder, size.width, size.height)
                     }
                 }
             }
@@ -116,7 +139,7 @@ class BulbousWidget : GlanceAppWidget(), KoinComponent {
 }
 
 @Composable
-private fun ScanningWidgetContent(context: Context) {
+private fun StatusWidgetContent(context: Context, textRes: Int) {
     Column(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = Alignment.CenterVertically,
@@ -126,11 +149,11 @@ private fun ScanningWidgetContent(context: Context) {
             provider = ImageProvider(R.drawable.ic_bulb),
             contentDescription = null,
             modifier = GlanceModifier.size(32.dp),
-            colorFilter = androidx.glance.ColorFilter.tint(AmberColor)
+            colorFilter = androidx.glance.ColorFilter.tint(AccentColor)
         )
         Spacer(modifier = GlanceModifier.height(Spacing.XS))
         Text(
-            text = context.getString(R.string.scanning),
+            text = context.getString(textRes),
             style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
         )
     }
@@ -140,95 +163,116 @@ private fun ScanningWidgetContent(context: Context) {
 private fun BulbousWidgetContent(
     context: Context,
     bulbs: List<WizBulb>,
+    customOrder: List<String>,
     width: Dp,
     height: Dp
 ) {
-    val isNarrow = width < 120.dp
-    val isShort = height < 120.dp
-    
-    val sortedBulbs = bulbs.sortedWith(
-        compareBy<WizBulb> { !it.isRoom }
-            .thenBy { it.displayName }
-    )
+    val isNarrow = width < NarrowWidth
+    val isCompact = isNarrow || height < ShortHeight
+    val outerPadding = if (isNarrow) Spacing.XXS else Spacing.XS
+    val gap = Spacing.XXS
+    val plan = widgetLayoutPlan(width, height, outerPadding, gap)
+    // Only whole rows: everything past them would be cut off at the widget's edge.
+    val shown = bulbs.inUserOrder(customOrder).take(plan.rows * plan.columns)
 
-    Column(modifier = GlanceModifier.fillMaxSize().padding(if (isNarrow) Spacing.XXS else Spacing.XS)) {
-        // Compact Header - Clickable to open app
-        Row(
-            modifier = GlanceModifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.Tight, vertical = Spacing.XXS)
-                .clickable(actionStartActivity<MainActivity>())
-                .semantics { contentDescription = context.getString(R.string.widget_a11y_open_app) },
-            verticalAlignment = CenterVertically
-        ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_bulb),
-                contentDescription = null,
-                modifier = GlanceModifier.size(if (isNarrow) 14.dp else 18.dp),
-                colorFilter = androidx.glance.ColorFilter.tint(AmberColor)
-            )
-            Spacer(modifier = GlanceModifier.width(Spacing.XXS))
-            Text(
-                text = context.getString(R.string.app_name),
-                style = TextStyle(
-                    color = TextPrimary,
-                    fontSize = if (isNarrow) 12.sp else 14.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-            Spacer(modifier = GlanceModifier.defaultWeight())
-            if (!isNarrow) {
-                val physicalBulbs = bulbs.physical()
-                val onCount = physicalBulbs.count { it.state }
-                Text(
-                    text = context.getString(R.string.bulbs_on_off, onCount, physicalBulbs.size),
-                    style = TextStyle(
-                        color = TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-                )
-            }
+    Column(modifier = GlanceModifier.fillMaxSize().padding(outerPadding)) {
+        if (plan.showHeader) {
+            WidgetHeader(context, bulbs, showCount = !isNarrow)
+            Spacer(modifier = GlanceModifier.height(gap))
         }
-
-        Spacer(modifier = GlanceModifier.height(Spacing.XXS))
-
-        // Adaptive Content
-        val isWide = width > 220.dp
-        val isTall = height > 160.dp
-
-        Box(modifier = GlanceModifier.fillMaxSize()) {
-            if (isWide && !isTall) {
-                BulbGridContent(context, sortedBulbs, cells = 3)
-            } else if (isWide && isTall) {
-                BulbGridContent(context, sortedBulbs, cells = 2)
-            } else if (isNarrow && isShort) {
-                BulbListContent(context, sortedBulbs, isCompact = true)
-            } else {
-                BulbListContent(context, sortedBulbs, isCompact = false)
+        if (plan.columns > 1) {
+            TileRows(context, shown, plan.columns)
+        } else {
+            Column(
+                modifier = GlanceModifier.fillMaxSize(),
+                verticalAlignment = CenterVertically
+            ) {
+                shown.forEachIndexed { index, bulb ->
+                    if (index > 0) Spacer(modifier = GlanceModifier.height(gap))
+                    BulbRow(context, bulb, isCompact)
+                }
             }
         }
     }
 }
 
-@Composable
-private fun BulbListContent(context: Context, bulbs: List<WizBulb>, isCompact: Boolean) {
-    LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
-        items(bulbs) { bulb ->
-            BulbRow(context, bulb, isCompact)
-            Spacer(modifier = GlanceModifier.height(Spacing.XXS)) // Tight gaps
-        }
+/**
+ * The active home's order, as the app's own screens apply it: entities the user never ordered sink
+ * to the bottom (reachable first), so the widget matches the Luces list instead of sorting rooms
+ * first on its own.
+ */
+private fun List<WizBulb>.inUserOrder(customOrder: List<String>): List<WizBulb> =
+    if (customOrder.isEmpty()) {
+        sortedByDescending { it.isOnline }
+    } else {
+        val order = customOrder.withIndex().associate { it.value to it.index }
+        sortedWith(
+            compareBy<WizBulb> { order[it.mac] ?: Int.MAX_VALUE }
+                .thenByDescending { it.isOnline }
+                .thenBy { it.displayName }
+        )
     }
-}
 
 @Composable
-private fun BulbGridContent(context: Context, bulbs: List<WizBulb>, cells: Int) {
-    LazyVerticalGrid(
-        gridCells = GridCells.Fixed(cells),
-        modifier = GlanceModifier.fillMaxSize()
+private fun WidgetHeader(context: Context, bulbs: List<WizBulb>, showCount: Boolean) {
+    Row(
+        modifier = GlanceModifier
+            .fillMaxWidth()
+            .height(HeaderHeight)
+            .padding(horizontal = Spacing.Tight)
+            .clickable(actionStartActivity<MainActivity>())
+            .semantics { contentDescription = context.getString(R.string.widget_a11y_open_app) },
+        verticalAlignment = CenterVertically
     ) {
-        items(bulbs) { bulb ->
-            BulbTile(context, bulb)
+        Image(
+            provider = ImageProvider(R.drawable.ic_bulb),
+            contentDescription = null,
+            modifier = GlanceModifier.size(18.dp),
+            colorFilter = androidx.glance.ColorFilter.tint(AccentColor)
+        )
+        Spacer(modifier = GlanceModifier.width(Spacing.XXS))
+        Text(
+            text = context.getString(R.string.app_name),
+            style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        )
+        Spacer(modifier = GlanceModifier.defaultWeight())
+        if (showCount) {
+            Text(
+                text = headerCount(context, bulbs),
+                style = TextStyle(color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+            )
+        }
+    }
+}
+
+/**
+ * "<on> of <total> on" over the reachable physical bulbs: an unreachable bulb's cached state is
+ * not a state, and counting it as "off" is what made a working home read "0/4 on".
+ */
+private fun headerCount(context: Context, bulbs: List<WizBulb>): String {
+    val physical = bulbs.physical()
+    val reachable = physical.filter { it.isOnline }
+    return if (physical.isNotEmpty() && reachable.isEmpty()) {
+        context.getString(R.string.bulb_offline)
+    } else {
+        context.getString(R.string.bulbs_on_off, reachable.count { it.state }, reachable.size)
+    }
+}
+
+@Composable
+private fun TileRows(context: Context, bulbs: List<WizBulb>, columns: Int) {
+    Column(
+        modifier = GlanceModifier.fillMaxSize(),
+        verticalAlignment = CenterVertically
+    ) {
+        bulbs.chunked(columns).forEach { row ->
+            Row(modifier = GlanceModifier.fillMaxWidth()) {
+                row.forEach { bulb ->
+                    Box(modifier = GlanceModifier.defaultWeight()) { BulbTile(context, bulb) }
+                }
+                // Keep a short last row's tiles from stretching across the widget.
+                repeat(columns - row.size) { Spacer(modifier = GlanceModifier.defaultWeight()) }
+            }
         }
     }
 }
@@ -245,7 +289,7 @@ private fun ErrorWidgetContent(context: Context) {
     ) {
         Text(
             text = context.getString(R.string.no_bulbs_found),
-            style = TextStyle(color = AmberColor, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         )
         Text(
             text = context.getString(R.string.tap_to_scan),
@@ -256,33 +300,34 @@ private fun ErrorWidgetContent(context: Context) {
 
 @Composable
 private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
-    val rowBg = if (bulb.state) CardBgActive else CardBgInactive
-    val isRoom = bulb.isRoom
-    val displayName = if (isRoom && isCompact) {
+    val isOn = bulb.state && bulb.isOnline
+    val displayName = if (bulb.isRoom && isCompact) {
         context.getString(R.string.widget_room_suffix, bulb.displayName)
     } else {
         bulb.displayName
     }
+    val stateText = stateLine(context, bulb, markRoom = !isCompact)
 
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .background(rowBg)
-            .cornerRadius(12.dp)
-            .padding(horizontal = if (isCompact) Spacing.XS else Spacing.SM, vertical = if (isCompact) Spacing.Tight else Spacing.Snug)
+            .height(RowHeight)
+            .background(if (isOn) CardBgOn else CardBgOff)
+            .cornerRadius(BulbousCompactRadius)
+            .padding(horizontal = if (isCompact) Spacing.XS else Spacing.SM)
             .clickable(
                 actionRunCallback<ToggleBulbAction>(
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
             )
-            .semantics { contentDescription = toggleDescription(context, bulb, displayName) },
+            .semantics { contentDescription = toggleDescription(context, bulb, displayName, stateText) },
         verticalAlignment = CenterVertically
     ) {
         Image(
-            provider = ImageProvider(if (bulb.state) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
+            provider = ImageProvider(if (isOn) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
             contentDescription = null, // decorative: the row itself carries the accessible label
             modifier = GlanceModifier.size(if (isCompact) 18.dp else 24.dp),
-            colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
+            colorFilter = androidx.glance.ColorFilter.tint(if (isOn) AccentColor else TextSecondary)
         )
 
         Spacer(modifier = GlanceModifier.width(if (isCompact) Spacing.XS else Spacing.SM))
@@ -291,79 +336,73 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
             Text(
                 text = displayName,
                 style = TextStyle(
-                    color = TextPrimary,
+                    color = if (bulb.isOnline) TextPrimary else TextSecondary,
                     fontSize = if (isCompact) 13.sp else 14.sp,
                     fontWeight = FontWeight.Medium
                 ),
                 maxLines = 1
             )
-            if (!isCompact) {
-                val subtitleText = if (isRoom) {
-                    context.getString(
-                        if (bulb.state) R.string.widget_room_state_on else R.string.widget_room_state_off
-                    )
-                } else {
-                    if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.bulb_off)
-                }
-                Text(
-                    text = subtitleText,
-                    style = TextStyle(color = TextSecondary, fontSize = 11.sp)
-                )
-            }
-        }
-
-        if (!isCompact) {
-            Box(
-                modifier = GlanceModifier
-                    .background(if (bulb.state) ColorProvider(Color(0x33FFC107)) else CardBgInactive)
-                    .cornerRadius(8.dp)
-                    .padding(horizontal = Spacing.XS, vertical = Spacing.XXS)
-            ) {
-                Text(
-                    text = context.getString(if (bulb.state) R.string.state_on else R.string.state_off),
-                    style = TextStyle(
-                        color = if (bulb.state) AmberColor else TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                )
-            }
+            Text(
+                text = stateText,
+                style = TextStyle(color = TextSecondary, fontSize = 11.sp),
+                maxLines = 1
+            )
         }
     }
 }
 
 /**
- * TalkBack label for a tappable bulb/room: the name as shown in this layout (rooms carry the
- * "Room" suffix in the compact layouts) plus the state the row shows.
+ * The state line under a bulb/room name - and what [toggleDescription] repeats, so the spoken
+ * state cannot drift from the printed one (the room dimming % it used to announce is never shown).
+ *
+ * @param markRoom the name does not say "(Room)" itself, so the state line has to.
  */
-private fun toggleDescription(context: Context, bulb: WizBulb, name: String): String =
-    if (bulb.state) {
-        context.getString(R.string.widget_a11y_entity_on, name, bulb.dimming)
-    } else {
-        context.getString(R.string.widget_a11y_entity_off, name)
-    }
+private fun stateLine(context: Context, bulb: WizBulb, markRoom: Boolean): String = when {
+    !bulb.isOnline ->
+        context.getString(R.string.bulb_offline)
+    bulb.isRoom && markRoom ->
+        context.getString(if (bulb.state) R.string.widget_room_state_on else R.string.widget_room_state_off)
+    bulb.isRoom ->
+        context.getString(if (bulb.state) R.string.state_on else R.string.state_off)
+    bulb.state ->
+        "${bulb.dimming}%"
+    else ->
+        context.getString(R.string.bulb_off)
+}
+
+/** TalkBack label for a tappable bulb/room: the name and state the surface shows, plus the action. */
+private fun toggleDescription(context: Context, bulb: WizBulb, name: String, state: String): String =
+    context.getString(
+        R.string.widget_a11y_entity,
+        name,
+        state,
+        context.getString(
+            if (bulb.state && bulb.isOnline) R.string.action_turn_off else R.string.action_turn_on
+        )
+    )
 
 @Composable
 private fun BulbTile(context: Context, bulb: WizBulb) {
-    val tileBg = if (bulb.state) CardBgActive else CardBgInactive
-    val isRoom = bulb.isRoom
-    val displayName = if (isRoom) {
+    val isOn = bulb.state && bulb.isOnline
+    val displayName = if (bulb.isRoom) {
         context.getString(R.string.widget_room_suffix, bulb.displayName)
     } else {
         bulb.displayName
     }
+    val stateText = stateLine(context, bulb, markRoom = false)
 
     Box(
         modifier = GlanceModifier
+            .height(TileHeight)
             .padding(Spacing.XXS)
-            .background(tileBg)
-            .cornerRadius(16.dp)
+            .background(if (isOn) CardBgOn else CardBgOff)
+            .cornerRadius(BulbousLargeRadius)
             .clickable(
                 actionRunCallback<ToggleBulbAction>(
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
             )
-            .semantics { contentDescription = toggleDescription(context, bulb, displayName) },
+            .semantics { contentDescription = toggleDescription(context, bulb, displayName, stateText) },
         contentAlignment = Alignment.Center
     ) {
         Column(
@@ -372,36 +411,27 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
             verticalAlignment = CenterVertically
         ) {
             Image(
-                provider = ImageProvider(if (bulb.state) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
+                provider = ImageProvider(if (isOn) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
                 contentDescription = null, // decorative: the tile itself carries the accessible label
                 modifier = GlanceModifier.size(24.dp),
-                colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
+                colorFilter = androidx.glance.ColorFilter.tint(if (isOn) AccentColor else TextSecondary)
             )
             Spacer(modifier = GlanceModifier.height(Spacing.Tight))
             Text(
                 text = displayName,
                 style = TextStyle(
-                    color = TextPrimary,
+                    color = if (bulb.isOnline) TextPrimary else TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
                 ),
                 maxLines = 1
             )
-            val subtitleText = if (isRoom) {
-                context.getString(if (bulb.state) R.string.state_on else R.string.state_off)
-            } else {
-                if (bulb.state) "${bulb.dimming}%" else context.getString(R.string.state_off)
-            }
             Text(
-                text = subtitleText,
-                style = TextStyle(color = TextSecondary, fontSize = 10.sp)
+                text = stateText,
+                style = TextStyle(color = TextSecondary, fontSize = 10.sp),
+                maxLines = 1
             )
         }
     }
 }
-
-
-
-
-

@@ -16,6 +16,7 @@ import android.service.controls.templates.ToggleRangeTemplate
 import androidx.annotation.RequiresApi
 import com.rtapps.bulbous.MainActivity
 import com.rtapps.bulbous.R
+import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
@@ -70,10 +71,10 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
             facade.awaitReady()
             // Emit current bulbs and complete (excluding hidden ones)
             facade.visibleEntitiesNow().forEach { bulb ->
-                val subtitle = if (bulb.isRoom) getString(R.string.controls_bulb_room_subtitle) else bulb.ip
                 emit(Control.StatelessBuilder(bulb.mac, getPendingIntent())
                     .setTitle(bulb.displayName)
-                    .setSubtitle(subtitle)
+                    // State wording, never the LAN IP: this card is visible on the lock screen.
+                    .setSubtitle(subtitleFor(bulb))
                     .setDeviceType(DeviceTypes.TYPE_LIGHT)
                     .build())
             }
@@ -93,17 +94,15 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                 controlIds.forEach { mac ->
                     val bulb = bulbs.find { it.mac == mac }
                     if (bulb != null) {
-                        val isRoom = bulb.isRoom
-                        val subtitle = if (isRoom) {
-                            if (bulb.state) getString(R.string.controls_room_on_subtitle, bulb.dimming) else getString(R.string.controls_room_off_subtitle)
-                        } else {
-                            if (bulb.state) getString(R.string.controls_bulb_on_subtitle, bulb.dimming) else getString(R.string.bulb_off)
-                        }
                         val control = Control.StatefulBuilder(bulb.mac, getPendingIntent())
                             .setTitle(bulb.displayName)
-                            .setSubtitle(subtitle)
+                            .setSubtitle(subtitleFor(bulb))
                             .setDeviceType(DeviceTypes.TYPE_LIGHT)
-                            .setStatus(Control.STATUS_OK)
+                            // An unreachable bulb's cached state is not a state: reporting STATUS_OK
+                            // showed a live-looking control that could only fail when touched.
+                            .setStatus(
+                                if (bulb.isOnline) Control.STATUS_OK else Control.STATUS_DISABLED
+                            )
                             .setControlTemplate(
                                 ToggleRangeTemplate(
                                     "toggle_range_${bulb.mac}",
@@ -112,8 +111,8 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                                     ControlButton(
                                         bulb.state,
                                         getString(
-                                            if (bulb.state) R.string.controls_action_turn_off
-                                            else R.string.controls_action_turn_on
+                                            if (bulb.state) R.string.action_turn_off
+                                            else R.string.action_turn_on
                                         )
                                     ),
                                     RangeTemplate(
@@ -132,6 +131,18 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                 }
             }
         }
+    }
+
+    /**
+     * The state wording the panel shows under a control's name. Bulb dimming only: a Room's
+     * brightness is an average of its members, so it never prints one.
+     */
+    private fun subtitleFor(bulb: WizBulb): String = when {
+        !bulb.isOnline -> getString(R.string.bulb_offline)
+        bulb.isRoom && bulb.state -> getString(R.string.controls_room_on_subtitle, bulb.dimming)
+        bulb.isRoom -> getString(R.string.controls_room_off_subtitle)
+        bulb.state -> getString(R.string.controls_bulb_on_subtitle, bulb.dimming)
+        else -> getString(R.string.bulb_off)
     }
 
     /**
