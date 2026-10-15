@@ -21,4 +21,14 @@ creation UI says so, and a missed run is reported on the next app start — skip
 Windows users get no scheduling until someone builds the tray service. Rhythm is the one scheduling-ish
 thing that IS local, and it stays available on both platforms as a re-activation action.
 
+Constraint discovered on hardware (2026-10-15, Galaxy S25, Android 17): a fire that *does* happen while
+the device is idle cannot always reach the bulbs. The alarm's temporary allowlist covers power, not
+network, so once the screen has been off long enough for the device to idle, the local-network send is
+denied (`sendto failed: EPERM`) while the identical send succeeds with the screen on — measured both
+ways, same engine, same command. A refused fire is therefore reported exactly like a missed one
+(issue #31: one entry, one notice, no retry), and whether an exact alarm plus a short foreground service
+can hold network access across a delivery is an open measurement (issue #33) that would need
+`SCHEDULE_EXACT_ALARM` and a Play-policy conversation. Until then: **a Schedule is a promise the app
+keeps while the phone is awake, and an honest report when it cannot** — never a silent no-op.
+
 Status: accepted (2026-10-15).
