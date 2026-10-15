@@ -1,5 +1,8 @@
 package com.rtapps.bulbous.ui.screens
 
+import androidx.compose.animation.AnimatedVisibilityScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -43,6 +46,7 @@ import com.rtapps.bulbous.model.WizScene
 import com.rtapps.bulbous.model.aggregateBulb
 import com.rtapps.bulbous.ui.components.SceneNameDialog
 import com.rtapps.bulbous.ui.components.getModeDescription
+import com.rtapps.bulbous.ui.components.heroMorphModifier
 import com.rtapps.bulbous.ui.screens.control.BrightnessSection
 import com.rtapps.bulbous.ui.screens.control.ColorPresetsBlock
 import com.rtapps.bulbous.ui.screens.control.ColorTemperatureBlock
@@ -50,8 +54,10 @@ import com.rtapps.bulbous.ui.screens.control.EffectsSection
 import com.rtapps.bulbous.ui.screens.control.HeroGlow
 import com.rtapps.bulbous.ui.screens.control.ModesSection
 import com.rtapps.bulbous.ui.screens.control.PowerOrb
+import com.rtapps.bulbous.ui.screens.control.ScenesBlock
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.ui.theme.LocalReduceMotion
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.ui.theme.emittedColor
 import com.rtapps.bulbous.util.haptic
@@ -70,16 +76,21 @@ import bulbous.composeapp.generated.resources.selected_lights
 /**
  * Pushed Control screen for one Bulb, one Room, or a multi-selection: hero glow and orb tied to
  * the scope's live state, streaming brightness, Modos de luz presets, Color (CCT + wheel +
- * presets), and the Escena capture action in the app bar.
+ * presets), Effects, and the captured Scenes list with the Escena capture action.
  *
  * Nothing here talks to a bulb directly — every interaction goes through [BulbViewModel], which
  * persists/streams via the repository, so optimistic state and its rollback stay in one place.
- * Captured-Scene application (#13) slots in as a further section.
+ *
+ * A single target's hero is the other end of the Luces row morph (ADR-0001): it registers the
+ * same [SharedTransitionScope] key as that row's glow. A multi-selection has no single source row,
+ * so it just fades in with the screen.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-fun BulbControlScreen(
+fun SharedTransitionScope.BulbControlScreen(
     viewModel: BulbViewModel,
     targetMacs: List<String>,
+    animatedVisibilityScope: AnimatedVisibilityScope,
     onBack: () -> Unit
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
@@ -105,6 +116,7 @@ fun BulbControlScreen(
 
     val brightnessInteractionSource = remember { MutableInteractionSource() }
     val isBrightnessDragged by brightnessInteractionSource.collectIsDraggedAsState()
+    val reduceMotion = LocalReduceMotion.current
     var localBrightness by remember(scope.mac) { mutableIntStateOf(scope.dimming) }
     LaunchedEffect(scope.dimming, isBrightnessDragged) {
         if (!isBrightnessDragged) localBrightness = scope.dimming
@@ -165,7 +177,13 @@ fun BulbControlScreen(
                 isOn = scope.state,
                 brightness = localBrightness,
                 color = lightColor,
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier.fillMaxWidth().then(
+                    if (targetMacs.size == 1) {
+                        heroMorphModifier(targetMacs.first(), animatedVisibilityScope, reduceMotion)
+                    } else {
+                        Modifier
+                    }
+                )
             )
 
             PowerOrb(
@@ -222,6 +240,15 @@ fun BulbControlScreen(
                 onStart = { effect -> viewModel.startEffect(targetMacs, effect) },
                 onStop = { viewModel.stopEffect() },
                 onSpeedChange = { speed -> viewModel.setEffectSpeed(speed) }
+            )
+
+            ScenesBlock(
+                scenes = settings.scenes,
+                // The derived list (virtual Room bulbs included), so a Room-scoped Scene resolves
+                // to its Room's name — never the physical-only list.
+                bulbs = bulbs,
+                onApply = { scene -> viewModel.applyScene(scene) },
+                onCapture = { showCaptureDialog = true }
             )
         }
     }

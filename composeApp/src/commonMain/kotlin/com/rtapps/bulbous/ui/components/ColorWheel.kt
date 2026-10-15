@@ -22,10 +22,26 @@ import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import com.rtapps.bulbous.util.haptic
+import org.jetbrains.compose.resources.stringResource
+import bulbous.composeapp.generated.resources.Res
+import bulbous.composeapp.generated.resources.color_wheel_hue_down
+import bulbous.composeapp.generated.resources.color_wheel_hue_up
+import bulbous.composeapp.generated.resources.color_wheel_label
+import bulbous.composeapp.generated.resources.color_wheel_saturation_down
+import bulbous.composeapp.generated.resources.color_wheel_saturation_up
+import bulbous.composeapp.generated.resources.color_wheel_value
 import kotlin.math.PI
 import kotlin.math.atan2
 import kotlin.math.min
+import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 /**
@@ -36,6 +52,9 @@ import kotlin.math.sqrt
  * [drawWithCache]; drag frames only blit that bitmap and draw the selector overlay.
  * (Previously every drag frame recomputed ~1480 HSV colors and allocated 40 sweep-gradient
  * brushes — the single worst UI hotspot found by the optimization audit.)
+ *
+ * A painted canvas is invisible to a screen reader, so the wheel also carries semantics: a name,
+ * the current hue/saturation as its state, and one action per axis step (spec story 46).
  */
 @Composable
 fun ColorWheel(
@@ -53,6 +72,7 @@ fun ColorWheel(
             .size(220.dp)
             .aspectRatio(1f)
             .then(alphaModifier)
+            .colorWheelSemantics(enabled, selectedColor, onColorSelected)
     ) {
         Box(
             modifier = Modifier
@@ -154,6 +174,81 @@ fun ColorWheel(
                 }
         )
     }
+}
+
+/** Hue step per accessibility action, in degrees. */
+private const val HueStepDegrees = 20f
+
+/** Saturation step per accessibility action. */
+private const val SaturationStep = 0.2f
+
+/** Hue (degrees), saturation and value, all 0..1 except hue. */
+private data class Hsv(val hue: Float, val saturation: Float, val value: Float)
+
+/**
+ * Screen-reader path for the wheel: names it, states the current hue/saturation and offers one
+ * [CustomAccessibilityAction] per axis step (TalkBack lists them in its actions menu), since
+ * touch exploration alone cannot pick an angle. Mirrors the tap/drag path's haptic + callback.
+ */
+@Composable
+private fun Modifier.colorWheelSemantics(
+    enabled: Boolean,
+    selectedColor: Color,
+    onColorSelected: (r: Int, g: Int, b: Int) -> Unit
+): Modifier {
+    val hsv = selectedColor.toHsv()
+    val label = stringResource(Res.string.color_wheel_label)
+    val state = stringResource(
+        Res.string.color_wheel_value,
+        hsv.hue.roundToInt() % 360,
+        (hsv.saturation * 100).roundToInt()
+    )
+    val hueUp = stringResource(Res.string.color_wheel_hue_up)
+    val hueDown = stringResource(Res.string.color_wheel_hue_down)
+    val saturationUp = stringResource(Res.string.color_wheel_saturation_up)
+    val saturationDown = stringResource(Res.string.color_wheel_saturation_down)
+
+    fun emit(hue: Float, saturation: Float) {
+        val color = hsvToColor(((hue % 360f) + 360f) % 360f, saturation.coerceIn(0f, 1f), 1f)
+        haptic.tickFeedback()
+        onColorSelected(
+            (color.red * 255f).roundToInt(),
+            (color.green * 255f).roundToInt(),
+            (color.blue * 255f).roundToInt()
+        )
+    }
+
+    return semantics(mergeDescendants = true) {
+        contentDescription = label
+        stateDescription = state
+        if (!enabled) {
+            disabled()
+        } else {
+            customActions = listOf(
+                CustomAccessibilityAction(hueUp) { emit(hsv.hue + HueStepDegrees, hsv.saturation); true },
+                CustomAccessibilityAction(hueDown) { emit(hsv.hue - HueStepDegrees, hsv.saturation); true },
+                CustomAccessibilityAction(saturationUp) { emit(hsv.hue, hsv.saturation + SaturationStep); true },
+                CustomAccessibilityAction(saturationDown) { emit(hsv.hue, hsv.saturation - SaturationStep); true }
+            )
+        }
+    }
+}
+
+/** The [Hsv] of a color, so the wheel can describe and step the value a screen reader cannot see. */
+private fun Color.toHsv(): Hsv {
+    val max = maxOf(red, green, blue)
+    val delta = max - minOf(red, green, blue)
+    val hue = when {
+        delta == 0f -> 0f
+        max == red -> 60f * (((green - blue) / delta) % 6f)
+        max == green -> 60f * (((blue - red) / delta) + 2f)
+        else -> 60f * (((red - green) / delta) + 4f)
+    }
+    return Hsv(
+        hue = (hue + 360f) % 360f,
+        saturation = if (max == 0f) 0f else delta / max,
+        value = max
+    )
 }
 
 /**

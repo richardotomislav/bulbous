@@ -225,31 +225,53 @@ internal fun ColorPresetsBlock(
     }
 
     if (showWheelDialog) {
-        OneUiDialog(
-            onDismissRequest = { showWheelDialog = false },
-            title = stringResource(Res.string.pick_a_color),
+        ColorWheelDialog(
+            selectedColor = currentColor,
+            enabled = enabled,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
-            content = {
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    ColorWheel(
-                        selectedColor = currentColor,
-                        onColorSelected = onColorSelected,
-                        enabled = enabled
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showWheelDialog = false },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text(
-                        text = stringResource(Res.string.close),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
+            onColorSelected = onColorSelected,
+            onDismiss = { showWheelDialog = false }
         )
     }
+}
+
+/**
+ * The wheel in a dialog: the "anything else" path of the preset swatches, shared with the Luces
+ * bulk bar. Stays open while the color changes (the caller applies live) and is dismissed by the
+ * user or by the dialog's own close action.
+ */
+@Composable
+internal fun ColorWheelDialog(
+    selectedColor: Color,
+    enabled: Boolean,
+    isGlassmorphismEnabled: Boolean,
+    onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    OneUiDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.pick_a_color),
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
+        content = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                ColorWheel(
+                    selectedColor = selectedColor,
+                    onColorSelected = onColorSelected,
+                    enabled = enabled
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(Res.string.close),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    )
 }

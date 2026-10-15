@@ -69,7 +69,7 @@ internal fun PowerOrb(
                 MaterialTheme.colorScheme.surfaceContainerHighest
             },
             contentColor = if (isOn) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink2,
-            tonalElevation = 6.dp
+            tonalElevation = Spacing.RaisedElevation
         ) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Icon(

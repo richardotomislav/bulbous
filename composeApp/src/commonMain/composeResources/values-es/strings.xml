@@ -355,4 +355,12 @@
     <string name="effect_speed">Velocidad</string>
     <string name="effect_stop">Detener</string>
     <string name="error_effect_start">No se pudo iniciar el efecto: %s</string>
+
+    <!-- Color wheel accessibility (spec story 46) -->
+    <string name="color_wheel_label">Rueda de color</string>
+    <string name="color_wheel_value">Matiz %1$d grados, saturación %2$d por ciento</string>
+    <string name="color_wheel_hue_up">Aumentar el matiz</string>
+    <string name="color_wheel_hue_down">Reducir el matiz</string>
+    <string name="color_wheel_saturation_up">Aumentar la saturación</string>
+    <string name="color_wheel_saturation_down">Reducir la saturación</string>
 </resources>
