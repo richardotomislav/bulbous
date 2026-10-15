@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.util
 
 import com.rtapps.bulbous.MainActivity
+import com.rtapps.bulbous.R
 import android.os.Build
 import com.rtapps.bulbous.model.WizError
 import java.net.NetworkInterface
@@ -45,10 +46,15 @@ actual fun exportLogs(logs: String) {
  * not wired yet — the shared Ajustes section surfaces this failure through the root ErrorSurface,
  * so the entry reports "not supported" instead of silently doing nothing.
  */
-private const val BACKUP_FILES_UNSUPPORTED = "backup files are desktop-only for now"
+private fun backupFilesUnsupported(): WizError =
+    WizError.StorageError(
+        MainActivity.instance?.getString(R.string.backup_desktop_only)
+            // Only reachable without a live activity, i.e. when no banner is on screen either.
+            ?: "backup files are desktop-only for now"
+    )
 
 actual suspend fun writeBackupFile(content: String, suggestedName: String): Result<String?> =
-    Result.failure(WizError.StorageError(BACKUP_FILES_UNSUPPORTED))
+    Result.failure(backupFilesUnsupported())
 
 actual suspend fun readBackupFile(): Result<String?> =
-    Result.failure(WizError.StorageError(BACKUP_FILES_UNSUPPORTED))
+    Result.failure(backupFilesUnsupported())

@@ -31,6 +31,8 @@ actual class AppLogger actual constructor(
             File(logsDir, "wiz_controller.log")
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            // File sink unavailable (read-only home, security manager): the app keeps logging
+            // to the console/memory sinks, so this stays silent by design.
             null
         }
     }

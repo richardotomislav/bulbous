@@ -2,6 +2,7 @@ package com.rtapps.bulbous.network
 
 import android.content.Context
 import android.net.wifi.WifiManager as AndroidWifiManager
+import com.rtapps.bulbous.util.AppLogger
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -10,6 +11,7 @@ import org.koin.core.component.inject
  * Note: Requires ACCESS_FINE_LOCATION and GPS enabled to return BSSID on Android 10+.
  */
 actual class WifiManager : KoinComponent {
+    private val logger = AppLogger("WifiManager")
     private val context: Context by inject()
     private val wifiManager = context.applicationContext.getSystemService(Context.WIFI_SERVICE) as AndroidWifiManager
 
@@ -22,6 +24,8 @@ actual class WifiManager : KoinComponent {
                 null
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.w("WifiManager", "getCurrentBSSID failed: ${e.message}")
             null
         }
     }
@@ -36,6 +40,8 @@ actual class WifiManager : KoinComponent {
                 null
             }
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.w("WifiManager", "getCurrentSSID failed: ${e.message}")
             null
         }
     }

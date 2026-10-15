@@ -53,6 +53,8 @@ actual class AppLogger actual constructor(
             File(logsDir, "wiz_controller.log").also { cachedLogFile = it }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
+            // File sink unavailable (no app context yet, storage failure): memory/console
+            // sinks still work, so this stays silent by design.
             null
         }
     }
@@ -69,7 +71,8 @@ actual class AppLogger actual constructor(
                         writer.append(formatted).append('\n')
                     }
                 } catch (e: IOException) {
-                    // Ignore
+                    // Logging must never crash the app; swallow file-sink failures
+                    // (IO errors, storage full, security restrictions).
                 }
             }
         }

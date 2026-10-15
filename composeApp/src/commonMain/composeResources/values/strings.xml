@@ -244,6 +244,9 @@
     <string name="wifi_ssid_label">Wi-Fi Name / SSID (Optional)</string>
     <string name="wifi_ssid_placeholder">Home Network</string>
     <string name="wifi_bssid_label">Wi-Fi BSSID (Optional)</string>
+    <string name="use_current_ssid">Use the current Wi-Fi name</string>
+    <string name="use_current_bssid">Use the current router address</string>
+    <string name="color_swatch_label">Color %1$s</string>
     <string name="wifi_bssid_placeholder">00:00:00:00:00:00</string>
     <string name="wifi_auto_switch_hint">App will switch to this home when this Wi-Fi is detected.</string>
     <string name="delete_home_confirm">Delete "%1$s"? %2$s</string>
@@ -275,8 +278,15 @@
     <string name="error_apply_scene">Could not apply the scene: %s</string>
     <string name="error_rename_scene">Could not rename the scene: %s</string>
     <string name="error_delete_scene">Could not delete the scene: %s</string>
+    <string name="error_rename_bulb">Could not rename the bulb: %s</string>
+    <string name="error_update_bulb">Could not update the bulb: %s</string>
     <string name="error_deep_scan_failed">Deep scan failed: %s</string>
     <string name="error_backup_export">Could not export the backup: %s</string>
+    <string name="error_logs_export">Could not export the logs: %s</string>
+    <string name="error_create_room">Could not create the room: %s</string>
+    <string name="error_update_room">Could not update the room: %s</string>
+    <string name="error_set_bulb_room">Could not assign the room: %s</string>
+    <string name="error_delete_room">Could not delete the room: %s</string>
     <string name="error_backup_import">Could not restore the backup: %s</string>
     <string name="tray_tooltip_format">%1$s — %2$d bulbs and rooms</string>
     <string name="tray_bulb_status_on">%1$s - On, %2$s</string>
@@ -303,7 +313,7 @@
     <string name="save_scene">Save scene</string>
     <string name="rename_scene">Rename Scene</string>
     <string name="delete_scene">Delete Scene</string>
-    <string name="delete_scene_confirm">Delete \"%1$s\"?</string>
+    <string name="delete_scene_confirm">Delete "%1$s"?</string>
     <string name="scene_scope_missing">No lights</string>
     <string name="scene_scope_more">%1$s +%2$d</string>
     <string name="reorder_bulbs">Reorder Bulbs</string>

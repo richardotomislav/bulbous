@@ -50,7 +50,7 @@ class MainActivity : ComponentActivity() {
             contentResolver.openOutputStream(it)?.use { out ->
                 out.write(logsToExport.toByteArray())
             }
-            android.widget.Toast.makeText(this, "Logs exported successfully", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, getString(R.string.toast_logs_exported), android.widget.Toast.LENGTH_SHORT).show()
         }
     }
 

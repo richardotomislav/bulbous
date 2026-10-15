@@ -245,7 +245,7 @@
     <string name="save_scene">Guardar escena</string>
     <string name="rename_scene">Renombrar escena</string>
     <string name="delete_scene">Eliminar escena</string>
-    <string name="delete_scene_confirm">¿Eliminar \"%1$s\"?</string>
+    <string name="delete_scene_confirm">¿Eliminar "%1$s"?</string>
     <string name="scene_scope_missing">Sin luces</string>
     <string name="scene_scope_more">%1$s +%2$d</string>
 
@@ -294,6 +294,11 @@
     <string name="error_brightness_update">Error al actualizar el brillo: %s</string>
     <string name="error_deep_scan_failed">Error en análisis profundo: %s</string>
     <string name="error_backup_export">No se pudo exportar la copia: %s</string>
+    <string name="error_logs_export">No se pudieron exportar los registros: %s</string>
+    <string name="error_create_room">No se pudo crear la sala: %s</string>
+    <string name="error_update_room">No se pudo actualizar la sala: %s</string>
+    <string name="error_set_bulb_room">No se pudo asignar la sala: %s</string>
+    <string name="error_delete_room">No se pudo eliminar la sala: %s</string>
     <string name="error_backup_import">No se pudo restaurar la copia: %s</string>
     <string name="error_global_brightness_update">Error al actualizar brillo global: %s</string>
     <string name="error_global_temperature_update">Error al actualizar temperatura global: %s</string>
@@ -305,6 +310,8 @@
     <string name="error_apply_scene">No se pudo aplicar la escena: %s</string>
     <string name="error_rename_scene">No se pudo renombrar la escena: %s</string>
     <string name="error_delete_scene">No se pudo eliminar la escena: %s</string>
+    <string name="error_rename_bulb">No se pudo renombrar la bombilla: %s</string>
+    <string name="error_update_bulb">No se pudo actualizar la bombilla: %s</string>
     <string name="error_setup_discovery_failed">Error en descubrimiento de configuración: %s</string>
     <string name="error_temperature_update">Error al actualizar la temperatura: %s</string>
 
@@ -327,6 +334,9 @@
     <string name="wifi_ssid_label">Nombre Wi-Fi / SSID (Opcional)</string>
     <string name="wifi_ssid_placeholder">Red del hogar</string>
     <string name="wifi_bssid_label">BSSID Wi-Fi (Opcional)</string>
+    <string name="use_current_ssid">Usar el nombre de la red actual</string>
+    <string name="use_current_bssid">Usar la dirección del router actual</string>
+    <string name="color_swatch_label">Color %1$s</string>
     <string name="wifi_bssid_placeholder">00:00:00:00:00:00</string>
     <string name="wifi_auto_switch_hint">La app cambiará a este hogar cuando se detecte esta Wi-Fi.</string>
 

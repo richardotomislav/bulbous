@@ -39,7 +39,7 @@ actual fun getLocalIpAddress(): String? {
         }
     } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-        // Ignore
+        // NIC enumeration is best-effort: callers fall back to the default local IP.
     }
     return null
 }

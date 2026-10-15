@@ -98,6 +98,7 @@
 ## 📝 Recent Changes
 
 ### Added
+- [x] **2026-10-15**: **Redesign implemented and closed out (tickets #3-#19 on `spec/redesign`)** — 18 tickets: toolchain/dependency upgrade, data-safety + persistence cluster, single repository, mock-wiz harness, shell (2 tabs + center quick actions + one root `ErrorSurface`), Luces, Control, selection + bulk bar, effects engine, captured Scenes, Manage, quick-actions sheet, Ajustes, backup/restore, platform surfaces (tile / device controls / widget / tray). Ticket #19 (publish sweep): EN+ES string resources at parity (300 keys each in `composeResources/values(-es)`, 38 each in `androidMain/res/values(-es)`); every user-visible English literal moved into resources (error frames localized, log-export toast, backup-unsupported reason; only native AWT file-dialog titles stay English); 126-site error-swallow audit posted on issue #19 with 0 remaining gaps (7 fixed here, incl. `toggleAll` discarding its `Result`); accessibility pass (unlabelled icon-only controls and switches named, 48dp touch targets restored on Manage rows / bulk bar / scan button / colour swatches); release smoke: `:composeApp:assembleRelease` (R8) BUILD SUCCESSFUL -> `composeApp/build/outputs/apk/release/composeApp-release-unsigned.apk` (4.52 MiB) and `:composeApp:packagePortableRelease` (jpackage JDK 21.0.7) BUILD SUCCESSFUL -> `composeApp/build/distributions/Bulbous-portable-release.zip`; gate green (168 jvmTest, 0 failures).
 - [x] **2026-10-14**: **CI restored (ticket #2)** — new `.github/workflows/ci.yml`: every push runs `:composeApp:compileDebugKotlin :composeApp:jvmTest` on ubuntu-latest with JDK 21. `gradlew` renormalized to LF + executable bit via new `.gitattributes`; CLAUDE.md/AGENTS.md/FIRE standards updated (previously stated "no CI"). First run green 2026-10-14 (5m33s); token permissions scoped; actions bumped to checkout@v5 / setup-java@v5.
 - [x] **2026-05-24**: **Fix Windows HiDPI Scaling on Multi-Monitor Setups**
   - Set `sun.java2d.dpiaware = "true"` in `main.kt` and removed invalid `skiko.rendering.mode` typo to ensure crisp per-monitor scaling.
@@ -125,7 +126,7 @@
 ## 🐛 Known Issues
 Documented 2026-07-05 (fix plans in `.specs-fire/intents/`):
 - Manage screen: home-name text wraps vertically one char per line in All Bulbs rows (`ManagedBulbCardContent` row overflow).
-- ~99/219 strings missing Spanish translation → mixed-language UI.
+- ~~~99/219 strings missing Spanish translation → mixed-language UI.~~ FIXED ticket #19: `composeResources/values(-es)` 300 keys each, `androidMain/res/values(-es)` 38 each, key sets verified identical (0 one-sided keys); remaining English literals are the native AWT dialog titles plus technical exception details appended to localized error frames. Desktop click-through follow-up: add-by-IP duplicate-MAC and Home/Room failures were framed, the default home label and the scene delete confirm localized/unescaped.
 - ~~Fake glassmorphism (no blur) in `OneUiDialog`; app-wide gradient wash violates One UI glass scoping rule.~~ FIXED run-025 (real haze-backed blur + gradient wash removed).
 - 3 separate `BulbRepository` instances (Application / ViewModel fallback / Desktop main), each with own Wi-Fi polling loop.
 - ~~`HttpLogServer` (unauthenticated, :8080) starts unconditionally in release builds.~~ FIXED run-023.
@@ -137,7 +138,7 @@ Documented 2026-07-05 (fix plans in `.specs-fire/intents/`):
 - **Build**: `./gradlew.bat :composeApp:compileDebugKotlin`
 - **Android**: `./gradlew.bat :composeApp:assembleDebug`
 - **Desktop**: `./gradlew.bat :composeApp:run`
-- **Tests**: `./gradlew.bat :composeApp:jvmTest` — `commonTest` harness (protocol + repository + HomeAutoSwitcher + BulbActionsFacade), 61 tests, see `.specs-fire/standards/testing-standards.md`
+- **Tests**: `./gradlew.bat :composeApp:jvmTest` — `commonTest` harness (protocol + repository + HomeAutoSwitcher + BulbActionsFacade), 168 tests green (ticket #19), see `.specs-fire/standards/testing-standards.md`
 
 ---
 
@@ -146,4 +147,4 @@ For complete project documentation, see [AGENTS.md](./AGENTS.md)
 
 ---
 
-*Last updated: 2026-10-14 (ticket #2 CI restore implemented; re-entry: flow redesign + tech-debt elimination). Prior: 2026-09-15 full stability audit (docs/stability-audit-2026-09-15.md; Intent 6 filed, fixes not started).*
+*Last updated: 2026-10-15 (redesign spec closed out — tickets #3-#19 on `spec/redesign`, publish sweep #19: i18n parity, error-swallow checklist, a11y pass, release smoke). Prior: 2026-10-14 (ticket #2 CI restore; re-entry: flow redesign + tech-debt elimination).*

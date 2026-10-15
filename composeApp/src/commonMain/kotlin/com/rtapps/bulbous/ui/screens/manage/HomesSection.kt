@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.EntityCard
+import com.rtapps.bulbous.ui.components.homeLabel
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
@@ -105,7 +106,8 @@ fun HomesSection(
                 onCheckedChange = {
                     haptic.clickFeedback()
                     onAutoSwitchChange(it)
-                }
+                },
+                contentDescription = stringResource(Res.string.auto_switch_title)
             )
         }
 
@@ -183,7 +185,7 @@ private fun HomeRow(
         },
         title = {
             Text(
-                text = home.name,
+                text = homeLabel(home),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -225,7 +227,6 @@ private fun HomeRow(
                     haptic.lightFeedback()
                     onEdit()
                 },
-                modifier = Modifier.size(36.dp)
             ) {
                 Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.rename), modifier = Modifier.size(18.dp))
             }
@@ -234,8 +235,7 @@ private fun HomeRow(
                     onClick = {
                         haptic.mediumFeedback()
                         delete()
-                    },
-                    modifier = Modifier.size(36.dp)
+                    }
                 ) {
                     Icon(
                         Icons.Default.Delete,

@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
@@ -55,13 +56,28 @@ class DiscoveryController(
      * [BulbViewModel.toggleAll] to reuse the same "busy" indicator discovery shows, preserving
      * the pre-extraction behavior where a global toggle-all also toggled `_isDiscovering`.
      */
-    suspend fun withDiscoveringFlag(block: suspend () -> Unit) {
+    suspend fun <T> withDiscoveringFlag(block: suspend () -> T): T {
         _isDiscovering.value = true
         try {
-            block()
+            return block()
         } finally {
             _isDiscovering.value = false
         }
+    }
+
+    /**
+     * A failure coming back from the repository carries the repository/protocol layer's own
+     * (English) text, so it is only the `%s` detail of a localized frame — the same contract
+     * [BulbViewModel.controlError] uses. Passing the raw `WizError` through put English text
+     * straight into the error banner (e.g. the add-by-IP duplicate-MAC message).
+     */
+    private suspend fun framedError(
+        result: Result<*>,
+        errorRes: StringResource,
+        factory: (String, Throwable?) -> WizError = { message, cause -> WizError.BulbError(message, cause) }
+    ): WizError {
+        val cause = result.exceptionOrNull()
+        return factory(getString(errorRes, cause?.message ?: ""), cause)
     }
 
     fun discover() {
@@ -72,7 +88,7 @@ class DiscoveryController(
             try {
                 val result = repository.discoverBulbs()
                 if (result.isFailure) {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.discovery_failed) { m, c -> WizError.DiscoveryError(m, c) })
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -102,7 +118,7 @@ class DiscoveryController(
                     val currentMacs = bulbs.value.map { it.mac }.toSet()
                     _discoveredSetupBulbs.value = found.filter { it.mac !in currentMacs }
                 } else {
-                    onError((result.exceptionOrNull() as? WizError) ?: WizError.UnknownError(result.exceptionOrNull()?.message ?: "Unknown error"))
+                    onError(framedError(result, Res.string.error_setup_discovery_failed) { m, c -> WizError.DiscoveryError(m, c) })
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -125,7 +141,7 @@ class DiscoveryController(
                     // Remove from discovered list
                     _discoveredSetupBulbs.update { it.filter { b -> b.mac != bulb.mac } }
                 } else {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.error_add_bulb_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -145,7 +161,7 @@ class DiscoveryController(
                     repository.saveBulbs()
                     onBulbRemoved(mac)
                 } else {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.error_remove_bulb_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -167,7 +183,7 @@ class DiscoveryController(
                 if (result.isSuccess) {
                     addBulbToMain(result.getOrThrow())
                 } else {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.error_add_bulb_ip_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
