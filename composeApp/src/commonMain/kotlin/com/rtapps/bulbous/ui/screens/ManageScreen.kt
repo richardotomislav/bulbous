@@ -32,6 +32,7 @@ import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.ui.screens.manage.AddBulbsSection
+import com.rtapps.bulbous.ui.screens.manage.BulbDetailsSheet
 import com.rtapps.bulbous.ui.screens.manage.BulbsSection
 import com.rtapps.bulbous.ui.screens.manage.HomesSection
 import com.rtapps.bulbous.ui.screens.manage.ManageDialogs
@@ -115,6 +116,9 @@ fun ManageScreen(
 
     var section by remember(startSection) { mutableStateOf(startSection) }
     var manualIp by remember { mutableStateOf("") }
+    // Bulb details opens from a bulb row's menu; the mac (not the Bulb) is held so the sheet
+    // always reads the live entity — reachability included — as the refresh cycle updates it.
+    var detailsBulbMac by remember { mutableStateOf<String?>(null) }
     val dialogs = remember { ManageDialogState() }
 
     Scaffold(
@@ -170,7 +174,8 @@ fun ManageScreen(
                     orderedBulbs = orderedBulbs,
                     scenes = settings.scenes,
                     roomNameFor = { mac -> roomNameByBulb[mac] },
-                    dialogs = dialogs
+                    dialogs = dialogs,
+                    onBulbDetails = { detailsBulbMac = it.mac }
                 )
 
                 ManageSection.AddBulbs -> AddBulbsSection(
@@ -188,6 +193,16 @@ fun ManageScreen(
                 )
             }
         }
+    }
+
+    val detailsBulb = detailsBulbMac?.let { mac -> allBulbs.find { it.mac == mac } }
+    if (detailsBulb != null) {
+        BulbDetailsSheet(
+            viewModel = viewModel,
+            bulb = detailsBulb,
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+            onDismiss = { detailsBulbMac = null }
+        )
     }
 
     ManageDialogs(
@@ -218,7 +233,8 @@ private fun OverviewSection(
     orderedBulbs: List<WizBulb>,
     scenes: List<CapturedScene>,
     roomNameFor: (String) -> String?,
-    dialogs: ManageDialogState
+    dialogs: ManageDialogState,
+    onBulbDetails: (WizBulb) -> Unit
 ) {
     LazyColumn(
         modifier = Modifier
@@ -263,7 +279,8 @@ private fun OverviewSection(
                 onAssignRoom = { dialogs.assigningBulb = it },
                 onToggleHidden = { viewModel.toggleBulbHidden(it.mac) },
                 onForget = { viewModel.removeBulbFromMain(it.mac) },
-                onMoveHome = { dialogs.movingBulb = it }
+                onMoveHome = { dialogs.movingBulb = it },
+                onDetails = onBulbDetails
             )
         }
 
