@@ -39,7 +39,7 @@
         <service
             android:name=".tile.BulbousTileService"
             android:label="@string/tile_label"
-            android:icon="@mipmap/ic_launcher"
+            android:icon="@drawable/ic_bulb_outline"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:exported="true">
             <intent-filter>

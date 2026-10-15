@@ -21,22 +21,23 @@
     <string name="tile_action_failed">Error en la acción</string>
     <string name="state_on">Encendida</string>
     <string name="state_off">Apagada</string>
-    <string name="controls_bulb_room_subtitle">Sala</string>
     <string name="controls_room_on_subtitle">Sala | Encendida (%1$d%%)</string>
     <string name="controls_room_off_subtitle">Sala | Apagada</string>
     <string name="controls_bulb_on_subtitle">Encendida | %1$d%%</string>
-    <string name="controls_action_turn_on">Encender</string>
-    <string name="controls_action_turn_off">Apagar</string>
     <string name="widget_room_suffix">%1$s (Sala)</string>
     <string name="widget_room_state_on">Sala | Encendida</string>
     <string name="widget_room_state_off">Sala | Apagada</string>
     <string name="widget_a11y_open_app">Abrir Bulbous</string>
-    <string name="widget_a11y_entity_on">%1$s, encendida, %2$d%%</string>
-    <string name="widget_a11y_entity_off">%1$s, apagada</string>
     <string name="widget_a11y_scan_now">No se han encontrado bombillas. Toca para buscar.</string>
     <!-- Estado del tile de Ajustes rápidos: corto a propósito (la cortina trunca el subtítulo
          antes de unos 20 caracteres). -->
     <string name="tile_status_all_on">Todas encendidas</string>
     <string name="tile_status_all_off">Todas apagadas</string>
     <string name="tile_status_no_bulbs">Sin bombillas</string>
+
+    <!-- Bloque añadido (arreglos de superficies): las claves nuevas van al final, juntas. -->
+    <string name="bulb_offline">Sin conexión</string>
+    <string name="action_turn_on">Encender</string>
+    <string name="action_turn_off">Apagar</string>
+    <string name="widget_a11y_entity">%1$s, %2$s. %3$s</string>
 </resources>

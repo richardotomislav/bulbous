@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+      Placeholder the launcher shows until Glance's first composition. These are the app's M3
+      baseline roles (see BulbousTheme): surface / onSurface / onSurfaceVariant, so the widget does
+      not flash a dark box on a light wallpaper.
+    -->
+    <color name="widget_initial_background">#FFFBFE</color>
+    <color name="widget_initial_primary">#1C1B1F</color>
+    <color name="widget_initial_secondary">#49454F</color>
+</resources>

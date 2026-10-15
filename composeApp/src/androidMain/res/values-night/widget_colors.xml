@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark counterparts of values/widget_colors.xml (M3 baseline dark scheme). -->
+    <color name="widget_initial_background">#1C1B1F</color>
+    <color name="widget_initial_primary">#E6E1E5</color>
+    <color name="widget_initial_secondary">#CAC4D0</color>
+</resources>

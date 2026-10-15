@@ -27,6 +27,9 @@ class RefreshAction : ActionCallback, KoinComponent {
     ) {
         withContext(Dispatchers.IO) {
             try {
+                // A tap on a fresh process runs before the persisted bulbs are loaded; discovering
+                // on top of an uninitialized store is what made this tap look like a no-op.
+                repository.awaitInitialization()
                 // Merge discovery: bulbs that miss this broadcast keep their stored name, home
                 // and hidden flag instead of being wiped from the persisted list.
                 repository.discoverBulbs()
@@ -41,6 +44,3 @@ class RefreshAction : ActionCallback, KoinComponent {
         BulbousWidget().update(context, glanceId)
     }
 }
-
-
-

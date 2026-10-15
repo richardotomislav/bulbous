@@ -54,28 +54,43 @@ This is the list of things a human must check on real hardware before the surfac
 - [ ] The brightness slider drags smoothly, the bulb follows, and releasing mid-drag settles on the
       last value (no snap back to a stale reading).
 - [ ] Hidden bulb: no entry at all.
-- [ ] Subtitles: bulb on (dimming %) / off, Room on / off — correct in both EN and ES.
+- [ ] Subtitles: bulb on (dimming %) / off, Room on / off — correct in both EN and ES, and no LAN
+      IP anywhere on the card (it is visible on the lock screen).
 - [ ] TalkBack: the control button announces its action ("Turn on" / "Turn off") rather than a raw
       boolean.
-- [ ] Unreachable bulb: the control reports the failure, with no crash and no spinner stuck on.
+- [ ] Unreachable bulb: the card is disabled (not a live-looking STATUS_OK control) and tapping it
+      reports the failure, with no crash and no spinner stuck on.
 
 ## 3. Glance widget (Android)
 
 - [ ] The widget can be added from the picker and a fresh instance renders the active home's
-      visible entities.
-- [ ] Adaptive layouts at the real sizes: narrow+short (compact list), narrow+tall (list), wide
-      (3-column grid), wide+tall (2-column grid) — no clipped rows, no text overflow.
+      visible entities (a cold start shows "Loading", never "No bulbs found" over a home with
+      bulbs).
+- [ ] Every rendered row/tile is complete at every size the launcher offers (S25/One UI: 94dp per
+      column, 99.2dp per row — 376x198.4dp at 4x2). No half-visible bottom row and no text
+      running past the widget's edge; a widget too short for the header drops the header instead.
+- [ ] Adaptive layouts: single-column rows when a tile row does not fit, 2-3 columns of tiles when
+      it does; the 48dp header and the row/tile touch targets are met throughout.
+- [ ] Order matches the Luces screen (the active home's custom order, reachable entities first),
+      not a rooms-first sort.
+- [ ] An unreachable bulb shows its dimmed name plus "Offline" and is not counted as "off" in the
+      header ("n/m on" counts reachable physical bulbs; none reachable shows "Offline").
 - [ ] Per-entity tap toggles exactly that bulb/Room and the widget reflects the new state within
-      ~1 s (including a change made in the app).
-- [ ] The refresh/scan action re-reads state (e.g. after a bulb was switched from the official app).
+      ~1-2 s — triggered from the app, the tile or the Device Controls panel, not only from the
+      widget itself.
+- [ ] The refresh/scan action re-reads state, including from a fresh process (bulb switched from
+      the official app).
 - [ ] The header count ("n/m on") counts visible physical bulbs only; hidden bulbs are neither
       listed nor counted.
 - [ ] Only the active home's entities are shown — no rows from another Home.
 - [ ] Scanning and empty states render (never an empty dark box), and the empty state's tap starts a
       scan.
-- [ ] TalkBack: every tappable element carries a description that names the entity (rows, header
-      "open app", empty-state "scan now").
-- [ ] Legible on both a light and a dark wallpaper at the stock launcher's cell sizes.
+- [ ] TalkBack: every tappable element carries a description that names the entity, the state it
+      prints (dimming % / On / Off / Offline) and the action ("Turn on"/"Turn off"); the header
+      announces "open app" and the empty state "scan now".
+- [ ] Legible on both a light and a dark wallpaper at the stock launcher's cell sizes (the widget
+      paints the app's M3 surface/primaryContainer roles, day and night).
+- [ ] A long bulb name ellipsizes at its end instead of being cut mid-glyph.
 
 ## 4. Desktop tray
 
