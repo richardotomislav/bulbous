@@ -11,8 +11,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
@@ -145,7 +143,6 @@ private fun SharedTransitionScope.AppShellContent(
     // as a snap (the outgoing frame is gone before it registers). Micro-interactions inside a
     // screen keep the default/fast specs — only a destination change pays the longer one.
     val slide: FiniteAnimationSpec<IntOffset> = motionScheme.slowSpatialSpec()
-    val scale: FiniteAnimationSpec<Float> = motionScheme.slowSpatialSpec()
     val fade: FiniteAnimationSpec<Float> = motionScheme.slowEffectsSpec()
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -171,27 +168,16 @@ private fun SharedTransitionScope.AppShellContent(
                             slideOutHorizontally(slide) { -shift * it / 3 } + fadeOut(fade)
                             )
                     }
+                    // Push/pop is slide + fade only: the incoming screen travels in from the
+                    // side, the outgoing one just fades. The centre-scaled zoom this used to
+                    // carry lifted the incoming header and let it rise into place.
                     pushing -> (
-                        slideInHorizontally(slide) { it / 4 } +
-                            fadeIn(fade) +
-                            scaleIn(initialScale = 0.94f, animationSpec = scale)
-                        ) togetherWith (
-                        fadeOut(fade) +
-                            scaleOut(targetScale = 0.98f, animationSpec = scale)
-                        )
+                        slideInHorizontally(slide) { it / 4 } + fadeIn(fade)
+                        ) togetherWith fadeOut(fade)
                     popping -> (
-                        slideInHorizontally(slide) { -it / 4 } +
-                            fadeIn(fade) +
-                            scaleIn(initialScale = 0.98f, animationSpec = scale)
-                        ) togetherWith (
-                        slideOutHorizontally(slide) { it } +
-                            fadeOut(fade)
-                        )
-                    else -> (
-                        fadeIn(fade) + scaleIn(initialScale = 0.96f, animationSpec = scale)
-                        ) togetherWith (
-                        fadeOut(fade) + scaleOut(targetScale = 0.96f, animationSpec = scale)
-                        )
+                        slideInHorizontally(slide) { -it / 4 } + fadeIn(fade)
+                        ) togetherWith fadeOut(fade)
+                    else -> fadeIn(fade) togetherWith fadeOut(fade)
                 }
             },
             label = "shellDestination"
