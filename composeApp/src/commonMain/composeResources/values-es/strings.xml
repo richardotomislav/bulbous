@@ -411,6 +411,11 @@
     <string name="battery_optimization_title">Que las programaciones se cumplan a su hora</string>
     <string name="battery_optimization_message">Mientras la app esté optimizada, Android puede retrasar una ejecución: una luz que debería cambiar a las 23:30 puede hacerlo tarde o no hacerlo. Deja que Bulbous funcione sin optimización y respetará las horas que elijas.</string>
     <string name="battery_optimization_allow">Permitir</string>
+    <!-- Exact-alarm grant (#38), the card below the exemption on Programaciones: why a run can slip
+         and what the tap does. Plain language, no "Doze" and no "inexact alarm". -->
+    <string name="exact_alarm_title">Ejecutar a la hora exacta</string>
+    <string name="exact_alarm_message">Sin alarmas exactas, Android puede retrasar una ejecución segundos o minutos aunque la app pueda funcionar en segundo plano. Si dejas que Bulbous las use, una luz puesta a las 23:30 cambia a las 23:30.</string>
+    <string name="exact_alarm_allow">Permitir</string>
     <string name="schedule_section_title">Programaciones y temporizadores</string>
     <string name="schedule_create">Programar</string>
     <string name="schedule_create_hint">Elige los días y la hora a la que se cambia este destino.</string>
