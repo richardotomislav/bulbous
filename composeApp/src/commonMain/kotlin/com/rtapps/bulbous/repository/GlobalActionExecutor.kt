@@ -2,6 +2,7 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.model.asLocalControlRestrictionOrNull
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.util.AppLogger
 import kotlinx.coroutines.async
@@ -50,16 +51,16 @@ class GlobalActionExecutor(
     }
 
     suspend fun setGlobalBrightness(dimming: Int): Result<Unit> {
-        val affected = updateAndGetActiveHomeBulbs { it.copy(dimming = dimming) }
+        val affected = updateAndGetActiveHomeBulbs { it.copy(dimming = it.capability.clampDimming(dimming)) }
         return executeGlobalAction(affected, "set brightness") { bulb ->
-            bulbControl.setBrightness(bulb.ip, dimming)
+            bulbControl.setBrightness(bulb.ip, bulb.capability.clampDimming(dimming))
         }
     }
 
     suspend fun setGlobalTemperature(temp: Int): Result<Unit> {
-        val affected = updateAndGetActiveHomeBulbs { it.copy(temp = temp) }
+        val affected = updateAndGetActiveHomeBulbs { it.copy(temp = it.capability.clampTemp(temp)) }
         return executeGlobalAction(affected, "set temperature") { bulb ->
-            bulbControl.setTemperature(bulb.ip, temp, bulb.dimming)
+            bulbControl.setTemperature(bulb.ip, bulb.capability.clampTemp(temp), bulb.dimming)
         }
     }
 
@@ -104,7 +105,10 @@ class GlobalActionExecutor(
         }
 
         if (failures == bulbs.size && bulbs.isNotEmpty()) {
-            Result.failure(WizError.BulbError("All bulbs failed to $actionName: ${firstError?.message}", firstError))
+            // A local-control refusal is a permissions problem, not an aggregate "everything
+            // failed" — keep its own type so the UI can say what to change.
+            val refusal = firstError?.asLocalControlRestrictionOrNull()
+            Result.failure(refusal ?: WizError.BulbError("All bulbs failed to $actionName: ${firstError?.message}", firstError))
         } else {
             if (failures > 0) {
                 logger.w("GlobalActionExecutor", "$failures/${bulbs.size} bulbs failed to $actionName")

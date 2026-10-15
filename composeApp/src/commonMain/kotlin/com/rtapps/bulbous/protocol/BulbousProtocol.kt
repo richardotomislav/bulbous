@@ -5,6 +5,7 @@ import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.model.WizRequest
 import com.rtapps.bulbous.model.WizResponse
+import com.rtapps.bulbous.model.getError
 import com.rtapps.bulbous.network.RateLimiter
 import com.rtapps.bulbous.network.UdpSocket
 import com.rtapps.bulbous.network.UdpSocketPool
@@ -41,8 +42,14 @@ class BulbousProtocol(
         id
     }
 
-    private fun parseBulbState(ip: String, mac: String, result: JsonObject, systemConfig: JsonObject? = null): WizBulb =
-        WizMessageCodec.parseBulbState(ip, mac, result, systemConfig)
+    private fun parseBulbState(
+        ip: String,
+        mac: String,
+        result: JsonObject,
+        systemConfig: JsonObject? = null,
+        modelConfig: JsonObject? = null,
+        userConfig: JsonObject? = null
+    ): WizBulb = WizMessageCodec.parseBulbState(ip, mac, result, systemConfig, modelConfig, userConfig)
 
     override suspend fun sendCommand(ip: String, method: String, params: JsonObject?): Result<WizResponse> {
         // Rate-limit check first: when limited, skip payload encoding and socket acquisition.
@@ -332,20 +339,24 @@ class BulbousProtocol(
             return Result.failure(pilotResult.exceptionOrNull() ?: WizError.UnknownError("Failed to refresh bulb state"))
         }
 
-        // Capability data (moduleName/cctRange) is static per bulb and already persisted;
-        // callers only request it when unknown, halving steady-state refresh round-trips.
-        val systemConfig = if (fetchCapabilities) {
-            val systemResult = getSystemConfig(ip)
-            if (systemResult.isSuccess) systemResult.getOrThrow().result else null
-        } else null
-        
+        // Capability data is static per bulb and already persisted; callers only request it when
+        // unknown, so this is at most one extra command per bulb per query. The Kelvin window
+        // lives in getModelConfig (fw >= 1.22) or getUserConfig (older firmware) — getSystemConfig
+        // itself carries only the moduleName the fallback hint needs (docs/wiz-protocol.md).
+        val systemConfig = if (fetchCapabilities) getSystemConfig(ip).resultOrNull() else null
+        val modelConfig = if (fetchCapabilities) getModelConfig(ip).resultOrNull() else null
+        val userConfig = if (fetchCapabilities) getUserConfig(ip).resultOrNull() else null
+
         val response = pilotResult.getOrThrow()
         if (response.result == null) {
             return Result.failure(WizError.ProtocolError("Invalid response from bulb"))
         }
         
-        return Result.success(parseBulbState(ip, mac, response.result, systemConfig))
+        return Result.success(parseBulbState(ip, mac, response.result, systemConfig, modelConfig, userConfig))
     }
+
+    /** The `result` object of a query, or null when the bulb refused/ignored it. */
+    private fun Result<WizResponse>.resultOrNull(): JsonObject? = getOrNull()?.result
 
     override suspend fun getPilot(ip: String): Result<WizResponse> = sendCommand(ip, "getPilot")
     override suspend fun getSystemConfig(ip: String): Result<WizResponse> = sendCommand(ip, "getSystemConfig")
@@ -364,35 +375,36 @@ class BulbousProtocol(
         socketPool.closeAll()
     }
 
-    override suspend fun turnOn(ip: String, dimming: Int): Result<Boolean> {
-        val params = WizMessageCodec.buildSetPilotStateParams(state = true, dimming = dimming)
-        return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
+    /**
+     * One `setPilot`, with the bulb's own error reply treated as a failure. Before this an error
+     * response (notably `-32602`, which on current firmware means the WiZ app's local-communication
+     * scope refuses the write) fell through as `success = false`, and every caller only checks
+     * `isFailure` — so the refusal read as a successful write.
+     */
+    private suspend fun sendSetPilot(ip: String, params: JsonObject): Result<Boolean> {
+        val response = sendCommand(ip, "setPilot", params).getOrElse { return Result.failure(it) }
+        val code = response.getError()
+        response.error?.let { return Result.failure(WizError.ProtocolError(code?.message ?: it.toString(), code = code)) }
+        return Result.success(response.result?.get("success")?.jsonPrimitive?.boolean ?: false)
     }
 
-    override suspend fun turnOff(ip: String): Result<Boolean> {
-        val params = WizMessageCodec.buildSetPilotStateParams(state = false)
-        return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
-    }
+    override suspend fun turnOn(ip: String, dimming: Int): Result<Boolean> =
+        sendSetPilot(ip, WizMessageCodec.buildSetPilotStateParams(state = true, dimming = dimming))
 
-    override suspend fun setBrightness(ip: String, dimming: Int): Result<Boolean> {
-        val params = WizMessageCodec.buildSetPilotBrightnessParams(dimming)
-        return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
-    }
+    override suspend fun turnOff(ip: String): Result<Boolean> =
+        sendSetPilot(ip, WizMessageCodec.buildSetPilotStateParams(state = false))
 
-    override suspend fun setTemperature(ip: String, temp: Int, dimming: Int): Result<Boolean> {
-        val params = WizMessageCodec.buildSetPilotTemperatureParams(temp, dimming)
-        return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
-    }
+    override suspend fun setBrightness(ip: String, dimming: Int): Result<Boolean> =
+        sendSetPilot(ip, WizMessageCodec.buildSetPilotBrightnessParams(dimming))
 
-    override suspend fun setColor(ip: String, r: Int, g: Int, b: Int, dimming: Int): Result<Boolean> {
-        val params = WizMessageCodec.buildSetPilotColorParams(r, g, b, dimming)
-        return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
-    }
+    override suspend fun setTemperature(ip: String, temp: Int, dimming: Int): Result<Boolean> =
+        sendSetPilot(ip, WizMessageCodec.buildSetPilotTemperatureParams(temp, dimming))
 
-    override suspend fun setScene(ip: String, sceneId: Int): Result<Boolean> {
-        val params = WizMessageCodec.buildSetPilotSceneParams(sceneId)
-        return sendCommand(ip, "setPilot", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
-    }
+    override suspend fun setColor(ip: String, r: Int, g: Int, b: Int, dimming: Int): Result<Boolean> =
+        sendSetPilot(ip, WizMessageCodec.buildSetPilotColorParams(r, g, b, dimming))
+
+    override suspend fun setScene(ip: String, sceneId: Int): Result<Boolean> =
+        sendSetPilot(ip, WizMessageCodec.buildSetPilotSceneParams(sceneId))
 
     override suspend fun pulse(ip: String, delta: Int, duration: Int): Result<Boolean> {
         val params = WizMessageCodec.buildPulseParams(delta, duration)
