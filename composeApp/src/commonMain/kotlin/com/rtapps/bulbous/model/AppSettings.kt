@@ -44,11 +44,12 @@ data class AppSettings(
      */
     val language: String = LANGUAGE_SYSTEM,
     /**
-     * Schema note (ticket #28, 2026-10-15): added `lastSeen` — epoch millis at which each bulb
+     * Schema note (ticket #28, 2026-10-15): added `bulbLastSeen` — epoch millis at which each bulb
      * (by MAC) last answered, so Bulb details can still say when an offline bulb was reachable.
-     * Additive only: the default keeps payloads written by older builds decodable, no key renamed.
+     * Distinct from the app-level [lastSeenAt] the schedule evaluator uses. Additive only: the
+     * default keeps payloads written by older builds decodable, no key renamed.
      */
-    val lastSeen: Map<String, Long> = emptyMap()
+    val bulbLastSeen: Map<String, Long> = emptyMap()
 ) {
     /** Language tag to apply, or null to keep following the device locale. */
     val languageTag: String? get() = language.takeIf { it != LANGUAGE_SYSTEM }

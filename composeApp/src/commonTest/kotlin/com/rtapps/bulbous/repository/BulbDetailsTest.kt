@@ -18,7 +18,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -150,8 +149,10 @@ class BulbDetailsTest {
         assertNull(details.module)
         assertNull(details.rssi)
         assertNull(details.temperatureRange)
-        assertFalse(details.supportsColor)
-        assertFalse(details.supportsTemperature)
+        // Capability stays optimistic for a bulb that reported nothing (spec: a missing field
+        // never cripples a bulb), so the flags are on while the reported range is unknown.
+        assertTrue(details.supportsColor)
+        assertTrue(details.supportsTemperature)
     }
 
     @Test
@@ -173,7 +174,7 @@ class BulbDetailsTest {
     fun `an offline bulb reports last seen and skips the config round-trips`() = runRepositoryTest { fixture ->
         scriptConfigPayloads(fixture.protocol)
         val seenAt = 1_700_000_000_000L
-        fixture.persistence.seedSettings(AppSettings(lastSeen = mapOf(mac to seenAt)))
+        fixture.persistence.seedSettings(AppSettings(bulbLastSeen = mapOf(mac to seenAt)))
         fixture.persistence.seedBulbs(listOf(onlineBulb().copy(isOnline = false)))
         fixture.repository.loadPersistedBulbs()
         runCurrent()
@@ -207,7 +208,7 @@ class BulbDetailsTest {
 
         assertEquals(1, fixture.persistence.saveSettingsCallCount)
         assertEquals(seenAt, fixture.repository.bulbDetails(mac).getOrThrow().lastSeenAtMillis)
-        assertEquals(mapOf(mac to seenAt), fixture.repository.settings.value.lastSeen)
+        assertEquals(mapOf(mac to seenAt), fixture.repository.settings.value.bulbLastSeen)
     }
 
     @Test

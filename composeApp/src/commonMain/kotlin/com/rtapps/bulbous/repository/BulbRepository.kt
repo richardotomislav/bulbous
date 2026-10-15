@@ -116,7 +116,7 @@ class BulbRepository(
         bulbs = _bulbs,
         protocolCore = protocolCore,
         bulbControl = bulbControl,
-        lastSeenAt = { _settings.value.lastSeen + _lastSeenAt.value },
+        lastSeenAt = { _settings.value.bulbLastSeen + _lastSeenAt.value },
         refreshBulb = { mac -> refreshBulb(mac) }
     )
     // The control surface (per-mac ops, Room fan-out, multi-target apply, optimistic rollback) and
@@ -547,7 +547,7 @@ class BulbRepository(
                     _lastSeenAt.update { seen -> seen + online.associateWith { now } }
                 }
                 if (wasOnline.any { it !in online }) {
-                    updateSettings { it.copy(lastSeen = it.lastSeen + _lastSeenAt.value) }
+                    updateSettings { it.copy(bulbLastSeen = it.bulbLastSeen + _lastSeenAt.value) }
                 }
                 wasOnline = online.toSet()
             }
