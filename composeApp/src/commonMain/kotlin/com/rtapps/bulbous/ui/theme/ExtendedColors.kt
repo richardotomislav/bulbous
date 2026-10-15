@@ -32,8 +32,16 @@ class ExtendedColors(
 fun extendedColors(colorScheme: ColorScheme): ExtendedColors {
     val dark = colorScheme.surface.luminance() < 0.5f
     return ExtendedColors(
-        ink2 = colorScheme.onSurface.copy(alpha = if (dark) 0.58f else 0.50f),
-        ink3 = colorScheme.onSurface.copy(alpha = if (dark) 0.38f else 0.34f),
+        // Text tones come from Material's own secondary pair, never from a translucent onSurface:
+        // a fraction of onSurface is measured against the surface *behind* it, and 38% of it over
+        // a near-black background reads about 3:1 (2.1:1 in light) — the ink was unreadable in dark
+        // mode. onSurfaceVariant/outline keep the same three-step hierarchy with AA contrast in both
+        // schemes, and ExtendedColorsContrastTest holds them there.
+        ink2 = colorScheme.onSurfaceVariant,
+        // `outline` passes in dark (5.9:1) but only reaches 3.7:1 over light's raised containers,
+        // so the third step is a measured fraction of the same token: 0.85 keeps 5.0:1 at its worst
+        // (light over surfaceContainerHigh) and 6.5:1 in dark, with the hierarchy gap intact.
+        ink3 = colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
         trackInactive = colorScheme.surfaceContainerHighest,
         switchOff = colorScheme.outlineVariant,
         chip = colorScheme.surfaceContainer,

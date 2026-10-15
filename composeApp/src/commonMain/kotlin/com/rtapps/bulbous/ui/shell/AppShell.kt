@@ -140,9 +140,13 @@ private fun SharedTransitionScope.AppShellContent(
 
     val reduceMotion = LocalReduceMotion.current
     val motionScheme = MaterialTheme.motionScheme
-    val slide: FiniteAnimationSpec<IntOffset> = motionScheme.defaultSpatialSpec()
-    val scale: FiniteAnimationSpec<Float> = motionScheme.defaultSpatialSpec()
-    val fade: FiniteAnimationSpec<Float> = motionScheme.defaultEffectsSpec()
+    // Screen-level swaps use the scheme's SLOW specs. Measured on the S25 at a 10x animator scale:
+    // with the default specs a whole-screen change finishes in about 60-90ms, which the eye reads
+    // as a snap (the outgoing frame is gone before it registers). Micro-interactions inside a
+    // screen keep the default/fast specs — only a destination change pays the longer one.
+    val slide: FiniteAnimationSpec<IntOffset> = motionScheme.slowSpatialSpec()
+    val scale: FiniteAnimationSpec<Float> = motionScheme.slowSpatialSpec()
+    val fade: FiniteAnimationSpec<Float> = motionScheme.slowEffectsSpec()
 
     Column(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
@@ -158,7 +162,7 @@ private fun SharedTransitionScope.AppShellContent(
                             fadeIn(fade) +
                             scaleIn(initialScale = 0.94f, animationSpec = scale)
                         ) togetherWith (
-                        fadeOut(tween(90)) +
+                        fadeOut(fade) +
                             scaleOut(targetScale = 0.98f, animationSpec = scale)
                         )
                     popping -> (
@@ -167,12 +171,12 @@ private fun SharedTransitionScope.AppShellContent(
                             scaleIn(initialScale = 0.98f, animationSpec = scale)
                         ) togetherWith (
                         slideOutHorizontally(slide) { it } +
-                            fadeOut(tween(90))
+                            fadeOut(fade)
                         )
                     else -> (
                         fadeIn(fade) + scaleIn(initialScale = 0.96f, animationSpec = scale)
                         ) togetherWith (
-                        fadeOut(tween(90)) + scaleOut(targetScale = 0.96f, animationSpec = scale)
+                        fadeOut(fade) + scaleOut(targetScale = 0.96f, animationSpec = scale)
                         )
                 }
             },
