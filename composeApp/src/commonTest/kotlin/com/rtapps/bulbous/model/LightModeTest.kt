@@ -75,10 +75,30 @@ class LightModeTest {
     }
 
     @Test
-    fun `a selection's temperature window is the union of what its members report`() {
+    fun `a selection's temperature window is what all its members can reach, not their union`() {
         val selection = listOf(
             bulb(mac = "AAAAAAAAAAAA", temp = 3000).copy(cctRange = listOf(2700, 2700, 6500, 6500)),
             bulb(mac = "BBBBBBBBBBBB", temp = 4000).copy(cctRange = listOf(2200, 2700, 6500, 6500))
+        )
+
+        assertEquals(2700..6500, selection.aggregateBulb().capability.tempRange)
+    }
+
+    @Test
+    fun `a home whose bulbs all report the same window keeps that whole window`() {
+        val selection = listOf(
+            bulb(mac = "AAAAAAAAAAAA", temp = 3000).copy(cctRange = listOf(2700, 2700, 6500, 6500)),
+            bulb(mac = "BBBBBBBBBBBB", temp = 4000).copy(cctRange = listOf(2700, 2700, 6500, 6500))
+        )
+
+        assertEquals(2700..6500, selection.aggregateBulb().capability.tempRange)
+    }
+
+    @Test
+    fun `a selection whose members share no Kelvin falls back to the union`() {
+        val selection = listOf(
+            bulb(mac = "AAAAAAAAAAAA", temp = 2700).copy(cctRange = listOf(2200, 2400, 2700, 2700)),
+            bulb(mac = "BBBBBBBBBBBB", temp = 4000).copy(cctRange = listOf(4000, 5000, 6500, 6500))
         )
 
         assertEquals(2200..6500, selection.aggregateBulb().capability.tempRange)

@@ -98,3 +98,19 @@ fun List<WizBulb>.aggregatedTempRange(): List<Int>? {
         listOf(ranges.minOf { it.first() }, ranges.maxOf { it.last() })
     }
 }
+
+/**
+ * The Kelvin window a whole pick *shares*: the intersection of its members' resolved windows, or
+ * null when they do not overlap at all. A member that cannot do temperature — or reported nothing
+ * — keeps [BulbCapability.Unknown]'s full window and so never narrows a pick.
+ *
+ * A multi-selection writes one Kelvin to every target at once, so only a window all of them can
+ * reach is honest; [aggregatedTempRange]'s union would offer a value the others clamp away on
+ * write, which is what the repository-side clamp exists to catch, not to paper over.
+ */
+fun List<WizBulb>.sharedTempRange(): IntRange? {
+    if (isEmpty()) return null
+    val start = maxOf { it.capability.tempRange.first }
+    val end = minOf { it.capability.tempRange.last }
+    return if (start <= end) start..end else null
+}
