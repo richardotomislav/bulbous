@@ -642,7 +642,7 @@ class BulbRepositoryTest {
 
     @Test
     fun `setTemperature clamps into the bulb's reported kelvin window before sending`() = runRepositoryTest { fixture ->
-        // 2200-6500 is 2700-6500 in this bulb's own report: the write must not go out raw.
+        // The bulb reports 2700-6500: a request for 2200 must not go out raw.
         val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 50)
             .copy(cctRange = listOf(2700, 2700, 6500, 6500))
         fixture.repository.addBulb(bulb)
