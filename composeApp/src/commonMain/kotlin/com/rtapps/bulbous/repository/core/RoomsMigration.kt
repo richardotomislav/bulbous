@@ -14,9 +14,15 @@ import kotlinx.serialization.json.JsonObject
 private const val LEGACY_ROOMS_KEY = "groups"
 private const val LEGACY_ROOM_ID_PREFIX = "group_"
 
+/**
+ * Same read tolerance as the bulbs store ([decodeStoredBulbs]): unknown keys are tolerated for
+ * additive schema changes, and `coerceInputValues` maps a JSON `null` on a defaulted field to that
+ * default instead of quarantining the whole settings file. Malformed JSON still throws.
+ */
 private val persistedJson = Json {
     ignoreUnknownKeys = true
     isLenient = true
+    coerceInputValues = true
 }
 
 /**

@@ -20,7 +20,9 @@ import androidx.compose.ui.unit.Dp
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizHome
+import com.rtapps.bulbous.model.WizScene
 import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.ui.theme.emittedColor
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.Res
@@ -57,10 +59,10 @@ fun getModeDescription(bulb: WizBulb): String {
     if (!bulb.state) return stringResource(Res.string.bulb_state_off)
 
     if (bulb.sceneId > 0) {
-        return when (bulb.sceneId) {
-            14 -> stringResource(Res.string.scene_night_light)
-            40 -> stringResource(Res.string.scene_dim_to_warm)
-            else -> com.rtapps.bulbous.model.WizScene.nameForId(bulb.sceneId)
+        return when {
+            WizScene.isNightLight(bulb.sceneId) -> stringResource(Res.string.scene_night_light)
+            WizScene.isDimToWarm(bulb.sceneId) -> stringResource(Res.string.scene_dim_to_warm)
+            else -> WizScene.nameForId(bulb.sceneId)
         }
     }
 
@@ -76,32 +78,11 @@ fun getModeDescription(bulb: WizBulb): String {
 }
 
 /**
- * Display color for a bulb/Room from its current state — RGB when known, otherwise the Kelvin
- * value mapped warm->cool, otherwise warm amber. Off entities get the neutral status color so
- * a dark list never reads as "everything is lit".
+ * Display color for a bulb/Room from its current state — the shared ramp in [emittedColor], with
+ * the theme's neutral status color so a dark list never reads as "everything is lit".
  */
 @Composable
-fun bulbTint(bulb: WizBulb): Color {
-    if (!bulb.state) return BulbousTheme.colors.statusOffline
-    if (bulb.r != null && bulb.g != null && bulb.b != null) {
-        return Color(
-            (bulb.r / 255f).coerceIn(0f, 1f),
-            (bulb.g / 255f).coerceIn(0f, 1f),
-            (bulb.b / 255f).coerceIn(0f, 1f)
-        )
-    }
-
-    bulb.temp?.let { temp ->
-        val t = ((temp - 2200f) / (6500f - 2200f)).coerceIn(0f, 1f)
-        return Color(
-            red = 1f - t * 0.3f,
-            green = 0.8f + t * 0.15f,
-            blue = 0.4f + t * 0.6f
-        )
-    }
-
-    return Color(0xFFFFC107)
-}
+fun bulbTint(bulb: WizBulb): Color = emittedColor(bulb, BulbousTheme.colors.statusOffline)
 
 /** Fixture icon for a [BulbIconType] (rooms and bulbs share the same icon set). */
 @Composable

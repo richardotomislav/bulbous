@@ -155,6 +155,19 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a document that is only readable leniently is rejected and leaves the state untouched`() = runTest {
+        val persistence = seeded()
+        val before = persistence.state()
+
+        // Unquoted keys are what a lenient parser accepts; an import must validate (#17), so a
+        // foreign or hand-mangled file close to JSON is refused like any other unreadable one.
+        val result = BackupService(persistence).restore("{version:1,bulbs:[]}")
+
+        assertIs<WizError.StorageError>(result.exceptionOrNull())
+        assertEquals(before, persistence.state())
+    }
+
+    @Test
     fun `a file whose bulb names an unknown home is rejected and leaves the state untouched`() = runTest {
         val persistence = seeded()
         val before = persistence.state()

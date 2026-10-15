@@ -341,6 +341,57 @@ class BulbRepositoryTest {
         }
     }
 
+    // ── Room visibility: hidden members (spec story 13) ──────────────
+    // A hidden bulb must not appear in any surface, and a Room card is one: neither its aggregate
+    // may reflect a hidden member nor a Room command may reach one.
+
+    @Test
+    fun `Room virtual bulb ignores a hidden member's state and brightness`() {
+        val protocol = FakeBulbousProtocol()
+        val visible = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false, dimming = 100)
+        val hidden = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = true, dimming = 10, isHidden = true)
+        protocol.refreshableByMac[visible.mac] = visible
+        protocol.refreshableByMac[hidden.mac] = hidden
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(visible)
+            fixture.repository.addBulb(hidden)
+            runCurrent()
+            fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf(visible.mac, hidden.mac))
+            runCurrent()
+
+            val roomId = fixture.repository.settings.value.rooms.first().id
+            val roomBulb = fixture.repository.bulbs.value.first { it.mac == roomId }
+            assertEquals(false, roomBulb.state, "a hidden member being on must not light the Room card")
+            assertEquals(100, roomBulb.dimming, "brightness must average over the visible members only")
+        }
+    }
+
+    @Test
+    fun `Room command fanout skips hidden members`() {
+        val protocol = FakeBulbousProtocol()
+        val visible = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = false)
+        val hidden = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = false, isHidden = true)
+        protocol.refreshableByMac[visible.mac] = visible
+        protocol.refreshableByMac[hidden.mac] = hidden
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(visible)
+            fixture.repository.addBulb(hidden)
+            runCurrent()
+            fixture.repository.createRoom(name = "Cocina", bulbMacs = listOf(visible.mac, hidden.mac))
+            runCurrent()
+            val roomId = fixture.repository.settings.value.rooms.first().id
+
+            val result = fixture.repository.toggleBulb(roomId)
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            assertTrue(fixture.protocol.turnOnCalls.any { it.first == visible.ip })
+            assertFalse(fixture.protocol.turnOnCalls.any { it.first == hidden.ip }, "a hidden member must not be commanded")
+        }
+    }
+
     // ── Room CRUD (repository seam) ──────────────────────────────────
 
     @Test
@@ -583,6 +634,97 @@ class BulbRepositoryTest {
         val updated = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
         assertEquals(4000, updated.temp)
         assertEquals(65, updated.dimming)
+    }
+
+    @Test
+    fun `turnOn applies optimistic state before the protocol responds`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = false, dimming = 80)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        val result = fixture.repository.turnOn(bulb.mac, 30)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val updated = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+        assertEquals(true, updated.state)
+        assertEquals(30, updated.dimming)
+        assertEquals(listOf(bulb.ip to 30), fixture.protocol.turnOnCalls)
+    }
+
+    @Test
+    fun `turnOn rollback restores the exact prior snapshot when the protocol fails`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = false, dimming = 80)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        val snapshotBefore = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+
+        fixture.protocol.failControlCalls = true
+        val result = fixture.repository.turnOn(bulb.mac, 30)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertEquals(snapshotBefore, fixture.repository.bulbs.value.first { it.mac == bulb.mac })
+    }
+
+    @Test
+    fun `turnOff rolls the exact prior snapshot back on failure`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 60)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        val snapshotBefore = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+
+        fixture.protocol.failControlCalls = true
+        val result = fixture.repository.turnOff(bulb.mac)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertEquals(listOf(bulb.ip), fixture.protocol.turnOffCalls)
+        assertEquals(snapshotBefore, fixture.repository.bulbs.value.first { it.mac == bulb.mac })
+    }
+
+    @Test
+    fun `turnOff keeps the optimistic off state when the protocol succeeds`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 60)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        val result = fixture.repository.turnOff(bulb.mac)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        val updated = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+        assertEquals(false, updated.state)
+        assertEquals(60, updated.dimming)
+        assertEquals(listOf(bulb.ip), fixture.protocol.turnOffCalls)
+    }
+
+    @Test
+    fun `setScene applies optimistic sceneId and rolls it back on failure`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 60)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        fixture.protocol.failControlCalls = true
+        val result = fixture.repository.setScene(bulb.mac, 14)
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertEquals(listOf(bulb.ip to 14), fixture.protocol.setSceneCalls)
+        assertEquals(0, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.sceneId)
+    }
+
+    @Test
+    fun `setScene keeps the new sceneId when the protocol succeeds`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 60)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        val result = fixture.repository.setScene(bulb.mac, 14)
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        assertEquals(14, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.sceneId)
     }
 
     // ── toggleAll hidden-bulb filtering ──────────────────────────────
