@@ -128,7 +128,14 @@ class ScheduleEngine(
         }
     }
 
-    /** Rebuilds the alarm registry from the persisted rules — the only place alarms are created. */
+    /**
+     * Rebuilds the alarm registry from the persisted rules — the only place alarms are created.
+     *
+     * `shortcut:` the exact-alarm grant (#38) is read when an alarm is armed, so a grant that arrives
+     * while one is already armed takes effect at the next re-arm — a rule change, a fire, a boot or an
+     * app start — and one fire can still be late. Upgrade if the Programaciones card has to make the
+     * already-armed alarms exact the moment it is tapped.
+     */
     private suspend fun rearm(now: Long) {
         alarms.arm(repository.scheduleRunner.alarmsAt(now))
     }
