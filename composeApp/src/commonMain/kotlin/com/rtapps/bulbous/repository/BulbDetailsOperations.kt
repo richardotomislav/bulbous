@@ -47,8 +47,7 @@ class BulbDetailsOperations(
     private val protocolCore: BulbousProtocolCore,
     private val bulbControl: WizBulbControl,
     private val lastSeenAt: () -> Map<String, Long>,
-    private val refreshBulb: suspend (String) -> Result<Unit>,
-    private val pollIntervalMillis: Long = REBOOT_POLL_INTERVAL_MS
+    private val refreshBulb: suspend (String) -> Result<Unit>
 ) {
     private val logger = AppLogger("BulbDetails")
 
@@ -99,7 +98,7 @@ class BulbDetailsOperations(
         while (currentTimeMillis() < deadline) {
             refreshBulb(mac)
             if (bulbs.value.find { it.mac == mac }?.isOnline == true) return Result.success(true)
-            delay(pollIntervalMillis)
+            delay(REBOOT_POLL_INTERVAL_MS)
         }
 
         logger.w("BulbDetails", "Bulb $mac did not answer after a reboot")

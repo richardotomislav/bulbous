@@ -91,7 +91,7 @@ fun ScheduleEditorScreen(
 ) {
     val visible by viewModel.homeFilteredBulbs.collectAsState()
     val all by viewModel.bulbs.collectAsState()
-    val settings by viewModel.repository.settings.collectAsState()
+    val settings by viewModel.settings.collectAsState()
 
     // Every visible entity, plus the rule's own target when it is no longer visible (a bulb hidden
     // since it was scheduled): editing must never show a picker with nothing selected.

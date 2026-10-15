@@ -24,6 +24,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -669,7 +670,7 @@ class BulbRepositoryTest {
     }
 
     @Test
-    fun `a write refused with -32602 surfaces as the permissions message and rolls back`() = runRepositoryTest { fixture ->
+    fun `write refused with -32602 surfaces as the permissions message and rolls back`() = runRepositoryTest { fixture ->
         val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 42)
         fixture.repository.addBulb(bulb)
         runCurrent()
@@ -684,12 +685,15 @@ class BulbRepositoryTest {
             failure is WizError.LocalControlRestrictedError,
             "-32602 on a value this app clamped is a permissions failure, not a generic one: $failure"
         )
-        assertTrue(failure.message.orEmpty().contains("Allow all controls"))
+        // The user-visible sentence is the localized resource the UI picks by this type
+        // (error_local_control_restricted, see ErrorSurface): the failure itself carries no
+        // hardcoded English text.
+        assertNull(failure.message)
         assertEquals(before, fixture.repository.bulbs.value.first { it.mac == bulb.mac })
     }
 
     @Test
-    fun `a room's virtual bulb carries the union of its members' kelvin windows`() = runRepositoryTest { fixture ->
+    fun `room's virtual bulb carries the union of its members' kelvin windows`() = runRepositoryTest { fixture ->
         val warmOnly = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = true)
             .copy(cctRange = listOf(2700, 2700, 6500, 6500))
         val extended = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = true)
@@ -1307,7 +1311,7 @@ class BulbRepositoryTest {
     }
 
     @Test
-    fun `a Room reports the preset only when every member reports the same one`() {
+    fun `Room reports the preset only when every member reports the same one`() {
         val protocol = FakeBulbousProtocol()
         val agreeing = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1").copy(schdPsetId = 5)
         val nothingReported = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2")

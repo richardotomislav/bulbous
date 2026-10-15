@@ -205,7 +205,7 @@ private fun nextRunOf(schedule: Schedule, now: Long, zone: LocalZone): Long? {
 
 /** The local civil day number (days since 1970-01-01 in local time) [instant] falls on. */
 private fun localDayOf(instant: Long, zone: LocalZone): Long =
-    floorDiv(instant + zone.offsetMillisAt(instant), MILLIS_PER_DAY)
+    (instant + zone.offsetMillisAt(instant)).floorDiv(MILLIS_PER_DAY)
 
 /** ISO-8601 weekday (Monday = 1 ... Sunday = 7) of a local civil day; 1970-01-01 was a Thursday. */
 private fun isoDayOfWeek(epochDay: Long): Int = ((epochDay + 3) % 7 + 7).toInt() % 7 + 1
@@ -222,9 +222,4 @@ private fun isoDayOfWeek(epochDay: Long): Int = ((epochDay + 3) % 7 + 7).toInt()
 private fun instantOfLocal(localMillis: Long, zone: LocalZone): Long {
     val guess = localMillis - zone.offsetMillisAt(localMillis)
     return localMillis - zone.offsetMillisAt(guess)
-}
-
-private fun floorDiv(value: Long, divisor: Long): Long {
-    val quotient = value / divisor
-    return if (value % divisor != 0L && value < 0) quotient - 1 else quotient
 }

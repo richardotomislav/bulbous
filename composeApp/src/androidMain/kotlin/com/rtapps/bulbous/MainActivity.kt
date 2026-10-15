@@ -115,13 +115,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onStop() {
-        // The boundary the next cold start measures the gap from: while this process is alive its
-        // alarms keep evaluating, but once it is gone the last instant it was awake is this one.
-        scheduleEngine.onBackground()
-        super.onStop()
-    }
-
     override fun onStart() {
         super.onStart()
         // Coming back from the system permission dialog (or from the app's own notification

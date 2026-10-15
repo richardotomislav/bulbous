@@ -12,7 +12,7 @@ import kotlin.test.assertNull
 class ScheduleOverviewTest {
 
     @Test
-    fun `a Schedule whose Scene is gone is flagged and promises no next run`() {
+    fun `Schedule whose Scene is gone is flagged and promises no next run`() {
         val rows = rows(
             settings = settings(
                 schedules = listOf(schedule(action = ActionRef.Scene("scene_deleted"))),
@@ -25,7 +25,7 @@ class ScheduleOverviewTest {
     }
 
     @Test
-    fun `a Scene that is still stored resolves and keeps its next run`() {
+    fun `Scene that is still stored resolves and keeps its next run`() {
         val scene = CapturedScene("scene_kept", "Cocina", listOf(BULB), SceneParams(true, 50))
         val rows = rows(
             settings = settings(
@@ -39,7 +39,7 @@ class ScheduleOverviewTest {
     }
 
     @Test
-    fun `a Light mode this build dropped is flagged instead of failing silently`() {
+    fun `Light mode this build dropped is flagged instead of failing silently`() {
         val rows = rows(
             settings = settings(
                 schedules = listOf(schedule(action = ActionRef.Mode("MODE_FROM_A_NEWER_BUILD")))
@@ -51,7 +51,7 @@ class ScheduleOverviewTest {
     }
 
     @Test
-    fun `a target that is gone and a target in another Home are flagged differently`() {
+    fun `target that is gone and a target in another Home are flagged differently`() {
         val gone = rows(settings = settings(schedules = listOf(schedule(target = "AABBCCDDEE11"))))
         assertEquals(ScheduleFlag.TARGET_GONE, gone.single().flag)
 
@@ -64,7 +64,7 @@ class ScheduleOverviewTest {
     }
 
     @Test
-    fun `a Room id resolves through the stored Rooms, not the bulb list`() {
+    fun `Room id resolves through the stored Rooms, not the bulb list`() {
         val rows = rows(
             settings = settings(
                 schedules = listOf(schedule(target = ROOM)),
@@ -77,7 +77,7 @@ class ScheduleOverviewTest {
     }
 
     @Test
-    fun `a disabled Schedule carries no next run and no flag`() {
+    fun `disabled Schedule carries no next run and no flag`() {
         val rows = rows(settings = settings(schedules = listOf(schedule(enabled = false))))
 
         assertNull(rows.single().flag)

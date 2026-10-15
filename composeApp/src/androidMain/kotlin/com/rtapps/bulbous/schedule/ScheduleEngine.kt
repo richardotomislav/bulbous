@@ -3,6 +3,7 @@ package com.rtapps.bulbous.schedule
 import android.content.Context
 import com.rtapps.bulbous.model.DEFAULT_LATE_FIRE_WINDOW_MILLIS
 import com.rtapps.bulbous.model.SkipReason
+import com.rtapps.bulbous.model.displayNameOf
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
@@ -101,22 +102,13 @@ class ScheduleEngine(
     }
 
     /**
-     * The app went to the background. Keeps the last-seen boundary fresh so the next cold start
-     * measures the real gap: without this, an hour in the background that the app *did* spend
-     * running its alarms would be reported as an hour of missed runs.
+     * One decision and its consequences: apply what is due, re-arm, report what was missed.
+     *
+     * The last-seen boundary moves here and nowhere else ([ScheduleRunner.run] writes it as part of
+     * deciding), so it always names an instant that was actually evaluated: a run whose time went by
+     * while the process was on its way out is reported on the next start instead of being absorbed
+     * by a backgrounding that never looked at it.
      */
-    fun onBackground() {
-        scope.launch {
-            guarded("last-seen update") {
-                // Same reason as a tick: the boundary can only be moved once the persisted
-                // settings are in memory, or the write would land on the defaults.
-                repository.awaitInitialization()
-                repository.markSchedulesEvaluated(clock())
-            }
-        }
-    }
-
-    /** One decision and its consequences: apply what is due, re-arm, report what was missed. */
     private suspend fun tick(lateFireWindowMillis: Long) {
         // The rules (and the bulbs that resolve a run's target) live in the persisted state, and
         // `awaitInitialization` is what says the load finished. Deciding before it would decide
@@ -159,8 +151,7 @@ class ScheduleEngine(
     }
 
     /** The name a person recognizes for a run's target, or the raw MAC / Room id when there is none. */
-    private fun labelOf(target: String): String =
-        repository.bulbs.value.find { it.mac == target }?.displayName ?: target
+    private fun labelOf(target: String): String = repository.bulbs.value.displayNameOf(target)
 
     /** Nothing on this scope may throw: an unhandled failure here would take the process down. */
     private suspend fun guarded(what: String, block: suspend () -> Unit) {

@@ -21,7 +21,7 @@ import kotlin.test.assertEquals
 class OfflineWatchTest {
 
     @Test
-    fun `a bulb that was online and stays down emits once after the threshold`() = runTest {
+    fun `bulb that was online and stays down emits once after the threshold`() = runTest {
         val bulbs = MutableStateFlow(listOf(bulb(online = true)))
         val notices = collectNotices(bulbs)
 
@@ -42,7 +42,7 @@ class OfflineWatchTest {
     }
 
     @Test
-    fun `a bulb that comes back and drops again is a new outage`() = runTest {
+    fun `bulb that comes back and drops again is a new outage`() = runTest {
         val bulbs = MutableStateFlow(listOf(bulb(online = true)))
         val notices = collectNotices(bulbs)
 
@@ -60,7 +60,7 @@ class OfflineWatchTest {
     }
 
     @Test
-    fun `a bulb nobody has seen online never emits`() = runTest {
+    fun `bulb nobody has seen online never emits`() = runTest {
         val bulbs = MutableStateFlow(listOf(bulb(online = false)))
         val notices = collectNotices(bulbs)
 
@@ -71,7 +71,7 @@ class OfflineWatchTest {
     }
 
     @Test
-    fun `a bulb that answered inside the threshold never emits`() = runTest {
+    fun `bulb that answered inside the threshold never emits`() = runTest {
         val bulbs = MutableStateFlow(listOf(bulb(online = true)))
         val notices = collectNotices(bulbs)
 
@@ -85,7 +85,7 @@ class OfflineWatchTest {
     }
 
     @Test
-    fun `a hidden bulb is not reported`() = runTest {
+    fun `hidden bulb is not reported`() = runTest {
         val bulbs = MutableStateFlow(listOf(bulb(online = true, hidden = true)))
         val notices = collectNotices(bulbs)
 
@@ -97,7 +97,7 @@ class OfflineWatchTest {
     }
 
     @Test
-    fun `a Room going quiet is not a hardware outage`() = runTest {
+    fun `Room going quiet is not a hardware outage`() = runTest {
         val room = Room(id = ROOM, name = "Salon", bulbMacs = listOf(BULB))
         fun entities(member: WizBulb) = listOf(member, buildVirtualRoomBulb(room, listOf(member)))
 

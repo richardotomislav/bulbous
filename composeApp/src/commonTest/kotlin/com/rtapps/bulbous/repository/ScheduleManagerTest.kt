@@ -44,7 +44,7 @@ class ScheduleManagerTest {
     }
 
     @Test
-    fun `a restart reads the rules back`() = runTest {
+    fun `restart reads the rules back`() = runTest {
         val persistence = FakeBulbPersistence()
         withRepository(persistence) { repository ->
             repository.upsertSchedule(schedule(id = "schedule_1", hour = 7, minute = 5))

@@ -9,7 +9,6 @@ import com.rtapps.bulbous.model.LocalZone
 import com.rtapps.bulbous.model.RunSource
 import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.ScheduleEvaluation
-import com.rtapps.bulbous.model.SkipReason
 import com.rtapps.bulbous.model.SkippedRun
 import com.rtapps.bulbous.model.evaluateSchedules
 import com.rtapps.bulbous.util.AppLogger
@@ -99,12 +98,20 @@ class ScheduleRunner(
 
         decision.due.forEach { apply(it, current.scenes) }
 
-        // A Timer is consumed the moment its instant is reached, whether it fired or expired: a
-        // one-shot that survived its own time would fire again on the next tick.
-        val consumed = decision.due.filter { it.source == RunSource.TIMER }.map { it.id } +
-            decision.skipped.filter { it.reason == SkipReason.EXPIRED }.map { it.id }
+        // A Timer is consumed the moment its instant arrives, whether it fired, expired or found
+        // its target out of the active Home's reach: a one-shot that survived its own time would
+        // fire — or be re-skipped — again on the next tick.
+        val consumed = decision.skipped.filter { it.source == RunSource.TIMER }.map { it.id } +
+            decision.due.filter { it.source == RunSource.TIMER }.map { it.id }
 
-        if (decision.skipped.isNotEmpty()) _skipped.update { it + decision.skipped }
+        // One entry per occurrence, oldest first (the contract callers read): an occurrence this
+        // process already recorded must not be appended again when a later tick re-decides it
+        // (the boundary write is not instantaneous, so a tick can overlap the previous window).
+        if (decision.skipped.isNotEmpty()) {
+            _skipped.update { existing ->
+                (existing + decision.skipped).distinctBy { it.id to it.at }
+            }
+        }
         updateSettings { it.copy(timers = it.timers.filterNot { timer -> timer.id in consumed }, lastSeenAt = now) }
 
         decision

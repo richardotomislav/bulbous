@@ -131,7 +131,7 @@ class BulbDetailsTest {
     }
 
     @Test
-    fun `a missing field degrades to unknown instead of failing`() = runRepositoryTest { fixture ->
+    fun `missing field degrades to unknown instead of failing`() = runRepositoryTest { fixture ->
         val empty: JsonObject = buildJsonObject { }
         fixture.protocol.devInfoResult = empty
         fixture.protocol.systemConfigResult = empty
@@ -156,7 +156,7 @@ class BulbDetailsTest {
     }
 
     @Test
-    fun `a failing config query leaves only that field unknown`() = runRepositoryTest { fixture ->
+    fun `failing config query leaves only that field unknown`() = runRepositoryTest { fixture ->
         scriptConfigPayloads(fixture.protocol)
         // The bulb answers getSystemConfig but refuses getDevInfo (older firmware).
         fixture.protocol.devInfoResult = null
@@ -171,7 +171,7 @@ class BulbDetailsTest {
     }
 
     @Test
-    fun `an offline bulb reports last seen and skips the config round-trips`() = runRepositoryTest { fixture ->
+    fun `offline bulb reports last seen and skips the config round-trips`() = runRepositoryTest { fixture ->
         scriptConfigPayloads(fixture.protocol)
         val seenAt = 1_700_000_000_000L
         fixture.persistence.seedSettings(AppSettings(bulbLastSeen = mapOf(mac to seenAt)))

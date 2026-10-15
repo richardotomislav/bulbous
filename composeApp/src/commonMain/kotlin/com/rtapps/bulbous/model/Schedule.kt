@@ -40,4 +40,5 @@ data class Schedule(
     val millisOfDay: Long get() = (hour * 60L + minute) * MILLIS_PER_MINUTE
 }
 
+/** The one definition of a minute in milliseconds, for every Schedule/Timer surface. */
 internal const val MILLIS_PER_MINUTE = 60_000L
