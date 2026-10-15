@@ -82,8 +82,14 @@ class BulbRefresher(
             result.map { Unit }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            // Network exception: mark bulb as offline
-            try { mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } } } catch (_: Exception) {}
+            // Network exception: best-effort offline mark — the refresh failure below is what the
+            // caller sees, but a mark that fails on its own must not disappear silently.
+            try {
+                mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
+            } catch (markFailure: Exception) {
+                if (markFailure is kotlinx.coroutines.CancellationException) throw markFailure
+                logger.w("BulbRefresher", "Could not mark $mac offline: ${markFailure.message}")
+            }
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRefresher", "refreshBulb", e))
         }
     }
