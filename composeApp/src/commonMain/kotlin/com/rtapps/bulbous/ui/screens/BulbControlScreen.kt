@@ -54,6 +54,7 @@ import com.rtapps.bulbous.ui.screens.control.EffectsSection
 import com.rtapps.bulbous.ui.screens.control.HeroGlow
 import com.rtapps.bulbous.ui.screens.control.ModesSection
 import com.rtapps.bulbous.ui.screens.control.PowerOrb
+import com.rtapps.bulbous.ui.screens.control.ScheduleActionsSection
 import com.rtapps.bulbous.ui.screens.control.ScenesBlock
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
@@ -91,7 +92,8 @@ fun SharedTransitionScope.BulbControlScreen(
     viewModel: BulbViewModel,
     targetMacs: List<String>,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSchedule: (String) -> Unit
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
     val entities = remember(targetMacs, bulbs) {
@@ -250,6 +252,16 @@ fun SharedTransitionScope.BulbControlScreen(
                 onApply = { scene -> viewModel.applyScene(scene) },
                 onCapture = { showCaptureDialog = true }
             )
+
+            // Programaciones y temporizadores: Android-only (ADR-0002), so desktop composes nothing.
+            if (scheduleSurfaceAvailable()) {
+                ScheduleActionsSection(
+                    viewModel = viewModel,
+                    targetMacs = targetMacs,
+                    isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+                    onSchedule = onSchedule
+                )
+            }
         }
     }
 }

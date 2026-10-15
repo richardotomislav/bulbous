@@ -1,0 +1,405 @@
+package com.rtapps.bulbous.ui.screens
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.NotificationsPaused
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.LocalZone
+import com.rtapps.bulbous.model.Schedule
+import com.rtapps.bulbous.model.ScheduleRow
+import com.rtapps.bulbous.model.SkippedRun
+import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.scheduleRows
+import com.rtapps.bulbous.ui.components.BulbousSwitch
+import com.rtapps.bulbous.ui.components.EntityCard
+import com.rtapps.bulbous.ui.components.OneUiAlertDialog
+import com.rtapps.bulbous.ui.components.SquircleIconBox
+import com.rtapps.bulbous.ui.screens.schedules.actionLabel
+import com.rtapps.bulbous.ui.screens.schedules.clockOf
+import com.rtapps.bulbous.ui.screens.schedules.flagRes
+import com.rtapps.bulbous.ui.screens.schedules.stampOf
+import com.rtapps.bulbous.ui.theme.BulbousShapes
+import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.ui.theme.Spacing
+import com.rtapps.bulbous.util.currentTimeMillis
+import com.rtapps.bulbous.util.getPlatform
+import com.rtapps.bulbous.util.haptic
+import com.rtapps.bulbous.util.localZoneOffsetMillisAt
+import com.rtapps.bulbous.viewmodel.BulbViewModel
+import org.jetbrains.compose.resources.stringResource
+import bulbous.composeapp.generated.resources.Res
+import bulbous.composeapp.generated.resources.back
+import bulbous.composeapp.generated.resources.cancel
+import bulbous.composeapp.generated.resources.delete
+import bulbous.composeapp.generated.resources.delete_schedule
+import bulbous.composeapp.generated.resources.no_schedules
+import bulbous.composeapp.generated.resources.schedule_delete_confirm
+import bulbous.composeapp.generated.resources.schedule_missed_more
+import bulbous.composeapp.generated.resources.schedule_missed_subtitle
+import bulbous.composeapp.generated.resources.schedule_missed_title
+import bulbous.composeapp.generated.resources.schedule_new
+import bulbous.composeapp.generated.resources.schedule_no_days
+import bulbous.composeapp.generated.resources.schedule_row_disabled
+import bulbous.composeapp.generated.resources.schedule_row_subtitle
+import bulbous.composeapp.generated.resources.schedules
+
+/**
+ * How many missed runs the report names before it stops listing them: a report is news, not a log,
+ * and a month-long absence can cap out at one entry per day per Schedule.
+ */
+private const val MISSED_REPORT_LIMIT = 5
+
+/**
+ * Programaciones — the pushed list of Schedules (ADR-0002: app-side rules, so this whole screen is
+ * Android-only; the shell never routes here on desktop, and [supportsSchedules] is the one gate
+ * every entry point shares).
+ *
+ * Rows are a read-only projection of the evaluator ([scheduleRows]): target, action, next run and an
+ * on/off switch, with a Schedule that cannot run flagged and shown without a next run instead of
+ * silently doing nothing. The missed-run report at the top is what the evaluating engine published
+ * ([BulbViewModel.missedRuns]) — this screen never re-evaluates, so it can never call a run missed
+ * that the engine applied. It is not gated on the notification permission: a denied permission
+ * silences the notification, never the report.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SchedulesScreen(
+    viewModel: BulbViewModel,
+    onBack: () -> Unit,
+    onNewSchedule: () -> Unit,
+    onEditSchedule: (Schedule) -> Unit
+) {
+    val settings by viewModel.repository.settings.collectAsState()
+    val bulbs by viewModel.bulbs.collectAsState()
+    val missedRuns by viewModel.missedRuns.collectAsState()
+
+    // The zone the evaluator resolves wall-clock times with; the device's own rules.
+    val zone = remember { LocalZone { localZoneOffsetMillisAt(it) } }
+    val rows = remember(settings, bulbs, zone) {
+        scheduleRows(settings, bulbs, currentTimeMillis(), zone)
+    }
+
+    var pendingDelete by remember { mutableStateOf<Schedule?>(null) }
+    pendingDelete?.let { schedule ->
+        OneUiAlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = stringResource(Res.string.delete_schedule),
+            message = stringResource(
+                Res.string.schedule_delete_confirm,
+                targetLabelOf(schedule.target, bulbs)
+            ),
+            confirmText = stringResource(Res.string.delete),
+            isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+            onConfirm = {
+                viewModel.deleteSchedule(schedule.id)
+                pendingDelete = null
+            },
+            dismissText = stringResource(Res.string.cancel)
+        )
+    }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(Res.string.schedules)) },
+                navigationIcon = {
+                    IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(Res.string.back)
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surface
+                )
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                start = Spacing.MD,
+                end = Spacing.MD,
+                bottom = Spacing.XL
+            ),
+            verticalArrangement = Arrangement.spacedBy(Spacing.MD)
+        ) {
+            if (missedRuns.isNotEmpty()) {
+                item {
+                    MissedRunsCard(
+                        runs = missedRuns,
+                        bulbs = bulbs,
+                        scenes = settings.scenes
+                    )
+                }
+            }
+
+            item {
+                FilledTonalButton(
+                    onClick = {
+                        haptic.clickFeedback()
+                        onNewSchedule()
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(Spacing.XS))
+                    Text(stringResource(Res.string.schedule_new))
+                }
+            }
+
+            if (rows.isEmpty()) {
+                item {
+                    Text(
+                        text = stringResource(Res.string.no_schedules),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            } else {
+                item {
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = BulbousShapes.card,
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        )
+                    ) {
+                        Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
+                            rows.forEachIndexed { index, row ->
+                                ScheduleRowCard(
+                                    row = row,
+                                    bulbs = bulbs,
+                                    scenes = settings.scenes,
+                                    onToggle = { enabled ->
+                                        viewModel.setScheduleEnabled(row.schedule.id, enabled)
+                                    },
+                                    onEdit = { onEditSchedule(row.schedule) },
+                                    onDelete = { pendingDelete = row.schedule }
+                                )
+                                if (index < rows.size - 1) {
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(horizontal = Spacing.MD),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The report at the top: the newest [MISSED_REPORT_LIMIT] misses, then a count. It exists whatever
+ * the notification permission says — see [BulbViewModel.missedRuns].
+ */
+@Composable
+private fun MissedRunsCard(
+    runs: List<SkippedRun>,
+    bulbs: List<WizBulb>,
+    scenes: List<CapturedScene>
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = BulbousShapes.card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
+            Row(
+                modifier = Modifier.padding(horizontal = Spacing.MD, vertical = Spacing.XS),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    Icons.Filled.NotificationsPaused,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(Spacing.XS))
+                Text(
+                    text = stringResource(Res.string.schedule_missed_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+            runs.take(MISSED_REPORT_LIMIT).forEach { run ->
+                MissedRunRow(run = run, bulbs = bulbs, scenes = scenes)
+            }
+            if (runs.size > MISSED_REPORT_LIMIT) {
+                Text(
+                    text = stringResource(Res.string.schedule_missed_more, runs.size - MISSED_REPORT_LIMIT),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = BulbousTheme.colors.ink2,
+                    modifier = Modifier.padding(horizontal = Spacing.MD, vertical = Spacing.XXS)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MissedRunRow(
+    run: SkippedRun,
+    bulbs: List<WizBulb>,
+    scenes: List<CapturedScene>
+) {
+    EntityCard(
+        icon = {
+            SquircleIconBox {
+                Icon(
+                    Icons.Filled.NotificationsPaused,
+                    contentDescription = null,
+                    tint = BulbousTheme.colors.ink2
+                )
+            }
+        },
+        title = {
+            Text(
+                text = targetLabelOf(run.target, bulbs),
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        subtitle = {
+            Text(
+                text = stringResource(
+                    Res.string.schedule_missed_subtitle,
+                    actionLabel(run.action, scenes),
+                    stampOf(run.at)
+                ),
+                style = MaterialTheme.typography.bodySmall,
+                color = BulbousTheme.colors.ink2,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    )
+}
+
+/** One Schedule: target, action, next run (or why there is none), on/off, delete, and tap-to-edit. */
+@Composable
+private fun ScheduleRowCard(
+    row: ScheduleRow,
+    bulbs: List<WizBulb>,
+    scenes: List<CapturedScene>,
+    onToggle: (Boolean) -> Unit,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val schedule = row.schedule
+    EntityCard(
+        onClick = {
+            haptic.clickFeedback()
+            onEdit()
+        },
+        title = {
+            Text(
+                text = targetLabelOf(schedule.target, bulbs),
+                style = MaterialTheme.typography.bodyLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        subtitle = {
+            Text(
+                text = rowSubtitle(row, scenes),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (row.flag != null) BulbousTheme.colors.statusOffline else BulbousTheme.colors.ink2,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        },
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                BulbousSwitch(
+                    checked = schedule.enabled,
+                    onCheckedChange = { checked ->
+                        haptic.clickFeedback()
+                        onToggle(checked)
+                    },
+                    contentDescription = stringResource(Res.string.schedules)
+                )
+                IconButton(
+                    onClick = {
+                        haptic.clickFeedback()
+                        onDelete()
+                    }
+                ) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = stringResource(Res.string.delete_schedule),
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
+        }
+    )
+}
+
+/** The row's second line: the flag when it cannot run, otherwise when it next does. */
+@Composable
+private fun rowSubtitle(
+    row: ScheduleRow,
+    scenes: List<CapturedScene>
+): String {
+    val schedule = row.schedule
+    val action = actionLabel(schedule.action, scenes)
+    return when {
+        row.flag != null -> stringResource(flagRes(row.flag))
+        !schedule.enabled ->
+            stringResource(Res.string.schedule_row_disabled, action, clockOf(schedule.hour, schedule.minute))
+        row.nextRunAt != null -> stringResource(Res.string.schedule_row_subtitle, action, stampOf(row.nextRunAt))
+        else -> stringResource(Res.string.schedule_no_days)
+    }
+}
+
+/** The name of what a Schedule targets, falling back to the stored id when it is gone. */
+private fun targetLabelOf(target: String, bulbs: List<WizBulb>): String =
+    bulbs.firstOrNull { it.mac == target }?.displayName ?: target
+
+/** The platform rule of ADR-0002 in one place, for every Schedules entry point. */
+internal fun scheduleSurfaceAvailable(): Boolean = getPlatform().supportsSchedules
