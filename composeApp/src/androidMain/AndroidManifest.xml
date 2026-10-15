@@ -9,6 +9,13 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Re-arm the Schedules after a reboot or an app update, both of which clear every alarm. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Opens the system dialog that exempts the app from battery optimization, asked from the
+         Programaciones card (issue #34). Play-policy sensitive, and it stays because this app's core
+         function is exactly what the optimization impairs: an inexact alarm is held until the OS's
+         maintenance window, and the measured deferral on the S25 was 8 minutes (a run due 16:56
+         fired 17:04), so "off at 23:30" is not a promise without the exemption. Do not remove it as
+         "cleanup" without reading docs/lessons.md and ADR-0002 first. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:name=".BulbousApplication"
