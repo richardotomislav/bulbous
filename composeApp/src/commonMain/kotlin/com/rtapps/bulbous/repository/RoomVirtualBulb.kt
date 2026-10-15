@@ -2,6 +2,7 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.aggregatedTempRange
 
 /**
  * Pure aggregation of a [Room]'s member bulbs into the single virtual [WizBulb] the UI
@@ -51,6 +52,7 @@ fun buildVirtualRoomBulb(room: Room, actualBulbs: List<WizBulb>): WizBulb {
         homeId = room.homeId,
         hasRgb = supportsRgb,
         hasTemp = supportsTemp,
+        cctRange = members.aggregatedTempRange(),
         iconType = room.iconType,
         isOnline = isAnyOnline
     )
