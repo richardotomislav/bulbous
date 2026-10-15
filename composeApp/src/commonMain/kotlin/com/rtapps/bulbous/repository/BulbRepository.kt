@@ -21,6 +21,7 @@ import com.rtapps.bulbous.repository.core.BulbPersistence
 import com.rtapps.bulbous.repository.core.BulbStateManager
 import com.rtapps.bulbous.util.CommonErrorHandler
 import com.rtapps.bulbous.util.AppLogger
+import com.rtapps.bulbous.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -104,6 +105,19 @@ class BulbRepository(
         scope = repositoryScope,
         bulbControl = bulbControl,
         restoreScope = { macs -> restoreEffectScope(macs) }
+    )
+    /**
+     * "Last seen" per bulb (#28). Stamped in memory on every refresh that finds a bulb online;
+     * persisted into settings only when one drops off (see the collector in `init`), so the
+     * periodic refresh cycle keeps writing nothing.
+     */
+    private val _lastSeenAt = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val detailsOperations = BulbDetailsOperations(
+        bulbs = _bulbs,
+        protocolCore = protocolCore,
+        bulbControl = bulbControl,
+        lastSeenAt = { _settings.value.bulbLastSeen + _lastSeenAt.value },
+        refreshBulb = { mac -> refreshBulb(mac) }
     )
     // The control surface (per-mac ops, Room fan-out, multi-target apply, optimistic rollback) and
     // Scene CRUD live beside the EffectsEngine; the repository delegates so its public API — and
@@ -452,6 +466,19 @@ class BulbRepository(
 
     suspend fun discoverByMac(mac: String): Result<WizBulb> = discoveryCoordinator.discoverByMac(mac) { addBulb(it) }
 
+    // ── Bulb details (#28) ───────────────────────────────────────────────────────────────────
+    // Read-only projection over the config responses, plus the one maintenance action (reboot).
+    // No factory reset exists anywhere in the app — do not add one.
+
+    /** The Bulb details sheet's data; see [BulbDetailsOperations.details]. */
+    suspend fun bulbDetails(mac: String): Result<BulbDetails> = detailsOperations.details(mac)
+
+    /** Reboots [mac] and re-polls until it answers again or [timeoutMillis] elapses. */
+    suspend fun rebootBulbAndAwait(
+        mac: String,
+        timeoutMillis: Long = BulbDetailsOperations.REBOOT_TIMEOUT_MS
+    ): Result<Boolean> = detailsOperations.rebootAndAwait(mac, timeoutMillis)
+
     /**
      * Briefly flash a bulb at [ip] so the user can visually identify it (used by setup/manage
      * screens). Reads current pilot state and either dips brightness or does an on/off blink;
@@ -506,6 +533,24 @@ class BulbRepository(
                         logger.w("Persistence", "Failed to save debounced update", context = mapOf("error" to (e.message ?: "Unknown")))
                     }
                 }
+        }
+
+        // Last seen (#28): stamp every bulb that answers, and persist the map only at the moment
+        // one drops off — the value the Bulb details sheet actually needs — so a quiet refresh
+        // cycle still writes nothing.
+        repositoryScope.launch {
+            var wasOnline = emptySet<String>()
+            _bulbs.collect { current ->
+                val now = currentTimeMillis()
+                val online = current.filter { it.isOnline && !it.isRoom }.map { it.mac }
+                if (online.isNotEmpty()) {
+                    _lastSeenAt.update { seen -> seen + online.associateWith { now } }
+                }
+                if (wasOnline.any { it !in online }) {
+                    updateSettings { it.copy(bulbLastSeen = it.bulbLastSeen + _lastSeenAt.value) }
+                }
+                wasOnline = online.toSet()
+            }
         }
 
         homeAutoSwitcher.start()
