@@ -162,7 +162,7 @@ private fun SceneRow(
 
 /** The Scene's captured scope, named: "Salón", or "Cocina +2" for a multi-selection. */
 @Composable
-private fun sceneScopeLabel(scene: CapturedScene, bulbs: List<WizBulb>): String {
+internal fun sceneScopeLabel(scene: CapturedScene, bulbs: List<WizBulb>): String {
     val names = scene.scopeMacs.mapNotNull { mac -> bulbs.find { it.mac == mac }?.displayName }
     return when {
         names.isEmpty() -> stringResource(Res.string.scene_scope_missing)

@@ -17,13 +17,10 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -34,15 +31,12 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,8 +60,6 @@ import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import bulbous.composeapp.generated.resources.Res
-import bulbous.composeapp.generated.resources.all_off
-import bulbous.composeapp.generated.resources.all_on
 import bulbous.composeapp.generated.resources.nav_lights
 import bulbous.composeapp.generated.resources.nav_settings
 import bulbous.composeapp.generated.resources.quick_actions
@@ -214,9 +206,8 @@ fun AppShell(
 
     if (quickActionsOpen) {
         QuickActionsSheet(
-            onDismiss = { quickActionsOpen = false },
-            onAllOn = { viewModel.toggleAll(true) },
-            onAllOff = { viewModel.toggleAll(false) }
+            viewModel = viewModel,
+            onDismiss = { quickActionsOpen = false }
         )
     }
 }
@@ -312,63 +303,5 @@ private fun RowScope.QuickActionsButton(onClick: () -> Unit) {
         )
     ) {
         Icon(Icons.Filled.Bolt, contentDescription = stringResource(Res.string.quick_actions))
-    }
-}
-
-/**
- * Center-sheet quick actions: all-on / all-off in two taps. Saved quick actions and Scenes
- * join it with ticket #15. No `ButtonGroup` in here — it crashes inside `ModalBottomSheet`
- * on the current material3 line (AGENTS.md 2.1).
- */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun QuickActionsSheet(
-    onDismiss: () -> Unit,
-    onAllOn: () -> Unit,
-    onAllOff: () -> Unit
-) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState()
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = Spacing.LG)
-                .padding(bottom = Spacing.XL),
-            verticalArrangement = Arrangement.spacedBy(Spacing.SM)
-        ) {
-            Text(
-                text = stringResource(Res.string.quick_actions),
-                style = MaterialTheme.typography.titleLarge
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.SM)
-            ) {
-                FilledTonalButton(
-                    onClick = {
-                        haptic.mediumFeedback()
-                        onAllOn()
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = CircleShape
-                ) {
-                    Text(stringResource(Res.string.all_on))
-                }
-                FilledTonalButton(
-                    onClick = {
-                        haptic.mediumFeedback()
-                        onAllOff()
-                        onDismiss()
-                    },
-                    modifier = Modifier.weight(1f).height(56.dp),
-                    shape = CircleShape
-                ) {
-                    Text(stringResource(Res.string.all_off))
-                }
-            }
-        }
     }
 }

@@ -318,4 +318,5 @@
     <string name="effect_speed">Speed</string>
     <string name="effect_stop">Stop</string>
     <string name="error_effect_start">Could not start the effect: %s</string>
+    <string name="saved_actions">Saved</string>
 </resources>
