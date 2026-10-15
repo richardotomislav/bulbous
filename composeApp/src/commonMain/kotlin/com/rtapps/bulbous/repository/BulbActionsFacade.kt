@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizError
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -25,13 +26,23 @@ class BulbActionsFacade(
 
     /**
      * Live stream of bulbs/rooms visible in the currently active home — i.e. belonging to
-     * [com.rtapps.bulbous.model.AppSettings.activeHomeId] and not marked [WizBulb.isHidden].
+     * [com.rtapps.bulbous.model.AppSettings.activeHomeId], not marked [WizBulb.isHidden] and not
+     * a Room with no members left (such a Room has nothing to command, so offering it would only
+     * produce a tap that silently does nothing).
      * This is the single filtering definition consumers should observe instead of re-filtering
      * `repository.bulbs` themselves.
      */
     fun visibleEntities(): Flow<List<WizBulb>> =
         combine(repository.bulbs, repository.settings) { allEntities, settings ->
-            allEntities.filter { it.homeId == settings.activeHomeId && !it.isHidden }
+            val memberlessRoomIds = settings.rooms
+                .filter { it.bulbMacs.isEmpty() }
+                .map { it.id }
+                .toSet()
+            allEntities.filter {
+                it.homeId == settings.activeHomeId &&
+                    !it.isHidden &&
+                    it.mac !in memberlessRoomIds
+            }
         }
 
     /**
@@ -50,8 +61,21 @@ class BulbActionsFacade(
      */
     suspend fun visibleEntitiesNow(): List<WizBulb> = visibleEntities().first()
 
-    /** Toggles a single bulb or room by [mac] — delegates straight to the repository. */
-    suspend fun toggleEntity(mac: String): Result<Unit> = repository.toggleBulb(mac)
+    /**
+     * Toggles a single bulb or room by [mac] — delegates to the repository, but only for entities
+     * that are currently visible.
+     *
+     * The platforms hand this facade macs captured in a snapshot (tile dialog row, widget row,
+     * Device Controls card) that can be stale: the bulb was hidden or its home stopped being the
+     * active one in the meantime. Acting on such a mac would command a bulb no surface shows, so
+     * it fails instead — with no protocol traffic.
+     */
+    suspend fun toggleEntity(mac: String): Result<Unit> {
+        if (visibleEntitiesNow().none { it.mac == mac }) {
+            return Result.failure(WizError.BulbError("Bulb $mac is not visible in the active home"))
+        }
+        return repository.toggleBulb(mac)
+    }
 
     /**
      * Toggles every visible (active-home, non-hidden) physical bulb at once.

@@ -104,7 +104,8 @@ class BulbCrudOperations(
 
     /**
      * Add a new bulb or update an existing one by MAC address.
-     * Preserves all existing fields (alias, homeId, iconType, etc.) when updating.
+     * Preserves the existing bulb's user-owned fields (alias, homeId, iconType, isHidden) when
+     * updating.
      */
     suspend fun addOrUpdateBulb(bulb: WizBulb): Result<Unit> = mutex.withLock {
         try {
@@ -121,6 +122,7 @@ class BulbCrudOperations(
                         bulb.iconType
                     },
                     isOnline = true,
+                    isHidden = existingBulb.isHidden,
                     hasRgb = bulb.hasRgb ?: existingBulb.hasRgb,
                     hasTemp = bulb.hasTemp ?: existingBulb.hasTemp,
                     cctRange = bulb.cctRange ?: existingBulb.cctRange,

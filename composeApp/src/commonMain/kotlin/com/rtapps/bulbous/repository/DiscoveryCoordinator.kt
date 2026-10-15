@@ -49,20 +49,12 @@ class DiscoveryCoordinator(
                         if (bulbs.value.none { it.mac == bulb.mac }) {
                             bulbs.update { it + onlineBulb }
                         } else {
-                            // Bulb already known: update state and mark as online, preserving capabilities
+                            // Bulb already known: overlay the discovered readings onto the stored
+                            // bulb, keeping its user-owned fields (see the shared merge
+                            // definition — this is where hidden bulbs used to come back).
                             bulbs.update { list ->
                                 list.map { existing ->
-                                    if (existing.mac == bulb.mac) {
-                                        onlineBulb.copy(
-                                            alias = existing.alias,
-                                            homeId = existing.homeId,
-                                            iconType = existing.iconType,
-                                            hasRgb = onlineBulb.hasRgb ?: existing.hasRgb,
-                                            hasTemp = onlineBulb.hasTemp ?: existing.hasTemp,
-                                            cctRange = onlineBulb.cctRange ?: existing.cctRange,
-                                            moduleName = onlineBulb.moduleName ?: existing.moduleName
-                                        )
-                                    } else existing
+                                    if (existing.mac == bulb.mac) existing.refreshedFrom(bulb) else existing
                                 }
                             }
                         }
