@@ -22,9 +22,11 @@ data class CapturedScene(
 /**
  * The `setPilot` parameters a captured Scene — or a [LightMode] — re-applies.
  *
- * Rhythm (`schdPsetId`) and dynamic-scene `speed` are deliberately absent: rhythm authoring is
- * out of scope (docs/redesign-brief.md) and the app never sends `speed`, so nothing here could
- * round-trip them.
+ * Rhythm (`schdPsetId`) and dynamic-scene `speed` are deliberately absent: this carries what a
+ * Scene authored in the app re-applies, and rhythm authoring is out of scope
+ * (docs/redesign-brief.md). Re-activating the bulb's own preset is in scope, but it is not a
+ * params write — it is the bare state-on
+ * [com.rtapps.bulbous.protocol.core.WizBulbControl.reactivateRhythm] sends.
  */
 @Serializable
 data class SceneParams(

@@ -1240,6 +1240,100 @@ class BulbRepositoryTest {
         }
     }
 
+    // ── Rhythm re-activation (ticket #27) ───────────────────────────────────────────────
+
+    @Test
+    fun `reactivateRhythm on a bulb sends the bare state-on and nothing else`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(state = false, dimming = 42).copy(schdPsetId = 5)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        fixture.protocol.turnOnCalls.clear()
+
+        val result = fixture.repository.reactivateRhythm(listOf(bulb.mac))
+        runCurrent()
+
+        assertTrue(result.isSuccess)
+        // The whole command: the bulb resumes its preset only for a write with no mode, brightness
+        // or temperature, so any other command list having an entry would mean the preset is
+        // suppressed instead of re-activated.
+        assertEquals(listOf(bulb.ip), fixture.protocol.reactivateRhythmCalls)
+        assertTrue(fixture.protocol.turnOnCalls.isEmpty(), "no dimming-carrying turn-on")
+        assertTrue(fixture.protocol.turnOffCalls.isEmpty())
+        assertTrue(fixture.protocol.setBrightnessCalls.isEmpty())
+        assertTrue(fixture.protocol.setTemperatureCalls.isEmpty())
+        assertTrue(fixture.protocol.setColorCalls.isEmpty())
+        assertTrue(fixture.protocol.setSceneCalls.isEmpty())
+    }
+
+    @Test
+    fun `reactivateRhythm turns the bulb on optimistically and rolls back when the write fails`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(state = false)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        fixture.protocol.failControlCalls = true
+
+        val result = fixture.repository.reactivateRhythm(listOf(bulb.mac))
+        runCurrent()
+
+        assertTrue(result.isFailure)
+        assertFalse(fixture.repository.bulbs.value.first { it.mac == bulb.mac }.state)
+    }
+
+    @Test
+    fun `reactivateRhythm on a unanimous Room re-activates every member`() {
+        val protocol = FakeBulbousProtocol()
+        val bulbA = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = true).copy(schdPsetId = 5)
+        val bulbB = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = true).copy(schdPsetId = 5)
+        protocol.refreshableByMac[bulbA.mac] = bulbA
+        protocol.refreshableByMac[bulbB.mac] = bulbB
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(bulbA)
+            fixture.repository.addBulb(bulbB)
+            runCurrent()
+            fixture.repository.createRoom(name = "Salón", bulbMacs = listOf(bulbA.mac, bulbB.mac))
+            runCurrent()
+            val roomId = fixture.repository.settings.value.rooms.first().id
+
+            val result = fixture.repository.reactivateRhythm(listOf(roomId))
+            runCurrent()
+
+            assertTrue(result.isSuccess)
+            assertEquals(listOf(bulbA.ip, bulbB.ip), protocol.reactivateRhythmCalls.sorted())
+            assertTrue(protocol.turnOnCalls.isEmpty(), "no dimming-carrying turn-on")
+            assertTrue(protocol.setTemperatureCalls.isEmpty())
+            assertTrue(protocol.setSceneCalls.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a Room reports the preset only when every member reports the same one`() {
+        val protocol = FakeBulbousProtocol()
+        val agreeing = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1").copy(schdPsetId = 5)
+        val nothingReported = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2")
+        protocol.refreshableByMac[agreeing.mac] = agreeing
+        protocol.refreshableByMac[nothingReported.mac] = nothingReported
+
+        runRepositoryTest(protocol = protocol) { fixture ->
+            fixture.repository.addBulb(agreeing)
+            fixture.repository.addBulb(nothingReported)
+            runCurrent()
+
+            fixture.repository.createRoom(name = "Salón", bulbMacs = listOf(agreeing.mac, nothingReported.mac))
+            runCurrent()
+            val mixedRoomId = fixture.repository.settings.value.rooms.first().id
+            assertEquals(null, fixture.repository.bulbs.value.first { it.mac == mixedRoomId }.schdPsetId)
+
+            fixture.repository.updateBulb(nothingReported.mac) { it.copy(schdPsetId = 5) }
+            runCurrent()
+            assertEquals(5, fixture.repository.bulbs.value.first { it.mac == mixedRoomId }.schdPsetId)
+
+            fixture.repository.updateBulb(nothingReported.mac) { it.copy(schdPsetId = 7) }
+            runCurrent()
+            assertEquals(null, fixture.repository.bulbs.value.first { it.mac == mixedRoomId }.schdPsetId)
+        }
+    }
+
     // ── Captured Scenes (#13) ───────────────────────────────────────────
 
     private fun testScene(

@@ -403,6 +403,14 @@ class BulbRepository(
     suspend fun applyParams(macs: List<String>, params: SceneParams): Result<Unit> =
         controlOperations.applyParams(macs, params)
 
+    /**
+     * Re-activates the manufacturer Rhythm preset of every MAC in [macs] — the one command that
+     * resumes it, so the UI must reach the preset through here and never through a turn-on. See
+     * [BulbControlOperations.reactivateRhythmTargets].
+     */
+    suspend fun reactivateRhythm(macs: List<String>): Result<Unit> =
+        controlOperations.reactivateRhythmTargets(macs)
+
     // ── Captured Scenes (#13) ────────────────────────────────────────────────────────────────
     // Capture/rename/delete are settings writes; apply goes through the multi-target seam above.
 

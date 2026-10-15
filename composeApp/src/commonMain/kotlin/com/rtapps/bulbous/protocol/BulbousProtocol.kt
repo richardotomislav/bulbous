@@ -406,6 +406,11 @@ class BulbousProtocol(
     override suspend fun setScene(ip: String, sceneId: Int): Result<Boolean> =
         sendSetPilot(ip, WizMessageCodec.buildSetPilotSceneParams(sceneId))
 
+    // Bare `state: true` — no dimming, temp, mode or sceneId. Anything else in the write makes the
+    // bulb ignore its Rhythm preset instead of resuming it.
+    override suspend fun reactivateRhythm(ip: String): Result<Boolean> =
+        sendSetPilot(ip, WizMessageCodec.buildSetPilotStateParams(state = true))
+
     override suspend fun pulse(ip: String, delta: Int, duration: Int): Result<Boolean> {
         val params = WizMessageCodec.buildPulseParams(delta, duration)
         return sendCommand(ip, "pulse", params).mapCatching { it.result?.get("success")?.jsonPrimitive?.boolean ?: false }
