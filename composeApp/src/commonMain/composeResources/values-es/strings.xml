@@ -448,7 +448,7 @@
     <string name="details_capability_dimmable">Blanco regulable sin temperatura</string>
     <!-- Joins two Capability facts. Positional so a translator can reorder them. -->
     <string name="details_capability_join">%1$s · %2$s</string>
-    <string name="details_kelvin_range">%1$d-%2$d K</string>
+    <string name="details_kelvin_range">%1$d-%2$d&#160;K</string>
     <string name="details_offline_title">Por qué puede estar sin conexión</string>
     <string name="details_offline_hint">Otra red o subred Wi-Fi, la banda de 5 GHz (las bombillas WiZ solo usan 2,4 GHz) o que la bombilla se quedara sin corriente.</string>
     <string name="details_reboot">Reiniciar la bombilla</string>
