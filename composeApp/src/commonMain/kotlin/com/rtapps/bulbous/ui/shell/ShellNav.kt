@@ -5,6 +5,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.rtapps.bulbous.model.Schedule
 
 /** Root tabs: 2 tabs plus a center quick-actions button (redesign brief). */
 enum class ShellTab { Luces, Ajustes }
@@ -34,6 +35,16 @@ sealed interface ShellRoute {
      * so the add-bulb path cannot land anywhere but the add section.
      */
     data class Manage(val section: ManageSection = ManageSection.Overview) : ShellRoute
+
+    /**
+     * Programaciones: every Schedule the app runs (ticket #25). Only Ajustes pushes it, and only
+     * where `Platform.supportsSchedules` says the platform runs Schedules at all (ADR-0002) — on
+     * desktop the row that would push this is not composed, so the route is unreachable there.
+     */
+    data object Schedules : ShellRoute
+
+    /** The Schedule editor: [schedule] null creates one, pre-filled for [target] when it is given. */
+    data class ScheduleEditor(val schedule: Schedule?, val target: String?) : ShellRoute
 }
 
 /**

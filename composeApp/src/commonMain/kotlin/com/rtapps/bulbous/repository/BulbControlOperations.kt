@@ -4,6 +4,7 @@ import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.model.asLocalControlRestrictionOrNull
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.CommonErrorHandler
@@ -78,9 +79,10 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+        val targetDimming = oldBulb.capability.clampDimming(dimming)
 
-        return withOptimisticUpdate(mac, { it.copy(dimming = dimming) }) {
-            val result = bulbControl.setBrightness(oldBulb.ip, dimming)
+        return withOptimisticUpdate(mac, { it.copy(dimming = targetDimming) }) {
+            val result = bulbControl.setBrightness(oldBulb.ip, targetDimming)
             if (result.isFailure) {
                 return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Brightness failed"))
             }
@@ -95,10 +97,11 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+        val targetDimming = oldBulb.capability.clampDimming(dimming ?: oldBulb.dimming)
+        val targetTemp = oldBulb.capability.clampTemp(temp)
 
-        return withOptimisticUpdate(mac, { it.copy(temp = temp, dimming = targetDimming) }) {
-            val result = bulbControl.setTemperature(oldBulb.ip, temp, targetDimming)
+        return withOptimisticUpdate(mac, { it.copy(temp = targetTemp, dimming = targetDimming) }) {
+            val result = bulbControl.setTemperature(oldBulb.ip, targetTemp, targetDimming)
             if (result.isFailure) {
                 return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Temperature failed"))
             }
@@ -113,7 +116,7 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+        val targetDimming = oldBulb.capability.clampDimming(dimming ?: oldBulb.dimming)
 
         return withOptimisticUpdate(mac, { it.copy(r = r, g = g, b = b, dimming = targetDimming) }) {
             val result = bulbControl.setColor(oldBulb.ip, r, g, b, targetDimming)
@@ -148,7 +151,7 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+        val targetDimming = oldBulb.capability.clampDimming(dimming ?: oldBulb.dimming)
 
         return withOptimisticUpdate(mac, { it.copy(state = true, dimming = targetDimming) }) {
             val result = bulbControl.turnOn(oldBulb.ip, targetDimming)
@@ -171,6 +174,39 @@ class BulbControlOperations(
             val result = bulbControl.turnOff(oldBulb.ip)
             if (result.isFailure) {
                 return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Turn off failed"))
+            }
+            scheduleResponsivePoll(mac)
+            Result.success(Unit)
+        }
+    }
+
+    /**
+     * Re-activates the manufacturer Rhythm preset of every MAC in [macs] (the Control screen's
+     * scope: one Bulb, one Room, or a multi-selection).
+     */
+    suspend fun reactivateRhythmTargets(macs: List<String>): Result<Unit> =
+        fanOutToTargets(macs, "reactivate rhythm") { reactivateRhythm(it) }
+
+    /**
+     * Re-activates a bulb's own manufacturer Rhythm preset — the one scheduling-like behaviour the
+     * bulb does by itself.
+     *
+     * Deliberately NOT the turn-on path: it writes no dimming, temperature, mode or scene, since the
+     * bulb only resumes the preset for a write that carries none of them (see
+     * [WizBulbControl.reactivateRhythm]). Brightness and temperature stay untouched locally too —
+     * the bulb re-reports preset and level on the responsive poll.
+     */
+    private suspend fun reactivateRhythm(mac: String): Result<Unit> {
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "reactivate rhythm") { memberMac -> reactivateRhythm(memberMac) }
+        }
+        val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
+            ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+
+        return withOptimisticUpdate(mac, { it.copy(state = true) }) {
+            val result = bulbControl.reactivateRhythm(oldBulb.ip)
+            if (result.isFailure) {
+                return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Rhythm re-activation failed"))
             }
             scheduleResponsivePoll(mac)
             Result.success(Unit)
@@ -293,8 +329,14 @@ class BulbControlOperations(
             val result = action()
             if (result.isFailure) {
                 mutex.withLock { updateBulb(mac) { snapshot } }
+                // The values were clamped into the bulb's own range before the call, so a -32602
+                // here is not a parameter error: it is the WiZ app's local-control scope refusing
+                // the write. Surface it as the permissions failure it is.
+                val refusal = result.exceptionOrNull()?.asLocalControlRestrictionOrNull()
+                if (refusal != null) Result.failure(refusal) else result
+            } else {
+                result
             }
-            result
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             mutex.withLock { updateBulb(mac) { snapshot } }

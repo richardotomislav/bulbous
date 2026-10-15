@@ -72,7 +72,8 @@ fun BulbsSection(
     onAssignRoom: (WizBulb) -> Unit,
     onToggleHidden: (WizBulb) -> Unit,
     onForget: (WizBulb) -> Unit,
-    onMoveHome: (WizBulb) -> Unit
+    onMoveHome: (WizBulb) -> Unit,
+    onDetails: (WizBulb) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
         Row(
@@ -116,7 +117,8 @@ fun BulbsSection(
                             onAssignRoom = { onAssignRoom(bulb) },
                             onToggleHidden = { onToggleHidden(bulb) },
                             onForget = { onForget(bulb) },
-                            onMoveHome = { onMoveHome(bulb) }
+                            onMoveHome = { onMoveHome(bulb) },
+                            onDetails = { onDetails(bulb) }
                         )
                         if (index < bulbs.size - 1) {
                             HorizontalDivider(
@@ -144,7 +146,8 @@ private fun ManageBulbRow(
     onAssignRoom: () -> Unit,
     onToggleHidden: () -> Unit,
     onForget: () -> Unit,
-    onMoveHome: () -> Unit
+    onMoveHome: () -> Unit,
+    onDetails: () -> Unit
 ) {
     EntityCard(
         contentAlpha = if (bulb.isHidden) 0.6f else 1f,
@@ -215,7 +218,8 @@ private fun ManageBulbRow(
                 onAssignRoom = onAssignRoom,
                 onToggleHidden = onToggleHidden,
                 onMoveHome = onMoveHome,
-                onForget = onForget
+                onForget = onForget,
+                onDetails = onDetails
             )
         }
     )
@@ -228,7 +232,8 @@ private fun BulbRowMenu(
     onAssignRoom: () -> Unit,
     onToggleHidden: () -> Unit,
     onMoveHome: () -> Unit,
-    onForget: () -> Unit
+    onForget: () -> Unit,
+    onDetails: () -> Unit
 ) {
     // Keyed on the mac: the list re-sorts as bulbs come online, and an open menu must stay with
     // its own bulb (Forget/Hide act on whichever row it is attached to).
@@ -246,6 +251,13 @@ private fun BulbRowMenu(
             expanded = menuOpen,
             onDismissRequest = { menuOpen = false }
         ) {
+            DropdownMenuItem(
+                text = { Text(stringResource(Res.string.bulb_details)) },
+                onClick = {
+                    menuOpen = false
+                    onDetails()
+                }
+            )
             DropdownMenuItem(
                 text = { Text(stringResource(Res.string.rename)) },
                 onClick = {

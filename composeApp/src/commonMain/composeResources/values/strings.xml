@@ -29,6 +29,7 @@
     <string name="brightness">Brightness</string>
     <string name="color_temperature">Color Temperature</string>
     <string name="color">Color</string>
+    <string name="color_not_supported">This bulb does not support color</string>
     <string name="rgb_color">RGB Color</string>
     <string name="scene">Scene</string>
     <string name="global_controls">Global Controls</string>
@@ -219,6 +220,8 @@
     <string name="bulb_offline_warning_title">Bulb Offline</string>
     <string name="bulb_offline_warning_message">This bulb is not reachable on the current network.</string>
     <string name="modes">Light modes</string>
+    <!-- The bulb's own vendor preset, not one of the app's light modes: the label must say whose it is. -->
+    <string name="rhythm_preset_chip">Rhythm (WiZ app)</string>
     <string name="rgb_values">RGB (%1$d, %2$d, %3$d)</string>
     <string name="icon_selection_title">Select fixture type</string>
     <string name="icon_standard">Standard</string>
@@ -273,7 +276,9 @@
     <string name="deep_scan_starting">Starting deep scan...</string>
     <string name="error_toggle_failed">Could not switch the light: %1$s</string>
     <string name="error_light_mode">Could not apply the light mode: %1$s</string>
+    <string name="error_rhythm">Could not re-activate the Rhythm preset: %1$s</string>
     <string name="error_color_update">Color update failed: %1$s</string>
+    <string name="error_local_control_restricted">The bulb refused the command. In the official WiZ app, open Settings, then Security, open Local communication settings and set Allow local to "Allow all controls".</string>
     <string name="error_capture_scene">Could not save the scene</string>
     <string name="error_apply_scene">Could not apply the scene: %1$s</string>
     <string name="error_rename_scene">Could not rename the scene: %1$s</string>
@@ -348,4 +353,95 @@
     <string name="color_wheel_hue_down">Decrease hue</string>
     <string name="color_wheel_saturation_up">Increase saturation</string>
     <string name="color_wheel_saturation_down">Decrease saturation</string>
+
+    <!-- Schedules and timers (#25, ADR-0002: app-side rules, Android only) -->
+    <string name="schedules">Schedules</string>
+    <string name="schedules_description">Rules that turn a Bulb or Room on or off, or apply a Light mode or a Scene, at the days and times you pick.</string>
+    <string name="schedule_open">Open</string>
+    <string name="schedule_new">New schedule</string>
+    <string name="no_schedules">No schedules yet.</string>
+    <string name="schedule_edit">Edit schedule</string>
+    <string name="schedule_target">Applies to</string>
+    <string name="schedule_days">Days</string>
+    <string name="schedule_time">Time</string>
+    <string name="schedule_action">Action</string>
+    <string name="schedule_needs_phone">A schedule runs while this phone is on, even with the app closed. It is missed if the phone is off or the app was force-stopped; a missed run is reported the next time you open the app and is never caught up.</string>
+    <string name="schedule_no_targets">No bulbs or rooms in this home yet.</string>
+    <string name="schedule_delete_confirm">Delete "%1$s"? The schedule stops running.</string>
+    <string name="delete_schedule">Delete schedule</string>
+    <string name="schedule_row_subtitle">%1$s · %2$s</string>
+    <!-- A run's stamp: the day, then its wall clock. Positional so a translator can reorder. -->
+    <string name="schedule_stamp">%1$s %2$s</string>
+    <string name="schedule_row_disabled">%1$s · %2$s — off</string>
+    <string name="schedule_no_days">No days selected — not running</string>
+    <string name="schedule_flag_scene_gone">The Scene is gone — not running</string>
+    <string name="schedule_flag_mode_gone">The Light mode is gone — not running</string>
+    <string name="schedule_flag_target_gone">The target is gone — not running</string>
+    <string name="schedule_flag_target_other_home">Target in another home — runs there</string>
+    <string name="schedule_action_missing">Action missing</string>
+    <string name="schedule_missed_title">Runs that did not happen</string>
+    <string name="schedule_missed_subtitle">%1$s — did not run on %2$s</string>
+    <string name="schedule_failed_subtitle">%1$s — fired on %2$s, but the bulbs could not be reached</string>
+    <string name="schedule_missed_more">%1$d more</string>
+    <string name="schedule_section_title">Schedules and timers</string>
+    <string name="schedule_create">Schedule</string>
+    <string name="schedule_create_hint">Pick the days and the time this target switches.</string>
+    <string name="timer_action">Turn off in...</string>
+    <string name="timer_minutes">%1$d min</string>
+    <string name="timer_custom_label">Minutes</string>
+    <string name="timer_start">Start</string>
+    <string name="timer_running">Off in %1$d min</string>
+    <string name="timer_none">No timer running</string>
+    <string name="timer_cancel">Cancel timer</string>
+    <string name="timer_active_title">Running timers</string>
+    <string name="error_save_schedule">Could not save the schedule: %1$s</string>
+    <string name="error_delete_schedule">Could not delete the schedule: %1$s</string>
+    <string name="error_timer">Could not set the timer: %1$s</string>
+
+    <!-- Weekday chips (Monday first, ISO-8601 like Schedule.days) -->
+    <string name="day_mon">Mon</string>
+    <string name="day_tue">Tue</string>
+    <string name="day_wed">Wed</string>
+    <string name="day_thu">Thu</string>
+    <string name="day_fri">Fri</string>
+    <string name="day_sat">Sat</string>
+    <string name="day_sun">Sun</string>
+    <!-- Bulb details (#28) -->
+    <string name="bulb_details">Bulb details</string>
+    <string name="details_state">Status</string>
+    <string name="details_online">Online</string>
+    <string name="details_ip">IP address</string>
+    <string name="details_mac">MAC address</string>
+    <string name="details_firmware">Firmware</string>
+    <string name="details_module">Module</string>
+    <string name="details_signal">Signal</string>
+    <string name="details_signal_value">%1$d dBm · %2$s</string>
+    <string name="details_last_seen">Last seen</string>
+    <string name="details_seen_now">Just now</string>
+    <string name="details_seen_minutes">%1$d min ago</string>
+    <string name="details_seen_hours">%1$d h ago</string>
+    <string name="details_seen_days">%1$d d ago</string>
+    <string name="details_seen_never">Not seen yet</string>
+    <string name="details_capability">Capability</string>
+    <string name="details_capability_color">Color</string>
+    <string name="details_capability_white">Tunable white</string>
+    <string name="details_capability_dimmable">Dimmable white</string>
+    <!-- Joins two Capability facts. Positional so a translator can reorder them. -->
+    <string name="details_capability_join">%1$s · %2$s</string>
+    <string name="details_kelvin_range">%1$d-%2$d K</string>
+    <string name="details_offline_title">Why it may be offline</string>
+    <string name="details_offline_hint">A different Wi-Fi network or subnet, the 5 GHz band (WiZ bulbs only use 2.4 GHz), or the bulb lost power.</string>
+    <string name="details_reboot">Reboot bulb</string>
+    <string name="details_reboot_confirm_title">Reboot this bulb?</string>
+    <string name="details_reboot_confirm_message">The bulb restarts and will not respond for a few seconds.</string>
+    <string name="details_rebooting">Rebooting…</string>
+    <string name="details_reboot_back">The bulb is back online.</string>
+    <string name="details_reboot_failed">The bulb did not answer. It may not have restarted.</string>
+
+    <!-- Notifications (ticket #26): the notice permission row, Android only — see SettingsScreen. -->
+    <string name="notifications">Notifications</string>
+    <string name="notifications_description">Bulbous tells you when a Schedule did not run and when a bulb that was reachable stops answering.</string>
+    <string name="notifications_allowed">Allowed</string>
+    <string name="notifications_denied">Not allowed</string>
+    <string name="notifications_allow">Allow</string>
 </resources>

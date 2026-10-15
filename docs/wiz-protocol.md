@@ -113,6 +113,23 @@ This is the primary control method. Params:
 {"method":"setPilot","params":{"state":false}}
 ```
 
+## Capability (what a bulb supports)
+
+Nothing on the wire literally says "this device has colour". The app resolves what a bulb supports
+from the bulb's own reports, **ranges first**, caching the result on the bulb:
+
+| Field | Method | Meaning |
+|-------|--------|---------|
+| `moduleName` | `getSystemConfig` | class hint only (`ESP03_SHTW1C_01`): `RGB` = colour + temperature, `TW`/`DDTW` = tunable white, `SOCKET`/`FANDIM`/anything else = dimmable white. Never overrides a reported range or channel |
+| `cctRange` | `getModelConfig` (fw >= 1.22) | usable Kelvin window, 4-element `[min, warm default, cool default, max]` |
+| `extRange`, `whiteRange` | `getUserConfig` (older firmware) | the Kelvin window when no `cctRange` is reported |
+| `schdPsetId` | `getPilot` | the manufacturer Rhythm preset the bulb is following, when it reports one |
+
+A bulb that reports none of these keeps every control: unknown is treated optimistically, so a
+missing field can never cripple a bulb. The bulb is not a reliable validator (it may clamp silently
+or answer `success` for a value it dropped), so the app clamps brightness to 10-100 and temperature
+to the bulb's own window before every write (`BulbCapability`).
+
 ## Scene ID table
 
 | ID | Scene | ID | Scene | ID | Scene |
@@ -152,7 +169,7 @@ Discovery runs a 10s time-based loop (not a fixed iteration count). A per-IP sub
 | -32700 | Parse error |
 | -32600 | Invalid request |
 | -32601 | Method not found |
-| -32602 | Invalid params |
+| -32602 | Invalid params — **also returned for valid parameters** when the WiZ app's local-communication scope is narrower than "Allow all controls" (Settings > Security > Allow local). A write this app clamped itself can only fail this way |
 | -32603 | Internal error |
 
 ## Reference

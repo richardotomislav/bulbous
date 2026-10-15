@@ -37,7 +37,8 @@ interface WizBulbControl {
      * Set the color temperature of a bulb.
      * 
      * @param ip IP address of the bulb
-     * @param temp Color temperature in Kelvin (2200-6500)
+     * @param temp Color temperature in Kelvin — the bulb's own reported window (callers that know
+     *   the bulb clamp into it; 2200-6500 when it reports none)
      * @param dimming Brightness level (10-100)
      * @return Result containing success status or error
      */
@@ -64,6 +65,18 @@ interface WizBulbControl {
      */
     suspend fun setScene(ip: String, sceneId: Int): Result<Boolean>
     
+    /**
+     * Re-activate the bulb's own manufacturer Rhythm preset.
+     *
+     * A bare `state: true` write on purpose: the bulb resumes its preset ONLY when the write
+     * carries no mode, no brightness and no temperature, which is why this cannot be [turnOn] —
+     * its dimming would suppress the preset instead of re-activating it.
+     *
+     * @param ip IP address of the bulb
+     * @return Result containing success status or error
+     */
+    suspend fun reactivateRhythm(ip: String): Result<Boolean>
+
     /**
      * Send a pulse effect to a bulb.
      * 

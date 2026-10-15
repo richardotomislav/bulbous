@@ -35,6 +35,7 @@ import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
 import bulbous.composeapp.generated.resources.Res
 import bulbous.composeapp.generated.resources.close
+import bulbous.composeapp.generated.resources.error_local_control_restricted
 import bulbous.composeapp.generated.resources.unknown
 import org.jetbrains.compose.resources.stringResource
 
@@ -51,10 +52,17 @@ fun ErrorSurface(
     modifier: Modifier = Modifier
 ) {
     val unknown = stringResource(Res.string.unknown)
+    // A refused write is shown as the localized resource its type names: the error itself carries
+    // no user-visible text (coding-standards: UI Strings).
+    val refused = stringResource(Res.string.error_local_control_restricted)
 
     // Keep the last message while the banner animates out.
     var message by remember { mutableStateOf("") }
-    SideEffect { error?.let { message = it.message ?: unknown } }
+    SideEffect {
+        error?.let {
+            message = if (it is WizError.LocalControlRestrictedError) refused else it.message ?: unknown
+        }
+    }
 
     LaunchedEffect(error) {
         if (error != null) haptic.heavyFeedback()

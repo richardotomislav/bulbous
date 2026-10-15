@@ -42,6 +42,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizScene
 import com.rtapps.bulbous.model.aggregateBulb
 import com.rtapps.bulbous.ui.components.SceneNameDialog
@@ -54,6 +55,7 @@ import com.rtapps.bulbous.ui.screens.control.EffectsSection
 import com.rtapps.bulbous.ui.screens.control.HeroGlow
 import com.rtapps.bulbous.ui.screens.control.ModesSection
 import com.rtapps.bulbous.ui.screens.control.PowerOrb
+import com.rtapps.bulbous.ui.screens.control.ScheduleActionsSection
 import com.rtapps.bulbous.ui.screens.control.ScenesBlock
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
@@ -68,6 +70,7 @@ import bulbous.composeapp.generated.resources.back
 import bulbous.composeapp.generated.resources.bulb_offline_warning_message
 import bulbous.composeapp.generated.resources.bulb_offline_warning_title
 import bulbous.composeapp.generated.resources.capture_scene_hint
+import bulbous.composeapp.generated.resources.color_not_supported
 import bulbous.composeapp.generated.resources.scene
 import bulbous.composeapp.generated.resources.scene_saved
 import bulbous.composeapp.generated.resources.save_scene
@@ -91,7 +94,8 @@ fun SharedTransitionScope.BulbControlScreen(
     viewModel: BulbViewModel,
     targetMacs: List<String>,
     animatedVisibilityScope: AnimatedVisibilityScope,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onSchedule: (String) -> Unit
 ) {
     val bulbs by viewModel.bulbs.collectAsState()
     val entities = remember(targetMacs, bulbs) {
@@ -117,16 +121,19 @@ fun SharedTransitionScope.BulbControlScreen(
     val brightnessInteractionSource = remember { MutableInteractionSource() }
     val isBrightnessDragged by brightnessInteractionSource.collectIsDraggedAsState()
     val reduceMotion = LocalReduceMotion.current
-    var localBrightness by remember(scope.mac) { mutableIntStateOf(scope.dimming) }
+    var localBrightness by remember(scope.mac) { mutableIntStateOf(scope.capability.clampDimming(scope.dimming)) }
     LaunchedEffect(scope.dimming, isBrightnessDragged) {
-        if (!isBrightnessDragged) localBrightness = scope.dimming
+        if (!isBrightnessDragged) localBrightness = scope.capability.clampDimming(scope.dimming)
     }
 
     val tempInteractionSource = remember { MutableInteractionSource() }
     val isTempDragged by tempInteractionSource.collectIsDraggedAsState()
-    var localTemp by remember(scope.mac) { mutableIntStateOf(scope.temp ?: 4000) }
+    var localTemp by remember(scope.mac) {
+        mutableIntStateOf(scope.capability.clampTemp(scope.temp ?: WizConstants.DEFAULT_TEMP))
+    }
     LaunchedEffect(scope.temp, isTempDragged) {
-        if (!isTempDragged && scope.temp != null) localTemp = scope.temp!!
+        val reportedTemp = scope.temp
+        if (!isTempDragged && reportedTemp != null) localTemp = scope.capability.clampTemp(reportedTemp)
     }
 
     val title = if (entities.size > 1) {
@@ -205,7 +212,11 @@ fun SharedTransitionScope.BulbControlScreen(
             ModesSection(
                 activeMode = activeMode,
                 enabled = true,
-                onModeSelected = { mode -> viewModel.applyLightMode(targetMacs, mode) }
+                onModeSelected = { mode -> viewModel.applyLightMode(targetMacs, mode) },
+                // The aggregated scope carries a preset only when every bulb in it reports the same
+                // one (a Room's unanimity is resolved by the aggregation itself), so the chip's
+                // presence here is the whole visibility rule.
+                onReactivateRhythm = scope.schdPsetId?.let { { viewModel.reactivateRhythm(targetMacs) } }
             )
 
             if (scope.supportsTemp) {
@@ -222,16 +233,17 @@ fun SharedTransitionScope.BulbControlScreen(
                 )
             }
 
-            if (scope.supportsRgb) {
-                ColorPresetsBlock(
-                    red = scope.r,
-                    green = scope.g,
-                    blue = scope.b,
-                    enabled = scope.state && !isSpecialSceneActive,
-                    isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
-                    onColorSelected = { r, g, b -> viewModel.setColor(targetMacs, r, g, b) }
-                )
-            }
+            ColorPresetsBlock(
+                red = scope.r,
+                green = scope.g,
+                blue = scope.b,
+                enabled = scope.state && !isSpecialSceneActive,
+                // A white-only bulb keeps the section, disabled and explained: silently dropping
+                // it reads as a missing feature rather than a bulb that cannot do colour.
+                unavailableReason = if (scope.supportsRgb) null else stringResource(Res.string.color_not_supported),
+                isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+                onColorSelected = { r, g, b -> viewModel.setColor(targetMacs, r, g, b) }
+            )
 
             EffectsSection(
                 running = activeEffect,
@@ -250,6 +262,16 @@ fun SharedTransitionScope.BulbControlScreen(
                 onApply = { scene -> viewModel.applyScene(scene) },
                 onCapture = { showCaptureDialog = true }
             )
+
+            // Programaciones y temporizadores: Android-only (ADR-0002), so desktop composes nothing.
+            if (scheduleSurfaceAvailable()) {
+                ScheduleActionsSection(
+                    viewModel = viewModel,
+                    targetMacs = targetMacs,
+                    isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
+                    onSchedule = onSchedule
+                )
+            }
         }
     }
 }

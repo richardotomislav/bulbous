@@ -1,14 +1,19 @@
 package com.rtapps.bulbous.repository.core
 
+import com.rtapps.bulbous.model.ActionRef
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.SceneParams
+import com.rtapps.bulbous.model.Schedule
+import com.rtapps.bulbous.model.Timer
 import com.rtapps.bulbous.model.WizBulb
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
@@ -129,6 +134,100 @@ class FileBulbStorageTest {
             storageFile("settings.json").writeText("""{"isOnboarded":true,"activeHomeId":"default"}""")
 
             assertTrue(FileBulbStorage().loadSettings().scenes.isEmpty())
+        }
+    }
+
+    @Test
+    fun `Schedules and Timers round-trip through the settings file`() = runTest {
+        withStorageHome {
+            val storage = FileBulbStorage()
+            val now = 1_762_000_000_000L
+            val settings = AppSettings(
+                schedules = listOf(
+                    Schedule(
+                        id = "schedule_1",
+                        target = "AABBCCDDEEFF",
+                        hour = 23,
+                        minute = 30,
+                        days = setOf(1, 2, 3, 4, 5),
+                        action = ActionRef.Power(on = false)
+                    ),
+                    Schedule(
+                        id = "schedule_2",
+                        enabled = false,
+                        target = "room_1",
+                        hour = 7,
+                        minute = 5,
+                        days = setOf(6, 7),
+                        action = ActionRef.Scene(sceneId = "scene_1")
+                    ),
+                    Schedule(
+                        id = "schedule_3",
+                        target = "112233445566",
+                        hour = 8,
+                        minute = 0,
+                        days = setOf(3),
+                        action = ActionRef.Mode(LightMode.RELAX)
+                    )
+                ),
+                timers = listOf(Timer("timer_1", fireAt = now, target = "room_1", action = ActionRef.Mode(LightMode.NIGHT))),
+                lastSeenAt = now
+            )
+
+            storage.saveSettings(settings)
+
+            // A fresh storage instance over the same file: the restart path, JSON included.
+            val loaded = FileBulbStorage().loadSettings()
+            assertEquals(settings.schedules, loaded.schedules)
+            assertEquals(settings.timers, loaded.timers)
+            assertEquals(now, loaded.lastSeenAt)
+        }
+    }
+
+    @Test
+    fun `legacy settings file without schedules still decodes`() = runTest {
+        withStorageHome {
+            // Settings payload from before ticket #24 added `schedules`/`timers`/`lastSeenAt`.
+            storageFile("settings.json").writeText("""{"isOnboarded":true,"activeHomeId":"default"}""")
+
+            val loaded = FileBulbStorage().loadSettings()
+
+            assertTrue(loaded.schedules.isEmpty())
+            assertTrue(loaded.timers.isEmpty())
+            assertEquals(0L, loaded.lastSeenAt)
+            assertTrue(loaded.isOnboarded)
+        }
+    }
+
+    @Test
+    fun `action naming a mode this build dropped decodes as unknown, not as a broken file`() = runTest {
+        withStorageHome {
+            // What a future build's settings file looks like to this one: the mode is gone, the
+            // rest of the settings must survive it (same reasoning as the `language` field).
+            storageFile("settings.json").writeText(
+                """
+                {
+                  "isOnboarded": true,
+                  "schedules": [
+                    {
+                      "id": "schedule_1",
+                      "target": "AABBCCDDEEFF",
+                      "hour": 23,
+                      "minute": 30,
+                      "days": [5],
+                      "action": { "type": "mode", "modeId": "CANDLELIGHT" }
+                    }
+                  ]
+                }
+                """.trimIndent()
+            )
+
+            val loaded = FileBulbStorage().loadSettings()
+
+            assertTrue(loaded.isOnboarded)
+            val action = loaded.schedules.single().action
+            assertEquals(ActionRef.Mode("CANDLELIGHT"), action)
+            assertNull((action as ActionRef.Mode).mode)
         }
     }
 

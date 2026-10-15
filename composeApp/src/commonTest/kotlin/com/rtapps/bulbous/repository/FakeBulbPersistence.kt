@@ -27,6 +27,10 @@ class FakeBulbPersistence : BulbPersistence {
     var saveAllBulbsCallCount: Int = 0
         private set
 
+    /** Counts [saveSettings] invocations — used to assert quiet refresh cycles write nothing. */
+    var saveSettingsCallCount: Int = 0
+        private set
+
     /**
      * Optional hook awaited before each [saveSettings] write — lets tests park a settings write
      * mid-flight (deterministic interleaving without sleeps).
@@ -74,6 +78,7 @@ class FakeBulbPersistence : BulbPersistence {
 
     override suspend fun saveSettings(settings: AppSettings): Result<Unit> {
         beforeSaveSettings?.invoke()
+        saveSettingsCallCount++
         this.settings = settings
         return Result.success(Unit)
     }

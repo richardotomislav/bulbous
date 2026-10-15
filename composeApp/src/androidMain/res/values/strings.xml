@@ -39,4 +39,15 @@
     <string name="action_turn_on">Turn on</string>
     <string name="action_turn_off">Turn off</string>
     <string name="widget_a11y_entity">%1$s, %2$s. %3$s</string>
+
+    <!-- Notifications (ticket #26): the app's two notices and the channel they share. -->
+    <string name="notification_channel_notices">App notices</string>
+    <string name="notification_channel_notices_description">A Schedule that did not run, and a bulb that stopped answering.</string>
+    <string name="notification_missed_run_title">Schedule did not run</string>
+    <string name="notification_missed_run_body">%1$s at %2$s was skipped.</string>
+    <!-- Ticket #31: the run fired and the bulbs refused the send (local network denied in background). -->
+    <string name="notification_failed_run_title">Schedule could not reach the bulbs</string>
+    <string name="notification_failed_run_body">%1$s at %2$s was not applied.</string>
+    <string name="notification_bulb_offline_title">Bulb not responding</string>
+    <string name="notification_bulb_offline_body">%1$s has been unreachable for over %2$d minutes.</string>
 </resources>

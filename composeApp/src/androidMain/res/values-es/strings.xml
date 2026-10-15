@@ -38,4 +38,15 @@
     <string name="action_turn_on">Encender</string>
     <string name="action_turn_off">Apagar</string>
     <string name="widget_a11y_entity">%1$s, %2$s. %3$s</string>
+
+    <!-- Notificaciones (ticket #26): los dos avisos de la app y su canal. -->
+    <string name="notification_channel_notices">Avisos de la app</string>
+    <string name="notification_channel_notices_description">Una Programación que no se ejecutó y una bombilla que dejó de responder.</string>
+    <string name="notification_missed_run_title">Programación sin ejecutar</string>
+    <string name="notification_missed_run_body">Se omitió %1$s a las %2$s.</string>
+    <!-- Ticket #31: la ejecución se disparó y las bombillas rechazaron el envío (red local denegada en segundo plano). -->
+    <string name="notification_failed_run_title">La programación no llegó a las bombillas</string>
+    <string name="notification_failed_run_body">%1$s a las %2$s no se aplicó.</string>
+    <string name="notification_bulb_offline_title">Bombilla sin responder</string>
+    <string name="notification_bulb_offline_body">%1$s lleva más de %2$d minutos sin responder.</string>
 </resources>

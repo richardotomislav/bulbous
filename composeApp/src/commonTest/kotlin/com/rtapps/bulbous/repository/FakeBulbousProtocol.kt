@@ -2,6 +2,7 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.model.WizErrorCode
 import com.rtapps.bulbous.model.WizResponse
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
 import com.rtapps.bulbous.protocol.core.WizBulbControl
@@ -24,6 +25,13 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     /** IPs for which control operations fail, independent of [failControlCalls] — lets tests script partial room failures. */
     val failControlForIp: MutableSet<String> = mutableSetOf()
 
+    /**
+     * IPs whose writes the bulb refuses the way firmware does when the WiZ app's local-control
+     * scope is not "Allow all controls": `setPilot` answers `-32602 Invalid params` (a typed
+     * protocol failure, unlike [failControlCalls]'s generic one).
+     */
+    val localControlRefusedForIp: MutableSet<String> = mutableSetOf()
+
     /** When true, [discover] returns a failure. */
     var failDiscover: Boolean = false
 
@@ -39,6 +47,17 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     /** Records (mac, fetchCapabilities) per [refreshBulb] call for capability-skip assertions. */
     val refreshCapabilityRequests: MutableList<Pair<String, Boolean>> = mutableListOf()
 
+    /** Scripted config results for the Bulb details queries; null = that query fails. */
+    var devInfoResult: JsonObject? = null
+    var systemConfigResult: JsonObject? = null
+    var userConfigResult: JsonObject? = null
+
+    /** Every config query the repository asked for, in order ("getDevInfo", ...). */
+    val configQueries: MutableList<String> = mutableListOf()
+
+    /** IPs passed to [reboot], in order. */
+    val rebootCalls: MutableList<String> = mutableListOf()
+
     var resetRateLimiterCallCount: Int = 0
         private set
     var closeCallCount: Int = 0
@@ -46,6 +65,13 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
 
     val turnOnCalls: MutableList<Pair<String, Int>> = mutableListOf()
     val turnOffCalls: MutableList<String> = mutableListOf()
+
+    /**
+     * IPs sent the bare Rhythm re-activation. Kept apart from [turnOnCalls] because the whole
+     * point of that command is what it does NOT carry — an assertion on this list alone, with
+     * every other command list empty, is the "no dimming/temp/sceneId/speed" check.
+     */
+    val reactivateRhythmCalls: MutableList<String> = mutableListOf()
     val setBrightnessCalls: MutableList<Pair<String, Int>> = mutableListOf()
     val setTemperatureCalls: MutableList<Triple<String, Int, Int>> = mutableListOf()
     val setColorCalls: MutableList<List<Int>> = mutableListOf()
@@ -71,10 +97,21 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     }
 
     override suspend fun getPilot(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getSystemConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getDevInfo(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getUserConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getModelConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
+    override suspend fun getSystemConfig(ip: String): Result<WizResponse> =
+        configQuery("getSystemConfig", systemConfigResult)
+    override suspend fun getDevInfo(ip: String): Result<WizResponse> =
+        configQuery("getDevInfo", devInfoResult)
+    override suspend fun getUserConfig(ip: String): Result<WizResponse> =
+        configQuery("getUserConfig", userConfigResult)
+    override suspend fun getModelConfig(ip: String): Result<WizResponse> =
+        configQuery("getModelConfig", null)
+
+    /** Records the query and answers with its scripted result, or fails when none is scripted. */
+    private fun configQuery(method: String, payload: JsonObject?): Result<WizResponse> {
+        configQueries.add(method)
+        return payload?.let { Result.success(WizResponse(method = method, result = it)) }
+            ?: Result.failure(WizError.NetworkError("$method not implemented in fake"))
+    }
 
     override suspend fun resetRateLimiter() {
         resetRateLimiterCallCount++
@@ -84,41 +121,59 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
         closeCallCount++
     }
 
+    /** The bulb's own `-32602` refusal, which on current firmware is its local-control scope. */
+    private fun refusedWrite(): Result<Boolean> =
+        Result.failure(WizError.ProtocolError(WizErrorCode.INVALID_PARAMS.message, code = WizErrorCode.INVALID_PARAMS))
+
     override suspend fun turnOn(ip: String, dimming: Int): Result<Boolean> {
         turnOnCalls.add(ip to dimming)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("turnOn failed")) else Result.success(true)
     }
 
     override suspend fun turnOff(ip: String): Result<Boolean> {
         turnOffCalls.add(ip)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("turnOff failed")) else Result.success(true)
+    }
+
+    override suspend fun reactivateRhythm(ip: String): Result<Boolean> {
+        reactivateRhythmCalls.add(ip)
+        if (ip in localControlRefusedForIp) return refusedWrite()
+        return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("reactivateRhythm failed")) else Result.success(true)
     }
 
     override suspend fun setBrightness(ip: String, dimming: Int): Result<Boolean> {
         setBrightnessCalls.add(ip to dimming)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setBrightness failed")) else Result.success(true)
     }
 
     override suspend fun setTemperature(ip: String, temp: Int, dimming: Int): Result<Boolean> {
         setTemperatureCalls.add(Triple(ip, temp, dimming))
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setTemperature failed")) else Result.success(true)
     }
 
     override suspend fun setColor(ip: String, r: Int, g: Int, b: Int, dimming: Int): Result<Boolean> {
         setColorCalls.add(listOf(r, g, b, dimming))
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setColor failed")) else Result.success(true)
     }
 
     override suspend fun setScene(ip: String, sceneId: Int): Result<Boolean> {
         setSceneCalls.add(ip to sceneId)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setScene failed")) else Result.success(true)
     }
 
     override suspend fun pulse(ip: String, delta: Int, duration: Int): Result<Boolean> =
         if (failControlCalls) Result.failure(WizError.NetworkError("pulse failed")) else Result.success(true)
 
-    override suspend fun reboot(ip: String): Result<Boolean> =
-        if (failControlCalls) Result.failure(WizError.NetworkError("reboot failed")) else Result.success(true)
+    override suspend fun reboot(ip: String): Result<Boolean> {
+        rebootCalls.add(ip)
+        return if (failControlCalls) Result.failure(WizError.NetworkError("reboot failed")) else Result.success(true)
+    }
 
     override suspend fun reset(ip: String): Result<Boolean> =
         if (failControlCalls) Result.failure(WizError.NetworkError("reset failed")) else Result.success(true)

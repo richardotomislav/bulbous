@@ -3,8 +3,8 @@ package com.rtapps.bulbous.model
 import androidx.compose.ui.graphics.Color
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.int
-import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 
 /**
  * A command sent to a WiZ bulb over UDP.
@@ -45,11 +45,12 @@ enum class WizErrorCode(val code: Int, val message: String) {
 }
 
 /**
- * Parse error from WizResponse if present.
+ * Parse error from WizResponse if present. Tolerant like the rest of the response parsing: a
+ * missing/`null`/non-numeric `code` is "no known error code", never a throw.
  */
 fun WizResponse.getError(): WizErrorCode? {
     val errorObj = this.error ?: return null
-    val code = errorObj["code"]?.jsonPrimitive?.int ?: return null
+    val code = (errorObj["code"] as? JsonPrimitive)?.intOrNull ?: return null
     return WizErrorCode.fromCode(code)
 }
 
