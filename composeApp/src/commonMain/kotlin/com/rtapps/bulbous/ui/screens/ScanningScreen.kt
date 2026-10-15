@@ -69,7 +69,7 @@ fun ScanningScreen(
                     textAlign = TextAlign.Center
                 )
 
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(Spacing.XS))
 
                 Text(
                     text = if (isDiscovering && currentIp != null)
@@ -83,7 +83,7 @@ fun ScanningScreen(
                     fontWeight = FontWeight.Medium
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(Spacing.SM))
 
                 Box(
                     modifier = Modifier
@@ -288,7 +288,7 @@ fun ScanningScreen(
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(Spacing.LG))
 
                 Button(
                     onClick = {

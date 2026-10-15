@@ -7,7 +7,9 @@ object Spacing {
     val None: Dp = 0.dp
     val Hairline: Dp = 2.dp
     val XXS: Dp = 4.dp
+    val Tight: Dp = 6.dp
     val XS: Dp = 8.dp
+    val Snug: Dp = 10.dp
     val SM: Dp = 12.dp
     val MD: Dp = 16.dp
     val LG: Dp = 24.dp

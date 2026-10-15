@@ -11,9 +11,12 @@ import kotlin.test.fail
  *
  * - String resources: CMP substitutes only positional placeholders (`%1$s`), so a bare `%s`
  *   silently ships as literal text; and every key must exist in EN and ES.
- * - Composables: spacing (paddings, arrangements, elevations) comes from `Spacing` tokens,
- *   not literal `.dp` values (coding-standards.md).
+ * - Composables: spacing (paddings, arrangements, elevations, Spacer gaps) comes from `Spacing`
+ *   tokens, not literal `.dp` values (coding-standards.md).
  * - File size: screens and repository files stay under the cap that keeps them reviewable.
+ *
+ * Known limit: the spacing rule covers spacing positions only - component dimensions (icon and
+ * hero sizes, shape radii, layout thresholds) are deliberately out of scope.
  */
 class ResourceLintTest {
 
@@ -37,7 +40,7 @@ class ResourceLintTest {
         for ((en, es) in resourcePairs) {
             for (path in listOf(en, es)) {
                 File(moduleDir, path).readLines().forEachIndexed { index, line ->
-                    Regex("%(?!%|\\d+\\$)[A-Za-z]").findAll(line).forEach {
+                    Regex("%(?!%|\\d+\\$)[-+0-9#]*(\\.[0-9]+)?[A-Za-z]").findAll(line).forEach {
                         offenders += "$path:${index + 1}: ${line.trim()}"
                     }
                 }
@@ -64,18 +67,23 @@ class ResourceLintTest {
     fun `composables use spacing tokens instead of literal dp`() {
         val tokenFiles = setOf("Spacing.kt", "Shapes.kt", "Theme.kt", "ExtendedColors.kt")
         val spacingPosition = Regex(
-            """(padding|spacedBy|PaddingValues)\s*\([^)\n]*\d+\.dp""" +
-                """|(contentPadding|ContentPadding|tonalElevation|shadowElevation)[^)\n]*\d+\.dp""",
+            """(padding|spacedBy|PaddingValues|contentPadding|ContentPadding|tonalElevation|shadowElevation)\s*\([^)]*\d+\.dp""" +
+                """|Spacer\([^)]*(?:height|width)\([^)]*\d+\.dp""",
+        )
+        val roots = listOf(
+            "src/commonMain/kotlin/com/rtapps/bulbous/ui",
+            "src/androidMain/kotlin",
+            "src/jvmMain/kotlin",
         )
         val offenders = mutableListOf<String>()
-        File(moduleDir, "src/commonMain/kotlin/com/rtapps/bulbous/ui")
-            .walkTopDown()
-            .filter { it.isFile && it.extension == "kt" && it.name !in tokenFiles }
+        roots
+            .map { File(moduleDir, it) }
+            .flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension == "kt" && it.name !in tokenFiles } }
             .forEach { file ->
-                file.readLines().forEachIndexed { index, line ->
-                    if (spacingPosition.containsMatchIn(line)) {
-                        offenders += "${file.relativeTo(moduleDir)}:${index + 1}: ${line.trim()}"
-                    }
+                val text = file.readText()
+                spacingPosition.findAll(text).forEach { match ->
+                    val line = text.take(match.range.first).count { it == '\n' } + 1
+                    offenders += "${file.relativeTo(moduleDir)}:$line: ${text.lineSequence().elementAt(line - 1).trim()}"
                 }
             }
         assertTrue(

@@ -29,7 +29,7 @@
 ## Task Tracking (TODO.md)
 
 - `TODO.md` (repo root) is the active task tracker. **Every run/prompt MUST update it** — check off completed items, add new ones surfaced during the work. This is a hard repo convention from `AGENTS.md`, not optional hygiene.
-- `AGENTS.md` (repo root) is the single source of truth for project conventions; read it before large changes and keep it in sync when architecture shifts (e.g. Koin introduction, rename sweeps).
+- `AGENTS.md` (repo root) is the single source of truth for project conventions and invariants (protocol wire details live in `docs/wiz-protocol.md`, past regressions in `docs/lessons.md`); read it before large changes and keep it in sync when architecture shifts (e.g. Koin introduction, rename sweeps).
 - Windows/PowerShell is the dev environment — prefer PowerShell-compatible commands and `./gradlew.bat`.
 - No emojis anywhere in the codebase: not in UI text, comments, commit messages, or docs.
 

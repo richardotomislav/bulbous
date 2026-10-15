@@ -64,7 +64,7 @@ fun OnboardingScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(32.dp))
+            Spacer(modifier = Modifier.height(Spacing.XL))
 
             Text(
                 text = stringResource(Res.string.welcome_title),
@@ -74,7 +74,7 @@ fun OnboardingScreen(
                 color = MaterialTheme.colorScheme.onBackground
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.MD))
 
             Text(
                 text = stringResource(Res.string.welcome_description),
@@ -83,7 +83,7 @@ fun OnboardingScreen(
                 color = BulbousTheme.colors.ink2
             )
 
-            Spacer(modifier = Modifier.height(48.dp))
+            Spacer(modifier = Modifier.height(Spacing.XXL))
 
             Button(
                 onClick = {
@@ -102,7 +102,7 @@ fun OnboardingScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(Spacing.MD))
 
             TextButton(
                 onClick = {

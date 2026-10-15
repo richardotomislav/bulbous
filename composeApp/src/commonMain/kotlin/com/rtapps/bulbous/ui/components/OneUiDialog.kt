@@ -138,7 +138,7 @@ private fun OneUiDialogSurface(
                         style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                         color = if (isDark) Color.White else Color.Black
                     )
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(Spacing.MD))
                     content()
                 }
 

@@ -65,7 +65,7 @@ Release builds: R8 minification + resource shrinking on Android (`composeApp/pro
 
 Platform splits use `expect`/`actual` with suffixed files (`Foo.kt` in `commonMain`, `Foo.android.kt` / `Foo.jvm.kt` in the platform source sets). Current expect/actual boundaries:
 
-- `network/UdpSocket`, `network/UdpSocketPool` — `java.net.DatagramSocket` on both platforms; JVM adds all-NIC broadcast with a 60s-cached NIC enumeration.
+- `network/UdpSocket`, `network/UdpSocketPool` — `java.net.DatagramSocket` on both platforms; JVM adds all-NIC broadcast (`UdpSocketPool.jvm.kt`).
 - `network/WifiManager` — SSID/BSSID access for home auto-switching.
 - `repository/core/BulbStorage` — SharedPreferences on Android; `FileBulbStorage` (JSON file, JVM-only by location, not an `actual`) on desktop.
 - `util/`: `AppLogger`, `HapticFeedback`, `Platform`, `TimeUtils`, `HttpLogServer`, `AppBackHandler`.
@@ -234,6 +234,9 @@ composeApp/src/
 │   ├── protocol/                    # WizMessageCodecTest
 │   ├── repository/                  # BulbRepositoryTest, BulbActionsFacadeTest, HomeAutoSwitcherTest, fakes
 │   └── util/                        # MemoryLogStorageTest
+├── jvmTest/kotlin/com/rtapps/bulbous/
+│   ├── lint/                        # ResourceLintTest (strings parity/placeholders, spacing tokens, file size)
+│   └── repository/                  # storage + backup round-trip tests (real files)
 ├── androidMain/kotlin/com/rtapps/bulbous/
 │   ├── BulbousApplication.kt, MainActivity.kt
 │   ├── controls/, tile/, widget/    # Platform surfaces (section 5)

@@ -53,6 +53,7 @@ import androidx.glance.appwidget.lazy.items
 
 import androidx.glance.action.actionStartActivity
 import com.rtapps.bulbous.MainActivity
+import com.rtapps.bulbous.ui.theme.Spacing
 import androidx.glance.layout.Alignment.Companion.CenterVertically
 import androidx.glance.layout.Alignment.Companion.CenterHorizontally
 import androidx.glance.Image
@@ -127,7 +128,7 @@ private fun ScanningWidgetContent(context: Context) {
             modifier = GlanceModifier.size(32.dp),
             colorFilter = androidx.glance.ColorFilter.tint(AmberColor)
         )
-        Spacer(modifier = GlanceModifier.height(8.dp))
+        Spacer(modifier = GlanceModifier.height(Spacing.XS))
         Text(
             text = context.getString(R.string.scanning),
             style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
@@ -150,12 +151,12 @@ private fun BulbousWidgetContent(
             .thenBy { it.displayName }
     )
 
-    Column(modifier = GlanceModifier.fillMaxSize().padding(if (isNarrow) 4.dp else 8.dp)) {
+    Column(modifier = GlanceModifier.fillMaxSize().padding(if (isNarrow) Spacing.XXS else Spacing.XS)) {
         // Compact Header - Clickable to open app
         Row(
             modifier = GlanceModifier
                 .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 4.dp)
+                .padding(horizontal = Spacing.Tight, vertical = Spacing.XXS)
                 .clickable(actionStartActivity<MainActivity>())
                 .semantics { contentDescription = context.getString(R.string.widget_a11y_open_app) },
             verticalAlignment = CenterVertically
@@ -166,7 +167,7 @@ private fun BulbousWidgetContent(
                 modifier = GlanceModifier.size(if (isNarrow) 14.dp else 18.dp),
                 colorFilter = androidx.glance.ColorFilter.tint(AmberColor)
             )
-            Spacer(modifier = GlanceModifier.width(4.dp))
+            Spacer(modifier = GlanceModifier.width(Spacing.XXS))
             Text(
                 text = context.getString(R.string.app_name),
                 style = TextStyle(
@@ -190,7 +191,7 @@ private fun BulbousWidgetContent(
             }
         }
 
-        Spacer(modifier = GlanceModifier.height(4.dp))
+        Spacer(modifier = GlanceModifier.height(Spacing.XXS))
 
         // Adaptive Content
         val isWide = width > 220.dp
@@ -215,7 +216,7 @@ private fun BulbListContent(context: Context, bulbs: List<WizBulb>, isCompact: B
     LazyColumn(modifier = GlanceModifier.fillMaxSize()) {
         items(bulbs) { bulb ->
             BulbRow(context, bulb, isCompact)
-            Spacer(modifier = GlanceModifier.height(4.dp)) // Tight gaps
+            Spacer(modifier = GlanceModifier.height(Spacing.XXS)) // Tight gaps
         }
     }
 }
@@ -268,7 +269,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
             .fillMaxWidth()
             .background(rowBg)
             .cornerRadius(12.dp)
-            .padding(horizontal = if (isCompact) 8.dp else 12.dp, vertical = if (isCompact) 6.dp else 10.dp)
+            .padding(horizontal = if (isCompact) Spacing.XS else Spacing.SM, vertical = if (isCompact) Spacing.Tight else Spacing.Snug)
             .clickable(
                 actionRunCallback<ToggleBulbAction>(
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
@@ -284,7 +285,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
             colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
         )
 
-        Spacer(modifier = GlanceModifier.width(if (isCompact) 8.dp else 12.dp))
+        Spacer(modifier = GlanceModifier.width(if (isCompact) Spacing.XS else Spacing.SM))
 
         Column(modifier = GlanceModifier.defaultWeight()) {
             Text(
@@ -316,7 +317,7 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
                 modifier = GlanceModifier
                     .background(if (bulb.state) ColorProvider(Color(0x33FFC107)) else CardBgInactive)
                     .cornerRadius(8.dp)
-                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .padding(horizontal = Spacing.XS, vertical = Spacing.XXS)
             ) {
                 Text(
                     text = context.getString(if (bulb.state) R.string.state_on else R.string.state_off),
@@ -354,7 +355,7 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
 
     Box(
         modifier = GlanceModifier
-            .padding(4.dp)
+            .padding(Spacing.XXS)
             .background(tileBg)
             .cornerRadius(16.dp)
             .clickable(
@@ -366,7 +367,7 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
         contentAlignment = Alignment.Center
     ) {
         Column(
-            modifier = GlanceModifier.padding(8.dp),
+            modifier = GlanceModifier.padding(Spacing.XS),
             horizontalAlignment = CenterHorizontally,
             verticalAlignment = CenterVertically
         ) {
@@ -376,7 +377,7 @@ private fun BulbTile(context: Context, bulb: WizBulb) {
                 modifier = GlanceModifier.size(24.dp),
                 colorFilter = androidx.glance.ColorFilter.tint(if (bulb.state) AmberColor else TextSecondary)
             )
-            Spacer(modifier = GlanceModifier.height(6.dp))
+            Spacer(modifier = GlanceModifier.height(Spacing.Tight))
             Text(
                 text = displayName,
                 style = TextStyle(

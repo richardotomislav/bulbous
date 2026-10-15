@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-**Bulbous** — a multi-bulb WiZ smart-light controller built with Kotlin Compose Multiplatform, targeting **Android** and **Desktop/JVM (Windows)**. Bulbs are controlled over the local LAN via a reverse-engineered **UDP + JSON** protocol (command port 38899, heartbeat port 38900) — no cloud, no authentication (by protocol design, not a bug). The complete protocol reference (methods, `setPilot` params, scene IDs, error codes) lives in `AGENTS.md` §3.
+**Bulbous** — a multi-bulb WiZ smart-light controller built with Kotlin Compose Multiplatform, targeting **Android** and **Desktop/JVM (Windows)**. Bulbs are controlled over the local LAN via a reverse-engineered **UDP + JSON** protocol (command port 38899, heartbeat port 38900) — no cloud, no authentication (by protocol design, not a bug). The complete protocol reference (methods, `setPilot` params, scene IDs, error codes) lives in `docs/wiz-protocol.md`; the conventions and invariants are in `AGENTS.md`.
 
 ## Build environment (critical)
 

@@ -63,7 +63,7 @@ class BulbousProtocolTest {
 **Strategy**: Inline literal JSON/fixture values in the test file itself — protocol payloads are small and readable; no need for external fixture files at this scale.
 
 **Guidelines**:
-- Use realistic sample payloads from `AGENTS.md` section 3 (getPilot/setPilot examples) as the basis for test fixtures so tests stay grounded in the real protocol.
+- Use realistic sample payloads from `docs/wiz-protocol.md` (getPilot/setPilot examples) as the basis for test fixtures so tests stay grounded in the real protocol.
 - Cover at least one example per bulb mode: color-temperature, RGB scene, and rhythm/dynamic scene, since `getPilot` responses differ in shape across these.
 
 ## Running Tests
