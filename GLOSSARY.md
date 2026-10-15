@@ -35,3 +35,23 @@ _Avoid_: Shortcut, Favorite, Automation
 **Hidden bulb**:
 A discovered bulb excluded from all user-facing surfaces without being deleted.
 _Avoid_: Disabled, Ignored
+
+**Schedule** (Programación):
+A recurring rule that applies a saved action to a Bulb or Room at a local time on chosen days; runs from the app, never from the bulb.
+_Avoid_: Automation, Routine, Rule
+
+**Timer** (Temporizador):
+A one-shot countdown that applies an action to a Bulb or Room when it elapses.
+_Avoid_: Schedule, Countdown, Alarm
+
+**Rhythm** (Ritmo):
+The bulb's own vendor-provisioned daily light preset. The app can re-activate it, never create or edit it.
+_Avoid_: Schedule, Circadian, Automation
+
+**Capability**:
+What a Bulb actually supports — color, tunable temperature and its range, dimming — as reported by the bulb itself.
+_Avoid_: Feature, Profile, Model
+
+**Bulb details** (Detalles de la bombilla):
+The read-only facts about a physical Bulb — firmware, module, MAC, IP, signal, last seen — plus its maintenance actions.
+_Avoid_: Diagnostics, Debug, Info
