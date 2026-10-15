@@ -22,6 +22,11 @@ data class WizBulb(
     val b: Int? = null,
     val rssi: Int = 0,
     val speed: Int? = null,
+    /**
+     * The manufacturer Rhythm preset the bulb reports it is following (protocol `schdPsetId`).
+     * Null when the bulb reports none; a sibling ticket surfaces it, this only carries it.
+     */
+    val schdPsetId: Int? = null,
     val alias: String = "",
     val cctRange: List<Int>? = null,
     val moduleName: String? = null,
@@ -51,30 +56,34 @@ data class WizBulb(
         }
 
     /**
-     * Check if this bulb supports RGB color.
+     * What this bulb reports it supports. Resolved from the bulb's own persisted reports
+     * ([moduleName], [cctRange], [hasRgb], [hasTemp]), which never change after discovery, so it
+     * is derived on demand instead of cached: a stored field could only go stale against them.
+     * See [BulbCapability] for the ranges-first resolution order.
      */
+    val capability: BulbCapability
+        get() = BulbCapability.resolve(
+            moduleName = moduleName,
+            reportedColor = hasRgb,
+            reportedTemp = hasTemp,
+            kelvinRange = cctRange
+        )
+
+    /** Whether this bulb supports RGB color. */
     val supportsRgb: Boolean
-        get() = hasRgb ?: moduleName?.contains("RGB", ignoreCase = true) ?: (r != null && g != null && b != null)
+        get() = capability.hasColor
 
-    /**
-     * Check if this bulb supports color temperature.
-     */
+    /** Whether this bulb supports color temperature. */
     val supportsTemp: Boolean
-        get() = hasTemp ?: moduleName?.let { it.contains("RGB", true) || it.contains("TW", true) } ?: (cctRange != null && cctRange.size >= 2)
+        get() = capability.hasTemperature
 
-    /**
-     * Get the minimum temperature supported by this bulb.
-     */
+    /** Lowest Kelvin this bulb accepts ([BulbCapability.tempRange] start). */
     val minTemp: Int
-        get() = if (supportsTemp && !cctRange.isNullOrEmpty()) cctRange[0] else 2700
+        get() = capability.tempRange.first
 
-    /**
-     * Get the maximum temperature supported by this bulb.
-     */
+    /** Highest Kelvin this bulb accepts ([BulbCapability.tempRange] end). */
     val maxTemp: Int
-        get() = if (supportsTemp && !cctRange.isNullOrEmpty()) {
-            if (cctRange.size > 2) cctRange[2] else cctRange.last()
-        } else 6500
+        get() = capability.tempRange.last
 
     /**
      * Whether this entity is a Room's virtual bulb rather than a physical device.

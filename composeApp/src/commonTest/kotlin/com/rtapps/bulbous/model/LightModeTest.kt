@@ -73,4 +73,21 @@ class LightModeTest {
 
         assertEquals(only, listOf(only).aggregateBulb())
     }
+
+    @Test
+    fun `a selection's temperature window is the union of what its members report`() {
+        val selection = listOf(
+            bulb(mac = "AAAAAAAAAAAA", temp = 3000).copy(cctRange = listOf(2700, 2700, 6500, 6500)),
+            bulb(mac = "BBBBBBBBBBBB", temp = 4000).copy(cctRange = listOf(2200, 2700, 6500, 6500))
+        )
+
+        assertEquals(2200..6500, selection.aggregateBulb().capability.tempRange)
+    }
+
+    @Test
+    fun `a selection whose members report no window keeps the protocol's full one`() {
+        val selection = listOf(bulb(mac = "AAAAAAAAAAAA", temp = 3000), bulb(mac = "BBBBBBBBBBBB", temp = 4000))
+
+        assertEquals(WizConstants.MIN_TEMP..WizConstants.MAX_TEMP, selection.aggregateBulb().capability.tempRange)
+    }
 }
