@@ -197,26 +197,25 @@ fun SettingsScreen(
                     // The row's state comes from the platform (a runtime permission on 13+, the
                     // app's own notification switch below it) and its button is the same request
                     // the first launch made.
-                    val notifications = remember { notificationPermission() }
-                    if (notifications.isSupported) {
+                    val notifications = notificationPermission()
+                    if (notifications.isSupported) item {
                         val notificationsAllowed by notifications.granted.collectAsState()
-                        val allowButton: @Composable () -> Unit = {
-                            TextButton(onClick = { notifications.request() }) {
-                                Text(stringResource(Res.string.notifications_allow))
-                            }
-                        }
-                        item {
-                            SettingsSection(title = stringResource(Res.string.notifications)) {
-                                SettingsParagraph(stringResource(Res.string.notifications_description))
-                                RowDivider()
-                                SettingsRow(
-                                    title = stringResource(
-                                        if (notificationsAllowed) Res.string.notifications_allowed
-                                        else Res.string.notifications_denied
-                                    ),
-                                    trailing = if (notificationsAllowed) null else allowButton
-                                )
-                            }
+                        SettingsSection(title = stringResource(Res.string.notifications)) {
+                            SettingsParagraph(stringResource(Res.string.notifications_description))
+                            RowDivider()
+                            SettingsRow(
+                                title = stringResource(
+                                    if (notificationsAllowed) Res.string.notifications_allowed
+                                    else Res.string.notifications_denied
+                                ),
+                                trailing = {
+                                    if (!notificationsAllowed) {
+                                        TextButton(onClick = { notifications.request() }) {
+                                            Text(stringResource(Res.string.notifications_allow))
+                                        }
+                                    }
+                                }
+                            )
                         }
                     }
 

@@ -121,6 +121,13 @@ class MainActivity : ComponentActivity() {
         scheduleEngine.onBackground()
         super.onStop()
     }
+
+    override fun onStart() {
+        super.onStart()
+        // Coming back from the system permission dialog (or from the app's own notification
+        // settings) is the only signal that the notice permission changed outside the app.
+        notifications.refresh()
+    }
     
     override fun onDestroy() {
         super.onDestroy()

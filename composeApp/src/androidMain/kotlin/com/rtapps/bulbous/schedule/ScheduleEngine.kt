@@ -3,6 +3,8 @@ package com.rtapps.bulbous.schedule
 import android.content.Context
 import com.rtapps.bulbous.model.DEFAULT_LATE_FIRE_WINDOW_MILLIS
 import com.rtapps.bulbous.model.SkipReason
+import com.rtapps.bulbous.model.physical
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.repository.OfflineWatch
 import com.rtapps.bulbous.util.AppLogger
@@ -12,13 +14,14 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
- * The Android side of Schedules and Timers (#26): a thin adapter that gives the shared seam a wake
- * -up and a voice. Every decision — what is due, what was missed, what to skip — is
+ * The Android side of Schedules and Timers (#26): a thin adapter that gives the shared seam a way to
+ * be woken and a voice. Every decision — what is due, what was missed, what to skip — is
  * [com.rtapps.bulbous.model.evaluateSchedules]'s, applied by `ScheduleRunner` through the
  * repository's own action path; all this class owns is the alarm registry, the two triggers that
  * start a tick (app start, an alarm firing) and the notices.
@@ -30,6 +33,8 @@ import kotlinx.coroutines.launch
 class ScheduleEngine(
     context: Context,
     private val repository: BulbRepository,
+    /** The active home's bulbs, filtered exactly like every other surface (see the facade). */
+    private val facade: BulbActionsFacade,
     private val scope: CoroutineScope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
     private val clock: () -> Long = ::currentTimeMillis
 ) {
@@ -38,11 +43,14 @@ class ScheduleEngine(
     private val notifications = BulbousNotifications(context)
     private val started = AtomicBoolean(false)
 
+    /** Whether this process has decided anything yet — see [onAppStart]. */
+    private val decided = AtomicBoolean(false)
+
     /**
      * Wires this process up: the notices channel, the alarm registry (now, and again on every change
      * to the rules — the app-start re-arm and the post-boot re-arm are this subscription's first
-     * emission) and the watch for Bulbs that stop answering. Idempotent, so `Application.onCreate`,
-     * the boot receiver and the Ajustes row can all call it.
+     * emission), the watch for Bulbs that stop answering and the heartbeat that watch needs.
+     * Idempotent, so `Application.onCreate`, the boot receiver and the Ajustes row can all call it.
      */
     fun start() {
         if (!started.compareAndSet(false, true)) return
@@ -64,15 +72,23 @@ class ScheduleEngine(
                 }
             }
         }
+
+        scope.launch { guarded("reachability poll") { pollReachability() } }
     }
 
     /**
-     * The user opened the app: report every run the app slept through and fire none of them late —
-     * the cold-start half of the window rule (ADR-0002). On the engine's own scope, because deciding
-     * a run means talking to bulbs and the UI thread must never wait for that.
+     * The user opened the app. In a *fresh* process that means the app was absent for a gap: report
+     * every run it slept through and fire none of them late, the cold-start half of the window rule
+     * (ADR-0002). In a process that has already decided something the app was here all along — its
+     * alarms keep ticking with the drift window — so a run the OS merely deferred must still be
+     * applied when the user opens the app two minutes late, exactly as the alarm would have.
+     *
+     * On the engine's own scope either way, because deciding means talking to bulbs and the UI
+     * thread must never wait for that.
      */
     fun onAppStart() {
-        scope.launch { guarded("app-start report") { tick(lateFireWindowMillis = 0) } }
+        val window = if (decided.get()) DEFAULT_LATE_FIRE_WINDOW_MILLIS else 0
+        scope.launch { guarded("app-start report") { tick(window) } }
     }
 
     /**
@@ -90,13 +106,27 @@ class ScheduleEngine(
      * running its alarms would be reported as an hour of missed runs.
      */
     fun onBackground() {
-        scope.launch { guarded("last-seen update") { repository.markSchedulesEvaluated(clock()) } }
+        scope.launch {
+            guarded("last-seen update") {
+                // Same reason as a tick: the boundary can only be moved once the persisted
+                // settings are in memory, or the write would land on the defaults.
+                repository.awaitInitialization()
+                repository.markSchedulesEvaluated(clock())
+            }
+        }
     }
 
     /** One decision and its consequences: apply what is due, re-arm, report what was missed. */
     private suspend fun tick(lateFireWindowMillis: Long) {
+        // The rules (and the bulbs that resolve a run's target) live in the persisted state, and
+        // `awaitInitialization` is what says the load finished. Deciding before it would decide
+        // from the empty defaults — nothing due, nothing missed — and still move the boundary past
+        // the runs the app never looked at.
+        repository.awaitInitialization()
+
         val now = clock()
         val decision = repository.runScheduledRuns(now, lateFireWindowMillis)
+        decided.set(true)
         rearm(now)
         decision.skipped
             .filter { it.reason == SkipReason.MISSED }
@@ -106,6 +136,26 @@ class ScheduleEngine(
     /** Rebuilds the alarm registry from the persisted rules — the only place alarms are created. */
     private suspend fun rearm(now: Long) {
         alarms.arm(repository.alarmTargets(now))
+    }
+
+    /**
+     * The heartbeat the offline notice needs. Nothing else re-checks a Bulb that was fine a moment
+     * ago — refreshes happen on app resume and after a command — so without this a Bulb whose power
+     * was cut would keep its last known "online" state and its outage would never be observed.
+     *
+     * One `getPilot` per visible Bulb per [REACHABILITY_POLL_MILLIS] is the steady state the app's
+     * refresh economics already assume; a Bulb that stops answering is what flips it to offline,
+     * and the watch above takes it from there.
+     *
+     * `shortcut:` the loop lives with this process and stops when the system freezes or kills it, so
+     * an idle app can miss the transition until it runs again. Upgrade to a WorkManager job (or a
+     * foreground service) if a notice has to arrive while the app is fully frozen.
+     */
+    private suspend fun pollReachability() {
+        while (true) {
+            delay(REACHABILITY_POLL_MILLIS)
+            facade.visibleEntitiesNow().physical().forEach { bulb -> repository.refreshBulb(bulb.mac) }
+        }
     }
 
     /** The name a person recognizes for a run's target, or the raw MAC / Room id when there is none. */
@@ -118,7 +168,12 @@ class ScheduleEngine(
             block()
         } catch (e: Exception) {
             if (e is CancellationException) throw e
-            logger.e("ScheduleEngine", "Schedule $what failed", null, e)
+            logger.e("ScheduleEngine", "$what failed", null, e)
         }
+    }
+
+    private companion object {
+        /** How often a visible Bulb's reachability is re-checked — see [pollReachability]. */
+        const val REACHABILITY_POLL_MILLIS = 60_000L
     }
 }

@@ -19,6 +19,6 @@ val platformModule = module {
         AndroidNotificationPermission(androidContext())
     }
     single {
-        ScheduleEngine(androidContext(), get())
+        ScheduleEngine(androidContext(), get(), get())
     }
 }
