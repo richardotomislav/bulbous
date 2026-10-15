@@ -43,8 +43,9 @@ enum class LightMode(val temp: Int?, val dimming: Int, val sceneId: Int = 0) {
 
 /**
  * One synthetic entity describing a whole multi-selection: on if any member is on, averaged
- * brightness/temperature, first RGB-capable member's color. A single-member list returns that
- * member unchanged, so the Control screen uses this for every scope.
+ * brightness/temperature, first RGB-capable member's color, and the Kelvin window every member
+ * shares ([sharedTempRange]). A single-member list returns that member unchanged, so the Control
+ * screen uses this for every scope.
  */
 fun List<WizBulb>.aggregateBulb(): WizBulb {
     if (size == 1) return first()
@@ -61,7 +62,12 @@ fun List<WizBulb>.aggregateBulb(): WizBulb {
         g = rgbEntity?.g,
         b = rgbEntity?.b,
         sceneId = firstOrNull { it.sceneId != 0 }?.sceneId ?: 0,
-        cctRange = aggregatedTempRange(),
+        // One Kelvin goes to every member at once, so the scope offers only what all of them
+        // share — the union would let the pick send a value some members clamp away on write.
+        // shortcut: disjoint windows fall back to the union, so such a pick can still offer a
+        // Kelvin not every member reaches; the repository's per-bulb clamp bounds the write.
+        // Upgrade when a pick needs per-target values (per-member sliders).
+        cctRange = sharedTempRange()?.let { listOf(it.first, it.last) } ?: aggregatedTempRange(),
         hasRgb = any { it.supportsRgb },
         hasTemp = any { it.supportsTemp },
         isOnline = any { it.isOnline },
