@@ -61,6 +61,7 @@ fun List<WizBulb>.aggregateBulb(): WizBulb {
         g = rgbEntity?.g,
         b = rgbEntity?.b,
         sceneId = firstOrNull { it.sceneId != 0 }?.sceneId ?: 0,
+        cctRange = aggregatedTempRange(),
         hasRgb = any { it.supportsRgb },
         hasTemp = any { it.supportsTemp },
         isOnline = any { it.isOnline }

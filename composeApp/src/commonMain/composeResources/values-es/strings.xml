@@ -30,6 +30,7 @@
     <string name="brightness">Brillo</string>
     <string name="color_temperature">Temperatura de Color</string>
     <string name="color">Color</string>
+    <string name="color_not_supported">Esta bombilla no admite color</string>
     <string name="rgb_color">Color RGB</string>
     <string name="scene">Escena</string>
     <string name="global_controls">Controles Globales</string>
@@ -306,6 +307,7 @@
     <string name="error_toggle_failed">No se pudo cambiar la luz: %1$s</string>
     <string name="error_light_mode">No se pudo aplicar el modo de luz: %1$s</string>
     <string name="error_color_update">Error al actualizar el color: %1$s</string>
+    <string name="error_local_control_restricted">La bombilla rechazó la orden. En la aplicación oficial de WiZ, abre Ajustes, entra en Seguridad, abre Configuración de comunicación local y pon Permitir local en "Permitir todos los controles".</string>
     <string name="error_capture_scene">No se pudo guardar la escena</string>
     <string name="error_apply_scene">No se pudo aplicar la escena: %1$s</string>
     <string name="error_rename_scene">No se pudo renombrar la escena: %1$s</string>
@@ -363,6 +365,35 @@
     <string name="color_wheel_hue_down">Reducir el matiz</string>
     <string name="color_wheel_saturation_up">Aumentar la saturación</string>
     <string name="color_wheel_saturation_down">Reducir la saturación</string>
+
+    <!-- Bulb details (#28) -->
+    <string name="bulb_details">Detalles de la bombilla</string>
+    <string name="details_state">Estado</string>
+    <string name="details_online">En línea</string>
+    <string name="details_ip">Dirección IP</string>
+    <string name="details_mac">Dirección MAC</string>
+    <string name="details_firmware">Firmware</string>
+    <string name="details_module">Módulo</string>
+    <string name="details_signal">Señal</string>
+    <string name="details_signal_value">%1$d dBm · %2$s</string>
+    <string name="details_last_seen">Visto por última vez</string>
+    <string name="details_seen_now">Ahora mismo</string>
+    <string name="details_seen_minutes">Hace %1$d min</string>
+    <string name="details_seen_hours">Hace %1$d h</string>
+    <string name="details_seen_days">Hace %1$d d</string>
+    <string name="details_seen_never">Aún no vista</string>
+    <string name="details_capability">Capacidad</string>
+    <string name="details_capability_color">Color</string>
+    <string name="details_capability_white">Blanco regulable</string>
+    <string name="details_kelvin_range">%1$d-%2$d K</string>
+    <string name="details_offline_title">Por qué puede estar sin conexión</string>
+    <string name="details_offline_hint">Otra red o subred Wi-Fi, la banda de 5 GHz (las bombillas WiZ solo usan 2,4 GHz) o que la bombilla se quedara sin corriente.</string>
+    <string name="details_reboot">Reiniciar la bombilla</string>
+    <string name="details_reboot_confirm_title">¿Reiniciar esta bombilla?</string>
+    <string name="details_reboot_confirm_message">La bombilla se reinicia y no responderá durante unos segundos.</string>
+    <string name="details_rebooting">Reiniciando…</string>
+    <string name="details_reboot_back">La bombilla vuelve a estar en línea.</string>
+    <string name="details_reboot_failed">La bombilla no respondió. Puede que no se haya reiniciado.</string>
 
     <!-- Notificaciones (ticket #26): la fila del permiso, solo en Android — ver SettingsScreen. -->
     <string name="notifications">Notificaciones</string>

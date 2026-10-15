@@ -25,6 +25,7 @@ import com.rtapps.bulbous.repository.core.BulbPersistence
 import com.rtapps.bulbous.repository.core.BulbStateManager
 import com.rtapps.bulbous.util.CommonErrorHandler
 import com.rtapps.bulbous.util.AppLogger
+import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.util.deviceLocalZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +111,19 @@ class BulbRepository(
         bulbControl = bulbControl,
         restoreScope = { macs -> restoreEffectScope(macs) }
     )
+    /**
+     * "Last seen" per bulb (#28). Stamped in memory on every refresh that finds a bulb online;
+     * persisted into settings only when one drops off (see the collector in `init`), so the
+     * periodic refresh cycle keeps writing nothing.
+     */
+    private val _lastSeenAt = MutableStateFlow<Map<String, Long>>(emptyMap())
+    private val detailsOperations = BulbDetailsOperations(
+        bulbs = _bulbs,
+        protocolCore = protocolCore,
+        bulbControl = bulbControl,
+        lastSeenAt = { _settings.value.bulbLastSeen + _lastSeenAt.value },
+        refreshBulb = { mac -> refreshBulb(mac) }
+    )
     // The control surface (per-mac ops, Room fan-out, multi-target apply, optimistic rollback) and
     // Scene CRUD live beside the EffectsEngine; the repository delegates so its public API — and
     // every test through it — stays exactly the same.
@@ -130,8 +144,7 @@ class BulbRepository(
     private val scheduleManager = ScheduleManager(
         updateSettings = { transform -> updateSettings(transform) }
     )
-    // The engine half of the same feature (#26): what evaluateSchedules decides, applied through
-    // the control seam above. Android supplies only the wake-up (alarms) and the two notices.
+    // The engine half of the same feature (#26) — see [ScheduleRunner].
     private val scheduleRunner = ScheduleRunner(
         settings = _settings,
         homeOfTarget = { target -> bulbs.value.find { it.mac == target }?.homeId },
@@ -421,29 +434,17 @@ class BulbRepository(
     /** Records that every run up to [at] has been decided — see [ScheduleManager.markSchedulesEvaluated]. */
     suspend fun markSchedulesEvaluated(at: Long): Result<Unit> = scheduleManager.markSchedulesEvaluated(at)
 
-    /**
-     * Runs skipped since this process started — see [ScheduleRunner.skipped]. The missed entries
-     * ([com.rtapps.bulbous.model.SkipReason.MISSED]) are the ones the Programaciones list reports
-     * and the only ones the app notifies about; this stream is independent of the notice
-     * permission (story 20).
-     */
+    /** Runs skipped since this process started, misses included — see [ScheduleRunner.skipped]. */
     val skippedScheduleRuns: StateFlow<List<SkippedRun>> = scheduleRunner.skipped
 
-    /**
-     * One engine tick: applies every run due at [now] through the control seam, drops the Timers it
-     * consumed, advances the last-seen boundary and returns what it decided — see
-     * [ScheduleRunner.run], including the two windows the caller chooses between.
-     */
+    /** One engine tick, and what it decided — see [ScheduleRunner.run] for the two window choices. */
     suspend fun runScheduledRuns(
         now: Long,
         lateFireWindowMillis: Long = DEFAULT_LATE_FIRE_WINDOW_MILLIS,
         zone: LocalZone = deviceLocalZone
     ): ScheduleEvaluation = scheduleRunner.run(now, lateFireWindowMillis, zone)
 
-    /**
-     * The alarms the engine must have armed as of [now]: every enabled Schedule's next run and
-     * every Timer that has not fired yet — see [ScheduleRunner.alarmsAt].
-     */
+    /** The alarms the engine must have armed as of [now] — see [ScheduleRunner.alarmsAt]. */
     fun alarmTargets(now: Long, zone: LocalZone = deviceLocalZone): List<AlarmTarget> =
         scheduleRunner.alarmsAt(now, zone)
 
@@ -493,6 +494,19 @@ class BulbRepository(
     }
 
     suspend fun discoverByMac(mac: String): Result<WizBulb> = discoveryCoordinator.discoverByMac(mac) { addBulb(it) }
+
+    // ── Bulb details (#28) ───────────────────────────────────────────────────────────────────
+    // Read-only projection over the config responses, plus the one maintenance action (reboot).
+    // No factory reset exists anywhere in the app — do not add one.
+
+    /** The Bulb details sheet's data; see [BulbDetailsOperations.details]. */
+    suspend fun bulbDetails(mac: String): Result<BulbDetails> = detailsOperations.details(mac)
+
+    /** Reboots [mac] and re-polls until it answers again or [timeoutMillis] elapses. */
+    suspend fun rebootBulbAndAwait(
+        mac: String,
+        timeoutMillis: Long = BulbDetailsOperations.REBOOT_TIMEOUT_MS
+    ): Result<Boolean> = detailsOperations.rebootAndAwait(mac, timeoutMillis)
 
     /**
      * Briefly flash a bulb at [ip] so the user can visually identify it (used by setup/manage
@@ -548,6 +562,24 @@ class BulbRepository(
                         logger.w("Persistence", "Failed to save debounced update", context = mapOf("error" to (e.message ?: "Unknown")))
                     }
                 }
+        }
+
+        // Last seen (#28): stamp every bulb that answers, and persist the map only at the moment
+        // one drops off — the value the Bulb details sheet actually needs — so a quiet refresh
+        // cycle still writes nothing.
+        repositoryScope.launch {
+            var wasOnline = emptySet<String>()
+            _bulbs.collect { current ->
+                val now = currentTimeMillis()
+                val online = current.filter { it.isOnline && !it.isRoom }.map { it.mac }
+                if (online.isNotEmpty()) {
+                    _lastSeenAt.update { seen -> seen + online.associateWith { now } }
+                }
+                if (wasOnline.any { it !in online }) {
+                    updateSettings { it.copy(bulbLastSeen = it.bulbLastSeen + _lastSeenAt.value) }
+                }
+                wasOnline = online.toSet()
+            }
         }
 
         homeAutoSwitcher.start()

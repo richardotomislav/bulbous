@@ -6,6 +6,8 @@ import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizConstants
+import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.repository.backup.BackupService
 import kotlinx.coroutines.CompletableDeferred
@@ -636,6 +638,73 @@ class BulbRepositoryTest {
         assertEquals(65, updated.dimming)
     }
 
+    // ── capability clamps and refused writes (ticket #20) ────────────
+
+    @Test
+    fun `setTemperature clamps into the bulb's reported kelvin window before sending`() = runRepositoryTest { fixture ->
+        // The bulb reports 2700-6500: a request for 2200 must not go out raw.
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 50)
+            .copy(cctRange = listOf(2700, 2700, 6500, 6500))
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        fixture.repository.setTemperature(bulb.mac, 2200, dimming = 50)
+        runCurrent()
+
+        assertEquals(listOf(Triple(bulb.ip, 2700, 50)), fixture.protocol.setTemperatureCalls)
+        assertEquals(2700, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.temp)
+    }
+
+    @Test
+    fun `setBrightness clamps into the protocol's dimming window before sending`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+
+        fixture.repository.setBrightness(bulb.mac, WizConstants.MIN_DIMMING - 6)
+        runCurrent()
+
+        assertEquals(listOf(bulb.ip to WizConstants.MIN_DIMMING), fixture.protocol.setBrightnessCalls)
+        assertEquals(WizConstants.MIN_DIMMING, fixture.repository.bulbs.value.first { it.mac == bulb.mac }.dimming)
+    }
+
+    @Test
+    fun `a write refused with -32602 surfaces as the permissions message and rolls back`() = runRepositoryTest { fixture ->
+        val bulb = testBulb(mac = "AABBCCDDEEFF", state = true, dimming = 42)
+        fixture.repository.addBulb(bulb)
+        runCurrent()
+        val before = fixture.repository.bulbs.value.first { it.mac == bulb.mac }
+        fixture.protocol.localControlRefusedForIp += bulb.ip
+
+        val result = fixture.repository.setBrightness(bulb.mac, 60)
+        runCurrent()
+
+        val failure = result.exceptionOrNull()
+        assertTrue(
+            failure is WizError.LocalControlRestrictedError,
+            "-32602 on a value this app clamped is a permissions failure, not a generic one: $failure"
+        )
+        assertTrue(failure.message.orEmpty().contains("Allow all controls"))
+        assertEquals(before, fixture.repository.bulbs.value.first { it.mac == bulb.mac })
+    }
+
+    @Test
+    fun `a room's virtual bulb carries the union of its members' kelvin windows`() = runRepositoryTest { fixture ->
+        val warmOnly = testBulb(mac = "AAAAAAAAAAAA", ip = "192.168.1.1", state = true)
+            .copy(cctRange = listOf(2700, 2700, 6500, 6500))
+        val extended = testBulb(mac = "BBBBBBBBBBBB", ip = "192.168.1.2", state = true)
+            .copy(cctRange = listOf(2200, 2700, 6500, 6500))
+        fixture.repository.addBulb(warmOnly)
+        fixture.repository.addBulb(extended)
+        runCurrent()
+        fixture.repository.createRoom(name = "Mixed", bulbMacs = listOf(warmOnly.mac, extended.mac))
+        runCurrent()
+
+        val room = fixture.repository.bulbs.value.first { it.isRoom }
+
+        assertEquals(2200..6500, room.capability.tempRange)
+    }
+
     @Test
     fun `turnOn applies optimistic state before the protocol responds`() = runRepositoryTest { fixture ->
         val bulb = testBulb(mac = "AABBCCDDEEFF", state = false, dimming = 80)
@@ -813,8 +882,12 @@ class BulbRepositoryTest {
     }
 
     @Test
-    fun `refreshBulb skips capability fetch when moduleName already known`() = runRepositoryTest { fixture ->
-        val bulb = testBulb().copy(moduleName = "ESP01_SHRGB_03", isOnline = true)
+    fun `refreshBulb skips the capability fetch once moduleName and the kelvin window are known`() = runRepositoryTest { fixture ->
+        val bulb = testBulb().copy(
+            moduleName = "ESP01_SHRGB_03",
+            cctRange = listOf(2200, 2700, 6500, 6500),
+            isOnline = true
+        )
         addAndSettle(fixture, bulb)
 
         fixture.repository.refreshBulb(bulb.mac)
@@ -825,6 +898,18 @@ class BulbRepositoryTest {
     @Test
     fun `refreshBulb requests capabilities when moduleName unknown`() = runRepositoryTest { fixture ->
         val bulb = testBulb().copy(moduleName = null, isOnline = true)
+        addAndSettle(fixture, bulb)
+
+        fixture.repository.refreshBulb(bulb.mac)
+
+        assertEquals(listOf(bulb.mac to true), fixture.protocol.refreshCapabilityRequests)
+    }
+
+    @Test
+    fun `refreshBulb requests capabilities when the kelvin window is still unknown`() = runRepositoryTest { fixture ->
+        // A bulb stored before this app knew where the range lives has a moduleName but no range;
+        // without re-asking, the temperature ramp would keep offering the protocol's full window.
+        val bulb = testBulb().copy(moduleName = "ESP03_SHTW1C_01", cctRange = null, isOnline = true)
         addAndSettle(fixture, bulb)
 
         fixture.repository.refreshBulb(bulb.mac)

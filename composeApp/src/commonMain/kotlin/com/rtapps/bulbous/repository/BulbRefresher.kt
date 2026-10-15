@@ -32,8 +32,16 @@ class BulbRefresher(
         return try {
             val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
 
-            // Capabilities (moduleName/cctRange) are static; only fetch them when still unknown.
-            var result = protocolCore.refreshBulb(oldBulb.ip, oldBulb.mac, fetchCapabilities = oldBulb.moduleName == null)
+            // Capabilities (moduleName, colour channels, Kelvin window) are static; they are only
+            // queried while the bulb has not reported them — a missing range is what leaves the
+            // temperature slider on the protocol's full window instead of the bulb's own.
+            // shortcut: a bulb that reports no range at all is re-asked every refresh; cap it once
+            // a real firmware that both omits the range and answers the config queries shows up.
+            var result = protocolCore.refreshBulb(
+                oldBulb.ip,
+                oldBulb.mac,
+                fetchCapabilities = oldBulb.moduleName == null || oldBulb.cctRange == null
+            )
 
             // If direct refresh fails, try broadcast discovery as fallback
             if (result.isFailure) {

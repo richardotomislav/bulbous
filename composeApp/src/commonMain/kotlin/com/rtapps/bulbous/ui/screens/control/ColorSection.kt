@@ -124,7 +124,12 @@ internal fun ColorTemperatureBlock(
     }
 }
 
-/** RGB half of the Color section: preset swatches plus the wheel for anything else. */
+/**
+ * RGB half of the Color section: preset swatches plus the wheel for anything else.
+ *
+ * A [unavailableReason] (a bulb that reports no colour) keeps the section in place, disabled and
+ * explained — the caller's [enabled] is ignored in that case.
+ */
 @Composable
 internal fun ColorPresetsBlock(
     red: Int?,
@@ -133,8 +138,10 @@ internal fun ColorPresetsBlock(
     enabled: Boolean,
     isGlassmorphismEnabled: Boolean,
     onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    unavailableReason: String? = null
 ) {
+    val active = enabled && unavailableReason == null
     var showWheelDialog by remember { mutableStateOf(false) }
     val currentColor = if (red != null && green != null && blue != null) {
         Color((red / 255f).coerceIn(0f, 1f), (green / 255f).coerceIn(0f, 1f), (blue / 255f).coerceIn(0f, 1f))
@@ -147,6 +154,14 @@ internal fun ColorPresetsBlock(
             text = stringResource(Res.string.color),
             style = MaterialTheme.typography.titleSmall
         )
+        unavailableReason?.let { reason ->
+            Text(
+                text = reason,
+                style = MaterialTheme.typography.bodySmall,
+                color = BulbousTheme.colors.ink3,
+                modifier = Modifier.padding(top = Spacing.XXS)
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(top = Spacing.XS),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -162,7 +177,7 @@ internal fun ColorPresetsBlock(
                         .size(Spacing.XXL)
                         .selectable(
                             selected = isSelected,
-                            enabled = enabled,
+                            enabled = active,
                             role = Role.RadioButton,
                             onClick = {
                                 haptic.clickFeedback()
@@ -176,7 +191,7 @@ internal fun ColorPresetsBlock(
                         modifier = Modifier
                             .size(40.dp)
                             .clip(CircleShape)
-                            .background(if (enabled) color else color.copy(alpha = 0.3f))
+                            .background(if (active) color else color.copy(alpha = 0.3f))
                             .border(
                                 width = if (isSelected) 3.dp else 0.dp,
                                 color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
@@ -198,7 +213,7 @@ internal fun ColorPresetsBlock(
             Box(
                 modifier = Modifier
                     .size(Spacing.XXL)
-                    .clickable(enabled = enabled) {
+                    .clickable(enabled = active) {
                         haptic.clickFeedback()
                         showWheelDialog = true
                     },
@@ -207,7 +222,7 @@ internal fun ColorPresetsBlock(
                 Box(
                     modifier = Modifier
                         .size(40.dp)
-                        .alpha(if (enabled) 1f else 0.3f)
+                        .alpha(if (active) 1f else 0.3f)
                         .clip(CircleShape)
                         .background(ColorWheelSwatchBrush)
                         .border(1.dp, BulbousTheme.colors.chipBorder, CircleShape),
@@ -227,7 +242,7 @@ internal fun ColorPresetsBlock(
     if (showWheelDialog) {
         ColorWheelDialog(
             selectedColor = currentColor,
-            enabled = enabled,
+            enabled = active,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
             onColorSelected = onColorSelected,
             onDismiss = { showWheelDialog = false }

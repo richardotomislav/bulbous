@@ -21,6 +21,7 @@ import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.repository.BulbActionsFacade
+import com.rtapps.bulbous.repository.BulbDetails
 import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -355,12 +356,16 @@ class BulbViewModel(
 
     // Always localizes the frame and keeps the raw exception as the cause (and as the `%s`
     // detail): passing a WizError through untouched put the English repository/protocol message
-    // straight into the user-visible banner.
-    private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource) =
-        WizError.BulbError(
-            getString(errorRes, result.exceptionOrNull()?.message ?: ""),
-            result.exceptionOrNull()
-        )
+    // straight into the user-visible banner. A refused write gets its own message instead of the
+    // frame, since the one thing that fixes it is the setting it names.
+    private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource): WizError {
+        val failure = result.exceptionOrNull()
+        return if (failure is WizError.LocalControlRestrictedError) {
+            WizError.LocalControlRestrictedError(getString(Res.string.error_local_control_restricted), failure)
+        } else {
+            WizError.BulbError(getString(errorRes, failure?.message ?: ""), failure)
+        }
+    }
 
     /**
      * Applies a stored Scene to the scope it was captured from. Goes through
@@ -386,6 +391,15 @@ class BulbViewModel(
             if (result.isFailure) _lastError.value = controlError(result, Res.string.error_delete_scene)
         }
     }
+
+    // ── Bulb details (#28) ───────────────────────────────────────────────────────────────────
+    // Thin pass-throughs: the sheet owns its own loading/progress state, so these stay suspend.
+
+    /** The Bulb details structure for [mac]; unreported fields come back null (unknown). */
+    suspend fun bulbDetails(mac: String): Result<BulbDetails> = repository.bulbDetails(mac)
+
+    /** Reboots [mac] and re-polls until it answers again or the budget runs out. */
+    suspend fun rebootBulb(mac: String): Result<Boolean> = repository.rebootBulbAndAwait(mac)
 
     // ── Effects (#12) ───────────────────────────────────────────────────────────────────────
     // The engine itself lives in the repository (survives navigation); the ViewModel only exposes

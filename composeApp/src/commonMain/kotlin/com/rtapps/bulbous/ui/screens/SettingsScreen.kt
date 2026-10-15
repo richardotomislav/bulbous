@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -78,7 +79,12 @@ fun SettingsScreen(
 
     val listState = rememberLazyListState()
 
-    Scaffold(containerColor = MaterialTheme.colorScheme.background) { innerPadding ->
+    // Root-level system bar padding is the only inset here; the default Scaffold insets would
+    // pad the status bar and the navigation bar a second time.
+    Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
+        contentWindowInsets = WindowInsets(0)
+    ) { innerPadding ->
         Box(
             modifier = Modifier
                 .fillMaxSize()
