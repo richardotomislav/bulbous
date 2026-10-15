@@ -64,6 +64,15 @@ fun List<WizBulb>.aggregateBulb(): WizBulb {
         cctRange = aggregatedTempRange(),
         hasRgb = any { it.supportsRgb },
         hasTemp = any { it.supportsTemp },
-        isOnline = any { it.isOnline }
+        isOnline = any { it.isOnline },
+        schdPsetId = unanimousRhythmPresetId()
     )
 }
+
+/**
+ * The manufacturer Rhythm preset ([WizBulb.schdPsetId]) this scope agrees on: non-null only when
+ * EVERY member reports the same one, so the Control screen's Rhythm chip can only offer a tap that
+ * means the same thing for all of them. A one-member scope is trivially unanimous; an empty one
+ * agrees on nothing.
+ */
+fun List<WizBulb>.unanimousRhythmPresetId(): Int? = map { it.schdPsetId }.distinct().singleOrNull()

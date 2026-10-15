@@ -220,6 +220,8 @@
     <string name="bulb_offline_warning_title">Bulb Offline</string>
     <string name="bulb_offline_warning_message">This bulb is not reachable on the current network.</string>
     <string name="modes">Light modes</string>
+    <!-- The bulb's own vendor preset, not one of the app's light modes: the label must say whose it is. -->
+    <string name="rhythm_preset_chip">Rhythm (WiZ app)</string>
     <string name="rgb_values">RGB (%1$d, %2$d, %3$d)</string>
     <string name="icon_selection_title">Select fixture type</string>
     <string name="icon_standard">Standard</string>
@@ -274,6 +276,7 @@
     <string name="deep_scan_starting">Starting deep scan...</string>
     <string name="error_toggle_failed">Could not switch the light: %1$s</string>
     <string name="error_light_mode">Could not apply the light mode: %1$s</string>
+    <string name="error_rhythm">Could not re-activate the Rhythm preset: %1$s</string>
     <string name="error_color_update">Color update failed: %1$s</string>
     <string name="error_local_control_restricted">The bulb refused the command. In the official WiZ app, open Settings, then Security, open Local communication settings and set Allow local to "Allow all controls".</string>
     <string name="error_capture_scene">Could not save the scene</string>

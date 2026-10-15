@@ -210,7 +210,11 @@ fun SharedTransitionScope.BulbControlScreen(
             ModesSection(
                 activeMode = activeMode,
                 enabled = true,
-                onModeSelected = { mode -> viewModel.applyLightMode(targetMacs, mode) }
+                onModeSelected = { mode -> viewModel.applyLightMode(targetMacs, mode) },
+                // The aggregated scope carries a preset only when every bulb in it reports the same
+                // one (a Room's unanimity is resolved by the aggregation itself), so the chip's
+                // presence here is the whole visibility rule.
+                onReactivateRhythm = scope.schdPsetId?.let { { viewModel.reactivateRhythm(targetMacs) } }
             )
 
             if (scope.supportsTemp) {
