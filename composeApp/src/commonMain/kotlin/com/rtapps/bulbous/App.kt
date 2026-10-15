@@ -42,6 +42,7 @@ import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.LocalReduceMotion
 import com.rtapps.bulbous.util.AppBackHandler
 import com.rtapps.bulbous.util.LocalAppLocale
+import com.rtapps.bulbous.util.SystemBarAppearance
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
@@ -82,6 +83,10 @@ fun App(
     } else {
         darkThemeSetting
     }
+
+    // The system bars follow the app's theme, not the device's: with the two disagreeing, the
+    // status icons were drawn in the device's colour over the app's opposite background.
+    SystemBarAppearance(darkTheme = isDarkTheme)
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
