@@ -1,6 +1,11 @@
 package com.rtapps.bulbous.util
 
+import com.rtapps.bulbous.model.WizError
 import java.net.NetworkInterface
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class JVMPlatform: Platform {
     override val name: String = "Java ${System.getProperty("java.version")}"
@@ -52,6 +57,59 @@ actual fun exportLogs(logs: String) {
             path.writeText(logs)
         }
     }
+}
+
+actual suspend fun writeBackupFile(content: String, suggestedName: String): Result<String?> {
+    val picked = pickFile("Export backup", java.awt.FileDialog.SAVE, suggestedName)
+        .getOrElse { return Result.failure(it) }
+    if (picked == null) return Result.success(null) // user cancelled the dialog
+
+    return try {
+        // A name typed without an extension still gets the format's own, so the file is
+        // recognisable when it comes back through the import dialog.
+        val target = if (picked.name.contains('.')) picked else java.io.File(picked.parentFile, picked.name + ".json")
+        withContext(Dispatchers.IO) { target.writeText(content) }
+        Result.success(target.absolutePath)
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(WizError.StorageError("could not write the backup (${e.message})", e))
+    }
+}
+
+actual suspend fun readBackupFile(): Result<String?> {
+    val picked = pickFile("Import backup", java.awt.FileDialog.LOAD)
+        .getOrElse { return Result.failure(it) }
+    if (picked == null) return Result.success(null) // user cancelled the dialog
+
+    return try {
+        Result.success(withContext(Dispatchers.IO) { picked.readText() })
+    } catch (e: Exception) {
+        if (e is CancellationException) throw e
+        Result.failure(WizError.StorageError("could not read the backup (${e.message})", e))
+    }
+}
+
+/**
+ * Shows the platform's own file dialog and waits for the user. The dialog runs on the AWT event
+ * thread (like [exportLogs]); the caller gets its choice, null when it was cancelled.
+ */
+private suspend fun pickFile(title: String, mode: Int, fileName: String? = null): Result<java.io.File?> {
+    val picked = CompletableDeferred<Result<java.io.File?>>()
+    java.awt.EventQueue.invokeLater {
+        picked.complete(
+            runCatching {
+                val dialog = java.awt.FileDialog(null as java.awt.Frame?, title, mode)
+                fileName?.let { dialog.file = it }
+                System.getProperty("user.home")?.let { dialog.directory = it }
+                dialog.isVisible = true
+
+                val dir = dialog.directory
+                val name = dialog.file
+                if (dir == null || name == null) null else java.io.File(dir, name)
+            }
+        )
+    }
+    return picked.await()
 }
 
 

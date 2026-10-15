@@ -128,6 +128,15 @@
     <string name="logs">Logs</string>
     <string name="export">Export</string>
     <string name="export_logs_description">Save the app's logs to a file so you can attach them to a bug report.</string>
+
+    <!-- Backup (ticket #17): versioned JSON file, restored by merging into the current setup. -->
+    <string name="backup">Backup</string>
+    <string name="backup_description">Save everything the app knows — bulbs, homes, rooms, scenes and settings — to a JSON file you keep yourself. No cloud, no account.</string>
+    <string name="backup_export">Export backup</string>
+    <string name="backup_export_description">Write the current setup to a file you choose.</string>
+    <string name="backup_import">Import backup</string>
+    <string name="backup_import_description">Restore a backup file, merged with the current setup. Existing bulbs and rooms are kept.</string>
+    <string name="backup_import_action">Import</string>
     
     <!-- Signal strength -->
     <string name="signal_excellent">Excellent</string>
@@ -267,6 +276,8 @@
     <string name="error_rename_scene">Could not rename the scene: %s</string>
     <string name="error_delete_scene">Could not delete the scene: %s</string>
     <string name="error_deep_scan_failed">Deep scan failed: %s</string>
+    <string name="error_backup_export">Could not export the backup: %s</string>
+    <string name="error_backup_import">Could not restore the backup: %s</string>
     <string name="tray_tooltip_format">%1$s — %2$d bulbs and rooms</string>
     <string name="tray_bulb_status_on">%1$s - On, %2$s</string>
     <string name="tray_bulb_status_off">%1$s - Off</string>

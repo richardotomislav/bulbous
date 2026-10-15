@@ -2,6 +2,7 @@ package com.rtapps.bulbous.util
 
 import com.rtapps.bulbous.MainActivity
 import android.os.Build
+import com.rtapps.bulbous.model.WizError
 import java.net.NetworkInterface
 
 class AndroidPlatform : Platform {
@@ -37,5 +38,17 @@ actual fun exportLogs(logs: String) {
     MainActivity.instance?.exportLogs(logs)
 }
 
+/**
+ * Android gap (ticket #17): the Storage Access Framework flows are asynchronous and need an
+ * `ActivityResult` launcher registered on the activity (the log export in `MainActivity` shows the
+ * mechanism), and the ticket's backup flow is the desktop one. Backing up on Android is therefore
+ * not wired yet — the shared Ajustes section surfaces this failure through the root ErrorSurface,
+ * so the entry reports "not supported" instead of silently doing nothing.
+ */
+private const val BACKUP_FILES_UNSUPPORTED = "backup files are desktop-only for now"
 
+actual suspend fun writeBackupFile(content: String, suggestedName: String): Result<String?> =
+    Result.failure(WizError.StorageError(BACKUP_FILES_UNSUPPORTED))
 
+actual suspend fun readBackupFile(): Result<String?> =
+    Result.failure(WizError.StorageError(BACKUP_FILES_UNSUPPORTED))

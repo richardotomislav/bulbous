@@ -66,5 +66,49 @@ data class StoredBulbData(
     val isHidden: Boolean = false
 )
 
+/**
+ * [this] as the storage layer keeps it. The single bulb<->storage mapping: both platform stores
+ * and the backup/restore path (repository/backup) go through it, so a field added to [WizBulb]
+ * cannot end up persisted by one of them and silently dropped by another.
+ */
+fun WizBulb.toStoredBulbData(): StoredBulbData = StoredBulbData(
+    ip = ip,
+    mac = mac,
+    alias = alias,
+    state = state,
+    dimming = dimming,
+    sceneId = sceneId,
+    temp = temp,
+    r = r,
+    g = g,
+    b = b,
+    cctRange = cctRange,
+    moduleName = moduleName,
+    isOnline = isOnline,
+    homeId = homeId,
+    iconType = iconType,
+    isHidden = isHidden
+)
+
+/** The bulb a stored entry describes. Signal strength, speed and capabilities are runtime state and are not stored. */
+fun StoredBulbData.toWizBulb(): WizBulb = WizBulb(
+    ip = ip,
+    mac = mac,
+    alias = alias,
+    state = state,
+    dimming = dimming,
+    sceneId = sceneId,
+    temp = temp,
+    r = r,
+    g = g,
+    b = b,
+    cctRange = cctRange,
+    moduleName = moduleName,
+    isOnline = isOnline,
+    homeId = homeId,
+    iconType = iconType,
+    isHidden = isHidden
+)
+
 
 

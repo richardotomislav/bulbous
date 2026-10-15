@@ -15,6 +15,7 @@ import com.rtapps.bulbous.model.toSceneParams
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.protocol.core.WizDiscovery
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
+import com.rtapps.bulbous.repository.backup.BackupService
 import com.rtapps.bulbous.repository.core.BulbPersistence
 import com.rtapps.bulbous.repository.core.BulbStateManager
 import com.rtapps.bulbous.util.CommonErrorHandler
@@ -106,6 +107,9 @@ class BulbRepository(
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
+
+    /** Backup/restore over the same persistence layer, so it can never miss a pending write. */
+    private val backupService: BackupService? = persistence?.let { BackupService(it) }
 
     suspend fun awaitInitialization() {
         _isInitialized.first { it }
@@ -375,6 +379,30 @@ class BulbRepository(
         _isInitialized.value = true
     }
     suspend fun saveBulbs(): Result<Unit> = saveAllBulbs(_bulbs.value)
+
+    /**
+     * Ajustes' "Export backup": everything persisted (bulbs + settings, i.e. homes, Rooms and
+     * captured Scenes) as one versioned JSON document — see [BackupService]/[BackupFile].
+     */
+    suspend fun exportBackup(): Result<String> = backupService?.export() ?: Result.failure(noPersistence())
+
+    /**
+     * Ajustes' "Import backup": validates and merges [text] into the persisted state and then
+     * keeps this repository's in-memory state in step with it. Validation runs before the first
+     * write, so a file that is rejected leaves storage and memory untouched.
+     * Caller must not hold [mutex] — this takes it.
+     */
+    suspend fun importBackup(text: String): Result<Unit> = mutex.withLock {
+        val service = backupService ?: return@withLock Result.failure(noPersistence())
+        service.restore(text).map { state ->
+            // Storage already holds the merged state (BackupService wrote it); committing it here
+            // under the same lock is what makes the running app show the restored setup.
+            _bulbs.value = state.bulbs
+            _settings.value = state.settings
+        }
+    }
+
+    private fun noPersistence() = WizError.StorageError("no persistence configured")
     
     suspend fun setAlias(mac: String, alias: String): Result<Unit> = updateBulb(mac) { 
         it.copy(alias = alias) 
