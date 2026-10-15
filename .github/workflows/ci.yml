@@ -7,7 +7,7 @@ permissions:
 
 jobs:
   gate:
-    name: Compile + jvmTest
+    name: Compile + resources + jvmTest
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -17,4 +17,6 @@ jobs:
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
       - name: Validation gate
-        run: ./gradlew :composeApp:compileDebugKotlin :composeApp:jvmTest --console=plain
+        # processDebugResources runs aapt2 + reference resolution: a string the manifest or a
+        # layout names but nothing defines fails here, where compiling Kotlin alone stays green.
+        run: ./gradlew :composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest --console=plain

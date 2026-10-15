@@ -1,10 +1,10 @@
 # AGENTS.md — Bulbous: WiZ Bulb Controller (Kotlin/Compose Multiplatform)
 
-> **REQUIREMENT**: Before reading this document, YOU MUST read and use [TODO.md](./TODO.md). This file tracks active tasks and MUST be updated for EVERY prompt/run.
+> **REQUIREMENT**: Before reading this document, YOU MUST read [TODO.md](./TODO.md) — it tracks the active work. Update it at every phase boundary: before a build starts, when it lands, and when a decision is recorded.
 
 > **Purpose**: architecture, invariants, and platform integration for anyone working on this project. Wire-level protocol details live in [docs/wiz-protocol.md](./docs/wiz-protocol.md); past regressions in [docs/lessons.md](./docs/lessons.md). Build-environment specifics (WSL/Gradle/JDK quirks) live in [CLAUDE.md](./CLAUDE.md); repo-wide policies live in `.specs-fire/standards/constitution.md`.
 
-> **IMPORTANT — Git**: Commit directly to `main` with imperative subject lines (e.g. "Fix background service startup"). No dev/master split, no PR gate. Validate locally (`:composeApp:compileDebugKotlin :composeApp:jvmTest`) before committing. Do not push unless asked.
+> **IMPORTANT — Git**: Commit directly to `main` with imperative subject lines (e.g. "Fix background service startup"). No dev/master split, no PR gate. A single change goes straight to `main`; a multi-ticket build runs on an integration branch from per-ticket worktrees and merges to `main` once its tickets land (see `skill://bulbous-worktree-parallel-build`). Validate locally (`:composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest`) before committing. Do not push unless asked.
 
 > **IMPORTANT — Environment**: Development happens from **WSL against the Windows toolchain**. Run Gradle via `cmd.exe /c "set JAVA_HOME=<path>&& gradlew.bat <tasks> --console=plain"` (WSL's JDK 25 is newer than this Gradle line supports). `gradlew` is pinned LF + executable via `.gitattributes` for Linux/CI. See CLAUDE.md for JDK paths and the desktop-packaging jpackage gotcha.
 
@@ -194,7 +194,7 @@ Run via `cmd.exe` from WSL (see CLAUDE.md for JAVA_HOME specifics):
 
 ```bash
 # Validation gate — run before every commit
-gradlew.bat :composeApp:compileDebugKotlin :composeApp:jvmTest
+gradlew.bat :composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest
 
 # Android
 gradlew.bat :composeApp:assembleDebug

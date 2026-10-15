@@ -25,7 +25,7 @@ cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jb
 
 ```bash
 # Validation gate (run before every commit — per project constitution)
-gradlew.bat :composeApp:compileDebugKotlin :composeApp:jvmTest
+gradlew.bat :composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest
 
 # Single test class
 gradlew.bat :composeApp:jvmTest --tests "com.rtapps.bulbous.repository.BulbRepositoryTest"
