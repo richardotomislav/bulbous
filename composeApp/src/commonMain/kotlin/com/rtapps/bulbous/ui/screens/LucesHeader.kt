@@ -70,7 +70,10 @@ internal fun LucesHeader(
             .padding(bottom = Spacing.XS),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box {
+        // The chip yields to the controls beside it: at One UI's maximum font scale chip +
+        // refresh + Gestionar want more width than the row has, and the line breaker then split
+        // "Gestionar" inside the word. The chip takes what is left and its subtitle wraps (#37).
+        Box(modifier = Modifier.weight(1f)) {
             Row(
                 modifier = Modifier
                     .clip(BulbousShapes.pill)
@@ -99,12 +102,11 @@ internal fun LucesHeader(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
+                    // Wraps rather than truncates: a cut count hides the one fact the row carries.
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = BulbousTheme.colors.ink2,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
+                        color = BulbousTheme.colors.ink2
                     )
                 }
             }
@@ -138,8 +140,6 @@ internal fun LucesHeader(
                 }
             }
         }
-
-        Spacer(modifier = Modifier.weight(1f))
 
         IconButton(onClick = { haptic.clickFeedback(); onRefresh() }, enabled = !isDiscovering) {
             if (isDiscovering) {

@@ -60,6 +60,10 @@ kotlin {
             implementation(compose.desktop.currentOs)
             implementation(libs.kotlinx.coroutinesSwing)
         }
+        jvmTest.dependencies {
+            // Header layout at the maximum font scale is measurable off-device (#37).
+            implementation(libs.compose.uiTest)
+        }
     }
 }
 

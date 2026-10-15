@@ -46,6 +46,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.ui.components.EntityCard
+import com.rtapps.bulbous.ui.components.HeaderRow
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -76,24 +77,23 @@ fun BulbsSection(
     onDetails: (WizBulb) -> Unit
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.XS)) {
-        Row(
+        HeaderRow(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            SectionLabel(stringResource(Res.string.all_bulbs), Icons.Default.Lightbulb)
-            TextButton(
-                onClick = {
-                    haptic.clickFeedback()
-                    onReorderClick()
-                },
-                enabled = canReorder
-            ) {
-                Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(Spacing.XXS))
-                Text(stringResource(Res.string.reorder_bulbs))
+            leading = { SectionLabel(stringResource(Res.string.all_bulbs), Icons.Default.Lightbulb) },
+            trailing = {
+                TextButton(
+                    onClick = {
+                        haptic.clickFeedback()
+                        onReorderClick()
+                    },
+                    enabled = canReorder
+                ) {
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(Spacing.XXS))
+                    Text(stringResource(Res.string.reorder_bulbs))
+                }
             }
-        }
+        )
 
         if (bulbs.isEmpty()) {
             Text(
