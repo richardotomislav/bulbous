@@ -397,4 +397,11 @@
     <string name="details_rebooting">Reiniciando…</string>
     <string name="details_reboot_back">La bombilla vuelve a estar en línea.</string>
     <string name="details_reboot_failed">La bombilla no respondió. Puede que no se haya reiniciado.</string>
+
+    <!-- Notificaciones (ticket #26): la fila del permiso, solo en Android — ver SettingsScreen. -->
+    <string name="notifications">Notificaciones</string>
+    <string name="notifications_description">Bulbous te avisa cuando una Programación no se ejecuta y cuando una bombilla que respondía deja de responder.</string>
+    <string name="notifications_allowed">Permitidas</string>
+    <string name="notifications_denied">No permitidas</string>
+    <string name="notifications_allow">Permitir</string>
 </resources>

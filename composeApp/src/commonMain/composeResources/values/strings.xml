@@ -382,4 +382,11 @@
     <string name="details_rebooting">Rebooting…</string>
     <string name="details_reboot_back">The bulb is back online.</string>
     <string name="details_reboot_failed">The bulb did not answer. It may not have restarted.</string>
+
+    <!-- Notifications (ticket #26): the notice permission row, Android only — see SettingsScreen. -->
+    <string name="notifications">Notifications</string>
+    <string name="notifications_description">Bulbous tells you when a Schedule did not run and when a bulb that was reachable stops answering.</string>
+    <string name="notifications_allowed">Allowed</string>
+    <string name="notifications_denied">Not allowed</string>
+    <string name="notifications_allow">Allow</string>
 </resources>

@@ -26,6 +26,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -40,6 +41,7 @@ import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.getPlatform
 import com.rtapps.bulbous.util.haptic
+import com.rtapps.bulbous.util.notificationPermission
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -187,6 +189,33 @@ fun SettingsScreen(
                                     )
                                 }
                             }
+                        }
+                    }
+
+                    // Android-only (ADR-0002): the desktop posts none of the app's two notices, so
+                    // the section is absent there rather than shown as something that cannot work.
+                    // The row's state comes from the platform (a runtime permission on 13+, the
+                    // app's own notification switch below it) and its button is the same request
+                    // the first launch made.
+                    val notifications = notificationPermission()
+                    if (notifications.isSupported) item {
+                        val notificationsAllowed by notifications.granted.collectAsState()
+                        SettingsSection(title = stringResource(Res.string.notifications)) {
+                            SettingsParagraph(stringResource(Res.string.notifications_description))
+                            RowDivider()
+                            SettingsRow(
+                                title = stringResource(
+                                    if (notificationsAllowed) Res.string.notifications_allowed
+                                    else Res.string.notifications_denied
+                                ),
+                                trailing = {
+                                    if (!notificationsAllowed) {
+                                        TextButton(onClick = { notifications.request() }) {
+                                            Text(stringResource(Res.string.notifications_allow))
+                                        }
+                                    }
+                                }
+                            )
                         }
                     }
 

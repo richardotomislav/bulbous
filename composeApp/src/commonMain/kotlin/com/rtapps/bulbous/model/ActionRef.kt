@@ -36,3 +36,16 @@ sealed interface ActionRef {
     @SerialName("scene")
     data class Scene(val sceneId: String) : ActionRef
 }
+
+/**
+ * Whether [this] still names something the app can apply: [ActionRef.Power] always does, a
+ * [ActionRef.Mode] naming a Light mode this build dropped and a [ActionRef.Scene] naming a deleted
+ * Scene do not. One definition for both sides of the promise — the Programaciones list flags a row
+ * with it, and the run skips that same row (see `ScheduleRunner`) — so the flag and the skip can
+ * never disagree.
+ */
+fun ActionRef.isResolvable(scenes: List<CapturedScene>): Boolean = when (this) {
+    is ActionRef.Power -> true
+    is ActionRef.Mode -> mode != null
+    is ActionRef.Scene -> scenes.any { it.id == sceneId }
+}
