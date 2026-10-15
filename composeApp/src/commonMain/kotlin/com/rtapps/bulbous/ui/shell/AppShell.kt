@@ -2,6 +2,9 @@ package com.rtapps.bulbous.ui.shell
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
+import androidx.compose.animation.SharedTransitionScope
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.animateFloatAsState
@@ -79,8 +82,15 @@ private sealed interface ShellDestination {
  * Manage as pushed routes, and a bottom bar that leaves the screen while a pushed route is
  * showing (prototype finding: a live bar under a pushed screen reads as a second nav layer).
  * Onboarding/scanning stay outside — see `App`.
+ *
+ * It is also the app's one [SharedTransitionLayout]: the Luces row glow and the Control hero are
+ * the two ends of the hero morph (ADR-0001), and shared elements only resolve inside one scope.
  */
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalSharedTransitionApi::class
+)
 @Composable
 fun AppShell(
     viewModel: BulbViewModel,
@@ -89,6 +99,22 @@ fun AppShell(
     // Hoisted so a language switch (which re-keys the content below `App`) does not drop the
     // user back to the Luces tab; the default keeps the shell self-contained for other callers.
     nav: ShellNavState = remember { ShellNavState() }
+) {
+    SharedTransitionLayout(modifier = modifier) {
+        AppShellContent(viewModel, themeViewModel, nav)
+    }
+}
+
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalSharedTransitionApi::class
+)
+@Composable
+private fun SharedTransitionScope.AppShellContent(
+    viewModel: BulbViewModel,
+    themeViewModel: ThemeViewModel,
+    nav: ShellNavState
 ) {
     val selection = remember { LucesSelectionState() }
     var quickActionsOpen by remember { mutableStateOf(false) }
@@ -116,7 +142,7 @@ fun AppShell(
     val scale: FiniteAnimationSpec<Float> = motionScheme.defaultSpatialSpec()
     val fade: FiniteAnimationSpec<Float> = motionScheme.defaultEffectsSpec()
 
-    Column(modifier = modifier.fillMaxSize()) {
+    Column(modifier = Modifier.fillMaxSize()) {
         AnimatedContent(
             targetState = destination,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -150,11 +176,15 @@ fun AppShell(
             },
             label = "shellDestination"
         ) { shown ->
+            // The screen transition itself: each screen also receives this scope so a shared
+            // element can follow the row it was opened from.
+            val screenVisibility = this
             when (shown) {
                 is ShellDestination.Tab -> when (shown.tab) {
                     ShellTab.Luces -> LucesScreen(
                         viewModel = viewModel,
                         selection = selection,
+                        animatedVisibilityScope = screenVisibility,
                         onEntityClick = { entity ->
                             viewModel.selectBulb(entity)
                             nav.push(ShellRoute.Control(entity.mac))
@@ -176,6 +206,7 @@ fun AppShell(
                     is ShellRoute.Control -> BulbControlScreen(
                         viewModel = viewModel,
                         targetMacs = route.macs,
+                        animatedVisibilityScope = screenVisibility,
                         onBack = {
                             viewModel.selectBulb(null)
                             nav.popIfCurrent(route)

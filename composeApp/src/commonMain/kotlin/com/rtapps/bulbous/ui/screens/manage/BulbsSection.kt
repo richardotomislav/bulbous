@@ -109,7 +109,7 @@ fun BulbsSection(
             ) {
                 Column(modifier = Modifier.padding(vertical = Spacing.XS)) {
                     bulbs.forEachIndexed { index, bulb ->
-                        BulbRow(
+                        ManageBulbRow(
                             bulb = bulb,
                             roomName = roomNameFor(bulb.mac),
                             onRename = { onRename(bulb) },
@@ -131,8 +131,13 @@ fun BulbsSection(
     }
 }
 
+/**
+ * The Manage row for one bulb: its admin surface (rename, Room, hide, move, forget) and the state
+ * the Luces row deliberately leaves out (IP, Hidden marker, Room name). The Luces surface renders
+ * the shared `ui/components/BulbRow` instead — this is not that component under another name.
+ */
 @Composable
-private fun BulbRow(
+private fun ManageBulbRow(
     bulb: WizBulb,
     roomName: String?,
     onRename: () -> Unit,
