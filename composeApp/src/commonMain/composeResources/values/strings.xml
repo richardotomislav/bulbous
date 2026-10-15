@@ -348,4 +348,11 @@
     <string name="color_wheel_hue_down">Decrease hue</string>
     <string name="color_wheel_saturation_up">Increase saturation</string>
     <string name="color_wheel_saturation_down">Decrease saturation</string>
+
+    <!-- Notifications (ticket #26): the notice permission row, Android only — see SettingsScreen. -->
+    <string name="notifications">Notifications</string>
+    <string name="notifications_description">Bulbous tells you when a Schedule did not run and when a bulb that was reachable stops answering.</string>
+    <string name="notifications_allowed">Allowed</string>
+    <string name="notifications_denied">Not allowed</string>
+    <string name="notifications_allow">Allow</string>
 </resources>

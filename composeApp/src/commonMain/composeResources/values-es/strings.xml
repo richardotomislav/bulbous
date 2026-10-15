@@ -363,4 +363,11 @@
     <string name="color_wheel_hue_down">Reducir el matiz</string>
     <string name="color_wheel_saturation_up">Aumentar la saturación</string>
     <string name="color_wheel_saturation_down">Reducir la saturación</string>
+
+    <!-- Notificaciones (ticket #26): la fila del permiso, solo en Android — ver SettingsScreen. -->
+    <string name="notifications">Notificaciones</string>
+    <string name="notifications_description">Bulbous te avisa cuando una Programación no se ejecuta y cuando una bombilla que respondía deja de responder.</string>
+    <string name="notifications_allowed">Permitidas</string>
+    <string name="notifications_denied">No permitidas</string>
+    <string name="notifications_allow">Permitir</string>
 </resources>

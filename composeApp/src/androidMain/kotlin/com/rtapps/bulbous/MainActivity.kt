@@ -1,6 +1,9 @@
 package com.rtapps.bulbous
 
+import android.Manifest
+import android.content.Intent
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -11,6 +14,8 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewmodel.CreationExtras
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
+import com.rtapps.bulbous.schedule.ScheduleEngine
+import com.rtapps.bulbous.util.AndroidNotificationPermission
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import java.lang.ref.WeakReference
@@ -43,6 +48,19 @@ class MainActivity : ComponentActivity() {
     // Resolve from Koin like the desktop entry point does, so both platforms share one wiring
     // path instead of Android falling back to App()'s default remember{} construction.
     private val themeViewModel: ThemeViewModel by lazy { get<ThemeViewModel>() }
+
+    /** The notice permission and the schedule engine, both Koin singletons — see PlatformModule. */
+    private val notifications: AndroidNotificationPermission = get()
+    private val scheduleEngine: ScheduleEngine by lazy { get<ScheduleEngine>() }
+
+    /**
+     * The POST_NOTIFICATIONS dialog. Registered here, before onStart as Android requires, so the
+     * first-launch ask and the Ajustes row launch the same request; the result only refreshes the
+     * permission's state, because a granted dialog is not the app's event.
+     */
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { notifications.refresh() }
+
     private var logsToExport = ""
 
     private val createDocumentLauncher = registerForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
@@ -59,10 +77,35 @@ class MainActivity : ComponentActivity() {
         createDocumentLauncher.launch("wiz_controller_logs.txt")
     }
 
+    /** Launches the POST_NOTIFICATIONS dialog — see [AndroidNotificationPermission.request]. */
+    fun launchNotificationPermissionRequest() {
+        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    /** Opens this app's notification settings; the only way back once the OS stops asking. */
+    fun openNotificationSettings() {
+        startActivity(
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         instanceRef = WeakReference(this)
+
+        // Story 18: ask once, at first launch, with the app in front of the user. A denial costs the
+        // two notices and nothing else — the in-app missed-run report does not depend on it.
+        if (notifications.shouldAskOnFirstLaunch()) {
+            notifications.markAsked()
+            notifications.request()
+        }
+
+        // The cold-start half of the window rule: report what the app slept through, fire nothing
+        // late (ADR-0002). Re-entered whenever the activity is recreated, which is harmless — the
+        // boundary it measures from has already moved past the last decision.
+        scheduleEngine.onAppStart()
 
         // System back is owned by the shell (`AppBackHandler` in AppShell/App): it pops pushed
         // routes and returns to the Luces tab before the activity's default (exit) applies.
@@ -70,6 +113,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             App(viewModel, themeViewModel)
         }
+    }
+
+    override fun onStop() {
+        // The boundary the next cold start measures the gap from: while this process is alive its
+        // alarms keep evaluating, but once it is gone the last instant it was awake is this one.
+        scheduleEngine.onBackground()
+        super.onStop()
     }
     
     override fun onDestroy() {

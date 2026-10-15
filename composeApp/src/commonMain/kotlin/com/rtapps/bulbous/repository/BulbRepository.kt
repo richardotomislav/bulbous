@@ -2,11 +2,15 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.DEFAULT_LATE_FIRE_WINDOW_MILLIS
 import com.rtapps.bulbous.model.Effect
 import com.rtapps.bulbous.model.EffectSpeed
+import com.rtapps.bulbous.model.LocalZone
 import com.rtapps.bulbous.model.RunningEffect
 import com.rtapps.bulbous.model.Schedule
+import com.rtapps.bulbous.model.ScheduleEvaluation
 import com.rtapps.bulbous.model.SceneParams
+import com.rtapps.bulbous.model.SkippedRun
 import com.rtapps.bulbous.model.Timer
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
@@ -21,6 +25,7 @@ import com.rtapps.bulbous.repository.core.BulbPersistence
 import com.rtapps.bulbous.repository.core.BulbStateManager
 import com.rtapps.bulbous.util.CommonErrorHandler
 import com.rtapps.bulbous.util.AppLogger
+import com.rtapps.bulbous.util.deviceLocalZone
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -123,6 +128,17 @@ class BulbRepository(
         applyParams = { macs, params -> controlOperations.applyParams(macs, params) }
     )
     private val scheduleManager = ScheduleManager(
+        updateSettings = { transform -> updateSettings(transform) }
+    )
+    // The engine half of the same feature (#26): what evaluateSchedules decides, applied through
+    // the control seam above. Android supplies only the wake-up (alarms) and the two notices.
+    private val scheduleRunner = ScheduleRunner(
+        settings = _settings,
+        homeOfTarget = { target -> bulbs.value.find { it.mac == target }?.homeId },
+        applyParams = { macs, params -> controlOperations.applyParams(macs, params) },
+        applyPower = { target, on ->
+            if (on) controlOperations.turnOn(target, null) else controlOperations.turnOff(target)
+        },
         updateSettings = { transform -> updateSettings(transform) }
     )
 
@@ -404,6 +420,32 @@ class BulbRepository(
 
     /** Records that every run up to [at] has been decided — see [ScheduleManager.markSchedulesEvaluated]. */
     suspend fun markSchedulesEvaluated(at: Long): Result<Unit> = scheduleManager.markSchedulesEvaluated(at)
+
+    /**
+     * Runs skipped since this process started — see [ScheduleRunner.skipped]. The missed entries
+     * ([com.rtapps.bulbous.model.SkipReason.MISSED]) are the ones the Programaciones list reports
+     * and the only ones the app notifies about; this stream is independent of the notice
+     * permission (story 20).
+     */
+    val skippedScheduleRuns: StateFlow<List<SkippedRun>> = scheduleRunner.skipped
+
+    /**
+     * One engine tick: applies every run due at [now] through the control seam, drops the Timers it
+     * consumed, advances the last-seen boundary and returns what it decided — see
+     * [ScheduleRunner.run], including the two windows the caller chooses between.
+     */
+    suspend fun runScheduledRuns(
+        now: Long,
+        lateFireWindowMillis: Long = DEFAULT_LATE_FIRE_WINDOW_MILLIS,
+        zone: LocalZone = deviceLocalZone
+    ): ScheduleEvaluation = scheduleRunner.run(now, lateFireWindowMillis, zone)
+
+    /**
+     * The alarms the engine must have armed as of [now]: every enabled Schedule's next run and
+     * every Timer that has not fired yet — see [ScheduleRunner.alarmsAt].
+     */
+    fun alarmTargets(now: Long, zone: LocalZone = deviceLocalZone): List<AlarmTarget> =
+        scheduleRunner.alarmsAt(now, zone)
 
     // ── Effects (#12) ────────────────────────────────────────────────────────────────────────
     // The engine is a repository collaborator on purpose: it streams on the repository scope, so
