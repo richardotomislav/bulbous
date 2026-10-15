@@ -12,6 +12,9 @@ class JVMPlatform: Platform {
 
     /** [writeBackupFile]/[readBackupFile] use the platform's own file dialogs here. */
     override val supportsBackupFiles: Boolean = true
+
+    /** ADR-0002: no tray-resident runner exists here, so desktop hides Schedules and Timers. */
+    override val supportsSchedules: Boolean = false
 }
 
 actual fun getPlatform(): Platform = JVMPlatform()

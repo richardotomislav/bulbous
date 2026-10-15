@@ -7,6 +7,7 @@ import com.rtapps.bulbous.model.EffectSpeed
 import com.rtapps.bulbous.model.RunningEffect
 import com.rtapps.bulbous.model.Schedule
 import com.rtapps.bulbous.model.SceneParams
+import com.rtapps.bulbous.model.SkippedRun
 import com.rtapps.bulbous.model.Timer
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
@@ -404,6 +405,26 @@ class BulbRepository(
 
     /** Records that every run up to [at] has been decided — see [ScheduleManager.markSchedulesEvaluated]. */
     suspend fun markSchedulesEvaluated(at: Long): Result<Unit> = scheduleManager.markSchedulesEvaluated(at)
+
+    private val _missedScheduleRuns = MutableStateFlow<List<SkippedRun>>(emptyList())
+
+    /**
+     * The runs that did not happen, as last published by whoever evaluated the Schedules — the
+     * Programaciones screen's report (ticket #25). Exactly one caller publishes: the evaluator that
+     * owns the boundary, i.e. the Android engine (#26), which publishes its evaluation's `skipped`
+     * list right after applying its due runs and advancing `lastSeenAt`.
+     *
+     * The UI only *displays* this. It must never re-evaluate to build its own report: a second
+     * evaluation would call a run missed that the engine is still inside its late-fire window to
+     * apply, i.e. it would report a run that did happen. Nothing here is gated on the notification
+     * permission — the in-app report survives a denial (ADR-0002).
+     */
+    val missedScheduleRuns: StateFlow<List<SkippedRun>> = _missedScheduleRuns.asStateFlow()
+
+    /** Publishes [skipped] (an evaluation's skipped list) for [missedScheduleRuns]. */
+    fun publishMissedScheduleRuns(skipped: List<SkippedRun>) {
+        _missedScheduleRuns.value = skipped
+    }
 
     // ── Effects (#12) ────────────────────────────────────────────────────────────────────────
     // The engine is a repository collaborator on purpose: it streams on the repository scope, so

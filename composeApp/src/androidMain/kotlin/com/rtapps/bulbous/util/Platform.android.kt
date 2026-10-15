@@ -11,6 +11,9 @@ class AndroidPlatform : Platform {
 
     /** No SAF launcher is registered, so the Ajustes backup section stays hidden (ticket #17/#18). */
     override val supportsBackupFiles: Boolean = false
+
+    /** ADR-0002: the app-side Schedules and Timers are Android-only, and this is that platform. */
+    override val supportsSchedules: Boolean = true
 }
 
 actual fun getPlatform(): Platform = AndroidPlatform()
