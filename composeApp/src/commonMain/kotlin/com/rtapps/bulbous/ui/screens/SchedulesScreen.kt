@@ -40,9 +40,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rtapps.bulbous.model.ActionRef
 import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.Schedule
 import com.rtapps.bulbous.model.ScheduleRow
+import com.rtapps.bulbous.model.SkipReason
 import com.rtapps.bulbous.model.SkippedRun
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.displayNameOf
@@ -71,6 +73,7 @@ import bulbous.composeapp.generated.resources.delete
 import bulbous.composeapp.generated.resources.delete_schedule
 import bulbous.composeapp.generated.resources.no_schedules
 import bulbous.composeapp.generated.resources.schedule_delete_confirm
+import bulbous.composeapp.generated.resources.schedule_failed_subtitle
 import bulbous.composeapp.generated.resources.schedule_missed_more
 import bulbous.composeapp.generated.resources.schedule_missed_subtitle
 import bulbous.composeapp.generated.resources.schedule_missed_title
@@ -81,8 +84,8 @@ import bulbous.composeapp.generated.resources.schedule_row_subtitle
 import bulbous.composeapp.generated.resources.schedules
 
 /**
- * How many missed runs the report names before it stops listing them: a report is news, not a log,
- * and a month-long absence can cap out at one entry per day per Schedule.
+ * How many runs the report names before it stops listing them: a report is news, not a log, and a
+ * month-long absence can cap out at one entry per day per Schedule.
  */
 private const val MISSED_REPORT_LIMIT = 5
 
@@ -93,7 +96,7 @@ private const val MISSED_REPORT_LIMIT = 5
  *
  * Rows are a read-only projection of the evaluator ([scheduleRows]): target, action, next run and an
  * on/off switch, with a Schedule that cannot run flagged and shown without a next run instead of
- * silently doing nothing. The missed-run report at the top is what the evaluating engine published
+ * silently doing nothing. The report at the top is what the evaluating engine published
  * ([BulbViewModel.missedRuns]) — this screen never re-evaluates, so it can never call a run missed
  * that the engine applied. It is not gated on the notification permission: a denied permission
  * silences the notification, never the report.
@@ -237,8 +240,8 @@ fun SchedulesScreen(
 }
 
 /**
- * The report at the top: the newest [MISSED_REPORT_LIMIT] misses, then a count. It exists whatever
- * the notification permission says — see [BulbViewModel.missedRuns].
+ * The report at the top: the newest [MISSED_REPORT_LIMIT] runs that did not take effect, then a
+ * count. It exists whatever the notification permission says — see [BulbViewModel.missedRuns].
  */
 @Composable
 private fun MissedRunsCard(
@@ -309,11 +312,7 @@ private fun MissedRunRow(
         },
         subtitle = {
             Text(
-                text = stringResource(
-                    Res.string.schedule_missed_subtitle,
-                    actionLabel(run.action, scenes),
-                    stampOf(run.at)
-                ),
+                text = runSubtitle(run.action, run.reason, run.at, scenes),
                 style = MaterialTheme.typography.bodySmall,
                 color = BulbousTheme.colors.ink2,
                 maxLines = 1,
@@ -322,6 +321,23 @@ private fun MissedRunRow(
         }
     )
 }
+
+/**
+ * The line the report shows for one run that did not take effect, said the way it happened: a missed
+ * run never ran, a [SkipReason.FAILED] run fired and never reached the bulbs (#31).
+ */
+@Composable
+private fun runSubtitle(
+    action: ActionRef,
+    reason: SkipReason,
+    at: Long,
+    scenes: List<CapturedScene>
+): String = stringResource(
+    if (reason == SkipReason.FAILED) Res.string.schedule_failed_subtitle
+    else Res.string.schedule_missed_subtitle,
+    actionLabel(action, scenes),
+    stampOf(at)
+)
 
 /** One Schedule: target, action, next run (or why there is none), on/off, delete, and tap-to-edit. */
 @Composable

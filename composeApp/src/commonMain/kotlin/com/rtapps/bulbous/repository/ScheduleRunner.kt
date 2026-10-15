@@ -9,6 +9,7 @@ import com.rtapps.bulbous.model.LocalZone
 import com.rtapps.bulbous.model.RunSource
 import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.ScheduleEvaluation
+import com.rtapps.bulbous.model.SkipReason
 import com.rtapps.bulbous.model.SkippedRun
 import com.rtapps.bulbous.model.evaluateSchedules
 import com.rtapps.bulbous.util.AppLogger
@@ -56,17 +57,18 @@ class ScheduleRunner(
     private val _skipped = MutableStateFlow<List<SkippedRun>>(emptyList())
 
     /**
-     * Every run this process skipped, oldest first. [SkipReason.MISSED] entries are the ones a
-     * report names (the Programaciones list and the missed-run notification); the rest — a target
-     * outside the active Home, an expired Timer — are recorded as skipped rather than dropped, so a
-     * rule that did not run never disappears without a trace.
+     * Every run this process skipped or failed to apply, oldest first. [SkipReason.MISSED] and
+     * [SkipReason.FAILED] entries are the ones a report names (the Programaciones list and the
+     * notice); the rest — a target outside the active Home, an expired Timer — are recorded as
+     * skipped rather than dropped, so a rule that did not run never disappears without a trace.
      */
     val skipped: StateFlow<List<SkippedRun>> = _skipped.asStateFlow()
 
     /**
      * One tick: decides every run due at [now], applies it, drops the Timers it consumed and moves
      * the last-seen boundary to [now] — all from the persisted rules. Returns the decision, so the
-     * caller can act on the misses and re-arm from [ScheduleEvaluation.nextRuns].
+     * caller can act on the runs that did not take effect — the misses it decided, and the fires
+     * this call found refused (see the return value) — and re-arm from [ScheduleEvaluation.nextRuns].
      *
      * [lateFireWindowMillis] is the caller's choice, and it is the whole difference between the two
      * situations the engine wakes up in:
@@ -77,7 +79,11 @@ class ScheduleRunner(
      *   user chose "skip and tell me").
      *
      * Runs are applied before the boundary moves: a process killed in between re-decides the same
-     * runs on the next start, which is better than dropping them.
+     * runs on the next start, which is better than dropping them. It also moves past a run the bulbs
+     * refused, so an occurrence is attempted once and reported once — never retried on a later tick.
+     *
+     * @return the decision, with [ScheduleEvaluation.skipped] carrying every run that was not
+     * applied — refused fires included — in one list: the report and the notice both read it there.
      */
     suspend fun run(
         now: Long,
@@ -96,7 +102,13 @@ class ScheduleRunner(
             lateFireWindowMillis = lateFireWindowMillis
         )
 
-        decision.due.forEach { apply(it, current.scenes) }
+        // A send the bulbs refused is a run that happened and did not land (#31: the OS denies a
+        // backgrounded app local-network access), so it is recorded with its own reason rather than
+        // left as a log line. One attempt, one entry: the boundary below still moves past this
+        // occurrence, so no later tick re-decides it and no retry follows.
+        val refused = decision.due
+            .filter { apply(it, current.scenes) }
+            .map { SkippedRun(it.id, it.source, it.target, it.action, it.at, SkipReason.FAILED) }
 
         // A Timer is consumed the moment its instant arrives, whether it fired, expired or found
         // its target out of the active Home's reach: a one-shot that survived its own time would
@@ -107,14 +119,15 @@ class ScheduleRunner(
         // One entry per occurrence, oldest first (the contract callers read): an occurrence this
         // process already recorded must not be appended again when a later tick re-decides it
         // (the boundary write is not instantaneous, so a tick can overlap the previous window).
-        if (decision.skipped.isNotEmpty()) {
+        val recorded = decision.skipped + refused
+        if (recorded.isNotEmpty()) {
             _skipped.update { existing ->
-                (existing + decision.skipped).distinctBy { it.id to it.at }
+                (existing + recorded).distinctBy { it.id to it.at }
             }
         }
         updateSettings { it.copy(timers = it.timers.filterNot { timer -> timer.id in consumed }, lastSeenAt = now) }
 
-        decision
+        decision.copy(skipped = recorded)
     }
 
     /**
@@ -148,9 +161,13 @@ class ScheduleRunner(
      * reaches the Room, not whatever scope the Scene was captured from). A reference this build can
      * no longer resolve — a deleted Scene, a Light mode it no longer has — is logged and skipped:
      * never a silent no-op, and never a fabricated command.
+     *
+     * @return true when the target refused the send — the one outcome the caller has to report,
+     * because the run fired and the lights did not change. A run that landed, and one with nothing
+     * to send, both come back false: neither is a failed fire.
      */
-    private suspend fun apply(run: DueRun, scenes: List<CapturedScene>) {
-        when (val action = run.action) {
+    private suspend fun apply(run: DueRun, scenes: List<CapturedScene>): Boolean {
+        val result = when (val action = run.action) {
             is ActionRef.Power -> applyPower(run.target, action.on)
 
             is ActionRef.Mode -> {
@@ -163,17 +180,33 @@ class ScheduleRunner(
                 if (scene == null) skipUnresolvable(run) else applyParams(listOf(run.target), scene.params)
             }
         }
+        if (result.isFailure) {
+            logger.w(
+                "ScheduleRunner",
+                "A fired run did not reach its target",
+                context = mapOf(
+                    "rule" to run.id,
+                    "target" to run.target,
+                    "error" to result.exceptionOrNull()?.message.orEmpty()
+                )
+            )
+        }
+        return result.isFailure
     }
 
     /**
      * The Programaciones list flags the same reference (see [ActionRef.isResolvable]), so the flag
      * and this skip always name the same rule.
+     *
+     * Answers success because there was nothing to send: [apply]'s failure means exactly "the bulbs
+     * refused a command this run did send", and a reference that no longer resolves is not that.
      */
-    private fun skipUnresolvable(run: DueRun) {
+    private fun skipUnresolvable(run: DueRun): Result<Unit> {
         logger.w(
             "ScheduleRunner",
             "Skipped a run whose action no longer resolves",
             context = mapOf("rule" to run.id, "target" to run.target, "action" to run.action.toString())
         )
+        return Result.success(Unit)
     }
 }

@@ -200,6 +200,39 @@ class ScheduleRunnerTest {
     }
 
     @Test
+    fun `a fire the bulbs refuse is reported once, with its own reason, and never retried`() = runTest {
+        val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Power(false))
+        withRepository(
+            schedules = listOf(schedule),
+            bulbs = listOf(bulb().copy(state = true))
+        ) { repository, protocol ->
+            // The #31 denial: the alarm fired and the app is alive, but the send is refused — the
+            // OS denies a backgrounded app local-network access. It must not be a silent no-op.
+            protocol.failControlCalls = true
+
+            val decision = repository.scheduleRunner.run(NOW, zone = UTC)
+
+            assertEquals(listOf(BULB_IP), protocol.turnOffCalls)
+            assertTrue(repository.bulbs.value.single().state, "the refused send changed nothing")
+            assertEquals(SkipReason.FAILED, decision.skipped.single().reason)
+            assertEquals(
+                listOf(schedule.id to SkipReason.FAILED),
+                repository.skippedScheduleRuns.value.map { it.id to it.reason }
+            )
+
+            // The boundary moved past this occurrence inside the same tick, so the next tick neither
+            // retries the send nor reports the run again.
+            protocol.turnOffCalls.clear()
+            val second = repository.scheduleRunner.run(NOW + MINUTE, zone = UTC)
+
+            assertTrue(second.due.isEmpty())
+            assertTrue(second.skipped.isEmpty())
+            assertTrue(protocol.turnOffCalls.isEmpty())
+            assertEquals(1, repository.skippedScheduleRuns.value.size)
+        }
+    }
+
+    @Test
     fun `due Timer fires and is consumed`() = runTest {
         val timer = Timer("timer_1", fireAt = NOW - MINUTE, target = BULB, action = ActionRef.Power(false))
         withRepository(timers = listOf(timer), lastSeenAt = NOW - 2 * MINUTE) { repository, protocol ->

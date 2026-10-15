@@ -10,14 +10,16 @@ import android.text.format.DateFormat
 import com.rtapps.bulbous.MainActivity
 import com.rtapps.bulbous.R
 import com.rtapps.bulbous.model.MILLIS_PER_MINUTE
+import com.rtapps.bulbous.model.SkipReason
 import com.rtapps.bulbous.repository.OFFLINE_NOTICE_DELAY_MILLIS
 import java.util.Date
 
 /**
- * The app's two notices, and nothing else (ADR-0002 / story 16-17): a Schedule run that did not
- * happen, and a Bulb that was reachable and stopped answering. One channel carries both, so the
- * user can silence them from one place; both open the app, and both are keyed so a repeat replaces
- * its predecessor instead of stacking.
+ * The app's two notices, and nothing else (ADR-0002 / story 16-17): a Schedule run that did not take
+ * effect — skipped because the app was away, or fired and refused by the bulbs (#31) — and a Bulb
+ * that was reachable and stopped answering. One channel carries both, so the user can silence them
+ * from one place; both open the app, and both are keyed so a repeat replaces its predecessor
+ * instead of stacking.
  *
  * Posting is a no-op without the permission: the missed-run report exists in-app regardless
  * (story 20), so a denied permission loses the reminder, never the fact.
@@ -40,11 +42,24 @@ class BulbousNotifications(private val context: Context) {
         )
     }
 
-    /** A Schedule run that went by while the app was away — reported, never caught up (story 9). */
-    fun notifyMissedRun(ruleId: String, at: Long, target: String) = post(
+    /**
+     * A Schedule run that did not take effect, and why: it went by while the app was away
+     * ([SkipReason.MISSED]) or it fired and the bulbs refused the send ([SkipReason.FAILED], #31).
+     * One channel and one id per rule for both, so either replaces its predecessor instead of
+     * stacking — the two say different things, never two notices about the same occurrence.
+     */
+    fun notifyRunNotApplied(ruleId: String, at: Long, target: String, reason: SkipReason) = post(
         id = "missed:$ruleId".hashCode(),
-        title = context.getString(R.string.notification_missed_run_title),
-        text = context.getString(R.string.notification_missed_run_body, target, timeOfDay(at))
+        title = context.getString(
+            if (reason == SkipReason.FAILED) R.string.notification_failed_run_title
+            else R.string.notification_missed_run_title
+        ),
+        text = context.getString(
+            if (reason == SkipReason.FAILED) R.string.notification_failed_run_body
+            else R.string.notification_missed_run_body,
+            target,
+            timeOfDay(at)
+        )
     )
 
     /** A Bulb that has been unreachable past the threshold — once per outage (story 17). */

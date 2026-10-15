@@ -436,9 +436,10 @@ class BulbViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /**
-     * Missed Schedule runs for the in-app report, as the evaluating engine published them (see
-     * [BulbRepository.skippedScheduleRuns]) — already narrowed to [SkipReason.MISSED] entries.
-     * Never re-evaluated here: the report must not contradict the engine that applied the runs.
+     * Every Schedule run that did not take effect, for the in-app report, as the evaluating engine
+     * published them (see [BulbRepository.skippedScheduleRuns]) — already narrowed to the reasons a
+     * report names: a miss, and a fire the bulbs refused (#31). Never re-evaluated here: the report
+     * must not contradict the engine that applied the runs.
      */
     val missedRuns: StateFlow<List<SkippedRun>> = repository.skippedScheduleRuns
         .map { missedRunsOf(it) }

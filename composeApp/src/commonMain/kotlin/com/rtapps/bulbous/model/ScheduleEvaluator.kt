@@ -34,6 +34,14 @@ enum class SkipReason {
     /** Its time went by while the app was not there to run it. Reported; never caught up. */
     MISSED,
 
+    /**
+     * Its time came and the app tried, but the send did not land — the OS denies a backgrounded app
+     * local-network access, so a run that fires while the app is in the background reaches nothing
+     * (#31). Reported like a miss and never retried: the lights did not change, and the user has to
+     * be able to tell that apart from a run that was never attempted.
+     */
+    FAILED,
+
     /** The target is not in the active Home — which includes a target that no longer exists. */
     TARGET_OUTSIDE_HOME,
 
@@ -69,7 +77,10 @@ data class NextRun(val scheduleId: String, val at: Long)
 data class ScheduleEvaluation(
     /** Runs to apply now, schedules then timers. */
     val due: List<DueRun>,
-    /** Runs that were skipped. [SkipReason.MISSED] entries are the ones a report names. */
+    /**
+     * Runs that were not applied. Everything [evaluateSchedules] decided is here, plus a run whose
+     * fire the bulbs refused ([SkipReason.FAILED]), which only the caller that applied it can know.
+     */
     val skipped: List<SkippedRun>,
     /** One entry per Schedule that will run again; a Schedule missing here never runs. */
     val nextRuns: List<NextRun>

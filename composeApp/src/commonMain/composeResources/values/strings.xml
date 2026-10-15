@@ -379,8 +379,9 @@
     <string name="schedule_flag_target_gone">The target is gone — not running</string>
     <string name="schedule_flag_target_other_home">Target in another home — runs there</string>
     <string name="schedule_action_missing">Action missing</string>
-    <string name="schedule_missed_title">Missed runs</string>
+    <string name="schedule_missed_title">Runs that did not happen</string>
     <string name="schedule_missed_subtitle">%1$s — did not run on %2$s</string>
+    <string name="schedule_failed_subtitle">%1$s — fired on %2$s, but the bulbs could not be reached</string>
     <string name="schedule_missed_more">%1$d more</string>
     <string name="schedule_section_title">Schedules and timers</string>
     <string name="schedule_create">Schedule</string>
