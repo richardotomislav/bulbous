@@ -28,10 +28,9 @@ internal fun HeaderRow(
     ) { measurables, constraints ->
         val leadingOneLine = measurables[0].maxIntrinsicWidth(constraints.maxHeight)
         val trailingNeeds = measurables[1].minIntrinsicWidth(constraints.maxHeight)
+        val leadingMax = leadingWidth(constraints.maxWidth, leadingOneLine, trailingNeeds)
         val leadingPlaceable =
-            measurables[0].measure(
-                constraints.copy(minWidth = 0, maxWidth = leadingWidth(constraints.maxWidth, leadingOneLine, trailingNeeds)),
-            )
+            measurables[0].measure(constraints.copy(minWidth = 0, maxWidth = leadingMax))
         val trailingPlaceable =
             measurables[1].measure(
                 constraints.copy(
