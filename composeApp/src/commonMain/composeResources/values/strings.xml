@@ -279,6 +279,14 @@
     <string name="error_rhythm">Could not re-activate the Rhythm preset: %1$s</string>
     <string name="error_color_update">Color update failed: %1$s</string>
     <string name="error_local_control_restricted">The bulb refused the command. In the official WiZ app, open Settings, then Security, open Local communication settings and set Allow local to "Allow all controls".</string>
+    <!-- The localized reason a failure is shown with, as the frame's %1$s (#35). The raw
+         protocol/repository message is diagnostics: it goes to the log, never into these. -->
+    <string name="error_reason_network">no connection to the bulb</string>
+    <string name="error_reason_refused">the bulb rejected the command</string>
+    <string name="error_reason_command">the command did not reach the bulb</string>
+    <string name="error_reason_discovery">no bulb answered the search</string>
+    <string name="error_reason_storage">the data could not be saved</string>
+    <string name="error_reason_unexpected">unexpected error</string>
     <string name="error_capture_scene">Could not save the scene</string>
     <string name="error_apply_scene">Could not apply the scene: %1$s</string>
     <string name="error_rename_scene">Could not rename the scene: %1$s</string>

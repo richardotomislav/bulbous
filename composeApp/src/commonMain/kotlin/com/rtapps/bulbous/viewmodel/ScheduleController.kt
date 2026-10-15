@@ -11,7 +11,6 @@ import com.rtapps.bulbous.util.currentTimeMillis
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
 private const val SCHEDULE_ID_PREFIX = "schedule_"
@@ -84,7 +83,7 @@ class ScheduleController(
     private fun persist(message: StringResource, write: suspend () -> Result<Unit>) {
         scope.launch {
             val cause = write().exceptionOrNull() ?: return@launch
-            val detail = getString(message, cause.message ?: "")
+            val detail = framedFailureText(message, cause)
             log.e("ScheduleController", detail, null, cause)
             onError(WizError.StorageError(detail, cause))
         }

@@ -10,6 +10,7 @@ import com.rtapps.bulbous.model.rooms
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
+import com.rtapps.bulbous.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +41,7 @@ class BulbousTileService : TileService(), KoinComponent {
     // rediscovery) — neither is part of the facade's toggle/filter surface.
     private val repository: BulbRepository by inject()
     private var listeningJob: Job? = null
+    private val logger = AppLogger("BulbousTileService")
 
     override fun onStartListening() {
         super.onStartListening()
@@ -138,7 +140,8 @@ class BulbousTileService : TileService(), KoinComponent {
                     publishActionResult(actions[which]())
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
-                    updateTileWithFailure(e.message ?: getString(R.string.tile_action_failed))
+                    logger.w("BulbousTileService", "Tile action failed", mapOf("error" to e.message.orEmpty()))
+                    updateTileWithFailure(getString(R.string.tile_action_failed))
                 }
             }
             dialog.dismiss()
@@ -153,15 +156,19 @@ class BulbousTileService : TileService(), KoinComponent {
     }
 
     /**
-     * Publishes the outcome of a tile action: the refreshed state first, then the failure message
-     * (if any) so it is not overwritten by that refresh. Every path that acts on the repository —
-     * locked, single-entity and picker — goes through here, so a failure is never silently dropped.
+     * Publishes the outcome of a tile action: the refreshed state first, then the localized
+     * failure label (if any) so it is not overwritten by that refresh. Every path that acts on the
+     * repository — locked, single-entity and picker — goes through here, so a failure is never
+     * silently dropped.
+     *
+     * The failure's own message is the protocol/repository layer's English diagnostics: it goes to
+     * the log, not onto the tile label the shade and TalkBack both read (#35).
      */
     private suspend fun publishActionResult(result: Result<Unit>) {
         refreshTileState()
-        if (result.isFailure) {
-            updateTileWithFailure(result.exceptionOrNull()?.message ?: getString(R.string.tile_action_failed))
-        }
+        val cause = result.exceptionOrNull() ?: return
+        logger.w("BulbousTileService", "Tile action failed", mapOf("error" to cause.message.orEmpty()))
+        updateTileWithFailure(getString(R.string.tile_action_failed))
     }
 
     /** `qsTile` is a UI object: like every other tile write, this runs on the main thread. */
