@@ -25,8 +25,6 @@
     <string name="controls_room_off_subtitle">Room | Off</string>
     <string name="controls_bulb_on_subtitle">On | %1$d%%</string>
     <string name="widget_room_suffix">%1$s (Room)</string>
-    <string name="widget_room_state_on">Room | On</string>
-    <string name="widget_room_state_off">Room | Off</string>
     <string name="widget_a11y_open_app">Open Bulbous</string>
     <string name="widget_a11y_scan_now">No bulbs found. Tap to scan.</string>
     <!-- Quick Settings tile status line. Kept short on purpose: the shade truncates a tile
