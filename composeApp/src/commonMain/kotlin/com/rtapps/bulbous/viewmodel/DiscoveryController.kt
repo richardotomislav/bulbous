@@ -55,10 +55,10 @@ class DiscoveryController(
      * [BulbViewModel.toggleAll] to reuse the same "busy" indicator discovery shows, preserving
      * the pre-extraction behavior where a global toggle-all also toggled `_isDiscovering`.
      */
-    suspend fun withDiscoveringFlag(block: suspend () -> Unit) {
+    suspend fun <T> withDiscoveringFlag(block: suspend () -> T): T {
         _isDiscovering.value = true
         try {
-            block()
+            return block()
         } finally {
             _isDiscovering.value = false
         }

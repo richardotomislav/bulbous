@@ -11,6 +11,8 @@
     <string name="tile_all_off">All bulbs off</string>
     <string name="no_bulbs_found">No bulbs found</string>
     <string name="tap_to_scan">Tap to scan</string>
+    <string name="toast_logs_exported">Logs exported successfully</string>
+    <string name="backup_desktop_only">backup files are desktop-only for now</string>
     <string name="scanning">Scanning...</string>
     <string name="tile_loading">Loading...</string>
     <string name="tile_dialog_title">Control bulbs and rooms</string>

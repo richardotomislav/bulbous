@@ -136,7 +136,6 @@ private fun RoomRow(room: Room, onEdit: () -> Unit, onDelete: () -> Unit) {
                     haptic.lightFeedback()
                     onEdit()
                 },
-                modifier = Modifier.size(36.dp)
             ) {
                 Icon(
                     Icons.Default.Edit,
@@ -149,7 +148,6 @@ private fun RoomRow(room: Room, onEdit: () -> Unit, onDelete: () -> Unit) {
                     haptic.mediumFeedback()
                     onDelete()
                 },
-                modifier = Modifier.size(36.dp)
             ) {
                 Icon(
                     Icons.Default.Delete,

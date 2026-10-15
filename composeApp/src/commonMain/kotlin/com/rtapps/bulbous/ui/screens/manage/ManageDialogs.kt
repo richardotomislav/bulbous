@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -47,6 +48,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -61,6 +65,7 @@ import com.rtapps.bulbous.ui.components.OneUiDialog
 import com.rtapps.bulbous.ui.components.RenameDialog
 import com.rtapps.bulbous.ui.components.SceneNameDialog
 import com.rtapps.bulbous.ui.components.SquircleIconBox
+import com.rtapps.bulbous.ui.components.bulbIconLabel
 import com.rtapps.bulbous.ui.components.bulbIconPainter
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -407,7 +412,7 @@ private fun HomeDialog(
                                 if (name.isBlank()) name = current.take(HOME_NAME_MAX_LENGTH)
                             }
                         }) {
-                            Icon(Icons.Default.Wifi, contentDescription = null)
+                            Icon(Icons.Default.Wifi, contentDescription = stringResource(Res.string.use_current_ssid))
                         }
                     }
                 )
@@ -426,7 +431,7 @@ private fun HomeDialog(
                             val current = wifiManager.getCurrentBSSID()
                             if (current != null) bssid = current
                         }) {
-                            Icon(Icons.Default.Router, contentDescription = null)
+                            Icon(Icons.Default.Router, contentDescription = stringResource(Res.string.use_current_bssid))
                         }
                     }
                 )
@@ -807,14 +812,20 @@ private fun IconTypeOption(
         MaterialTheme.colorScheme.onSurfaceVariant
     }
     val borderColor = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent
+    val iconLabel = bulbIconLabel(iconType)
 
     SquircleIconBox(
         modifier = Modifier
             .border(2.dp, borderColor, BulbousShapes.squircle)
-            .clickable {
-                haptic.lightFeedback()
-                onClick(iconType)
-            },
+            .selectable(
+                selected = isSelected,
+                role = Role.RadioButton,
+                onClick = {
+                    haptic.lightFeedback()
+                    onClick(iconType)
+                }
+            )
+            .semantics { contentDescription = iconLabel },
         size = 56.dp,
         containerColor = backgroundColor
     ) {
@@ -893,8 +904,7 @@ private fun ReorderDialog(
                                             val current = mutableItems.removeAt(index)
                                             mutableItems.add(index - 1, current)
                                         },
-                                        enabled = index > 0,
-                                        modifier = Modifier.size(32.dp)
+                                        enabled = index > 0
                                     ) {
                                         Icon(
                                             Icons.Default.ArrowUpward,
@@ -909,8 +919,7 @@ private fun ReorderDialog(
                                             val current = mutableItems.removeAt(index)
                                             mutableItems.add(index + 1, current)
                                         },
-                                        enabled = index < mutableItems.size - 1,
-                                        modifier = Modifier.size(32.dp)
+                                        enabled = index < mutableItems.size - 1
                                     ) {
                                         Icon(
                                             Icons.Default.ArrowDownward,

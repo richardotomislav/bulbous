@@ -105,7 +105,8 @@ fun HomesSection(
                 onCheckedChange = {
                     haptic.clickFeedback()
                     onAutoSwitchChange(it)
-                }
+                },
+                contentDescription = stringResource(Res.string.auto_switch_title)
             )
         }
 
@@ -225,7 +226,6 @@ private fun HomeRow(
                     haptic.lightFeedback()
                     onEdit()
                 },
-                modifier = Modifier.size(36.dp)
             ) {
                 Icon(Icons.Default.Edit, contentDescription = stringResource(Res.string.rename), modifier = Modifier.size(18.dp))
             }
@@ -234,8 +234,7 @@ private fun HomeRow(
                     onClick = {
                         haptic.mediumFeedback()
                         delete()
-                    },
-                    modifier = Modifier.size(36.dp)
+                    }
                 ) {
                     Icon(
                         Icons.Default.Delete,

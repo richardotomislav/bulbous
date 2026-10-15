@@ -234,7 +234,7 @@ class BulbViewModel(
                 try {
                     val result = action(update)
                     if (result.isFailure) {
-                        _lastError.value = result.exceptionOrNull() as? WizError
+                        _lastError.value = controlError(result, errorRes)
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -261,9 +261,10 @@ class BulbViewModel(
     fun toggleAll(targetState: Boolean? = null) {
         repository.resetRateLimiter()
         viewModelScope.launch {
-            discoveryController.withDiscoveringFlag {
+            val result = discoveryController.withDiscoveringFlag {
                 repository.toggleAll(targetState)
             }
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_toggle_failed)
         }
     }
 
@@ -301,7 +302,7 @@ class BulbViewModel(
         viewModelScope.launch {
             val result = repository.toggleBulb(mac)
             if (result.isFailure) {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_toggle_failed)
             }
         }
     }
@@ -366,9 +367,14 @@ class BulbViewModel(
         }
     }
 
+    // Always localizes the frame and keeps the raw exception as the cause (and as the `%s`
+    // detail): passing a WizError through untouched put the English repository/protocol message
+    // straight into the user-visible banner.
     private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource) =
-        result.exceptionOrNull() as? WizError
-            ?: WizError.BulbError(getString(errorRes, result.exceptionOrNull()?.message ?: ""))
+        WizError.BulbError(
+            getString(errorRes, result.exceptionOrNull()?.message ?: ""),
+            result.exceptionOrNull()
+        )
 
     /**
      * Applies a stored Scene to the scope it was captured from. Goes through
@@ -429,8 +435,8 @@ class BulbViewModel(
             val results = macs.distinct().map { mac ->
                 async { if (on) repository.turnOn(mac, null) else repository.turnOff(mac) }
             }.awaitAll()
-            results.firstOrNull { it.isFailure }?.exceptionOrNull()?.let { error ->
-                _lastError.value = error as? WizError ?: WizError.BulbError(error.message ?: "", error)
+            results.firstOrNull { it.isFailure }?.let { failure ->
+                _lastError.value = controlError(failure, Res.string.error_toggle_failed)
             }
         }
     }
@@ -440,7 +446,7 @@ class BulbViewModel(
             if (result.isSuccess) {
                 repository.saveBulbs()
             } else {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_rename_bulb)
             }
         }
     }
@@ -451,7 +457,7 @@ class BulbViewModel(
             if (result.isSuccess) {
                 repository.saveBulbs()
             } else {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_update_bulb)
             }
         }
     }
@@ -513,7 +519,7 @@ class BulbViewModel(
             Result.success(AppLogger("LogExport", true).getAllLogsForExport())
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            Result.failure(WizError.UnknownError("Failed to get logs", e))
+            Result.failure(WizError.UnknownError(e.message ?: "", e))
         }
     }
 
@@ -523,9 +529,7 @@ class BulbViewModel(
         viewModelScope.launch {
             val result = repository.flashBulb(ip)
             if (result.isFailure) {
-                val cause = result.exceptionOrNull()
-                _lastError.value = (cause as? WizError)
-                    ?: WizError.BulbError(getString(Res.string.error_flash_bulb_failed, cause?.message ?: ""), cause)
+                _lastError.value = controlError(result, Res.string.error_flash_bulb_failed)
             }
         }
     }
@@ -582,12 +586,9 @@ class BulbViewModel(
      */
     fun exportLogsToFile() {
         viewModelScope.launch {
-            getLogsForExport()
-                .onSuccess { exportLogs(it) }
-                .onFailure { cause ->
-                    _lastError.value = cause as? WizError
-                        ?: WizError.UnknownError("Failed to export logs", cause)
-                }
+            val result = getLogsForExport()
+            result.onSuccess { exportLogs(it) }
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_logs_export)
         }
     }
 

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -30,6 +31,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.ui.components.BulbousGradientSlider
@@ -42,6 +46,7 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.Res
 import bulbous.composeapp.generated.resources.close
 import bulbous.composeapp.generated.resources.color
+import bulbous.composeapp.generated.resources.color_swatch_label
 import bulbous.composeapp.generated.resources.color_temperature
 import bulbous.composeapp.generated.resources.cool
 import bulbous.composeapp.generated.resources.more_colors
@@ -50,6 +55,10 @@ import bulbous.composeapp.generated.resources.warm
 
 /** Perceived-luminance cutoff (0-255) above which a swatch needs a dark check glyph. */
 private const val LightSwatchLuminance = 186
+
+/** Spoken swatch name: #RRGGBB reads the same in every locale. */
+private fun swatchHex(r: Int, g: Int, b: Int): String =
+    "#" + listOf(r, g, b).joinToString("") { it.toString(16).uppercase().padStart(2, '0') }
 
 private val PresetColors = listOf(
     Triple(255, 82, 82),
@@ -146,51 +155,71 @@ internal fun ColorPresetsBlock(
             PresetColors.forEach { (r, g, b) ->
                 val color = Color(r / 255f, g / 255f, b / 255f)
                 val isSelected = red == r && green == g && blue == b
+                val swatchLabel = stringResource(Res.string.color_swatch_label, swatchHex(r, g, b))
+                // 48dp target around the 40dp circle: the visible size stays as designed.
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(if (enabled) color else color.copy(alpha = 0.3f))
-                        .border(
-                            width = if (isSelected) 3.dp else 0.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            shape = CircleShape
+                        .size(Spacing.XXL)
+                        .selectable(
+                            selected = isSelected,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = {
+                                haptic.clickFeedback()
+                                onColorSelected(r, g, b)
+                            }
                         )
-                        .clickable(enabled = enabled) {
-                            haptic.clickFeedback()
-                            onColorSelected(r, g, b)
-                        },
+                        .semantics { contentDescription = swatchLabel },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = if (r * 0.299 + g * 0.587 + b * 0.114 > LightSwatchLuminance) Color.Black else Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(if (enabled) color else color.copy(alpha = 0.3f))
+                            .border(
+                                width = if (isSelected) 3.dp else 0.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = if (r * 0.299 + g * 0.587 + b * 0.114 > LightSwatchLuminance) Color.Black else Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .alpha(if (enabled) 1f else 0.3f)
-                    .clip(CircleShape)
-                    .background(ColorWheelSwatchBrush)
-                    .border(1.dp, BulbousTheme.colors.chipBorder, CircleShape)
+                    .size(Spacing.XXL)
                     .clickable(enabled = enabled) {
                         haptic.clickFeedback()
                         showWheelDialog = true
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = stringResource(Res.string.more_colors),
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .alpha(if (enabled) 1f else 0.3f)
+                        .clip(CircleShape)
+                        .background(ColorWheelSwatchBrush)
+                        .border(1.dp, BulbousTheme.colors.chipBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = stringResource(Res.string.more_colors),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }

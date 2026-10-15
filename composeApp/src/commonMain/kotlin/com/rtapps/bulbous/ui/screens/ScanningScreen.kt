@@ -248,7 +248,6 @@ fun ScanningScreen(
                                                     renamingBulb = bulb
                                                 },
                                                 shape = BulbousShapes.pill,
-                                                modifier = Modifier.height(40.dp),
                                                 contentPadding = PaddingValues(horizontal = 16.dp)
                                             ) {
                                                 Text(stringResource(Res.string.rename))

@@ -9,6 +9,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 
@@ -23,6 +25,7 @@ fun BulbousSwitch(
     onCheckedChange: ((Boolean) -> Unit)?,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    contentDescription: String? = null,
     checkedTrackColor: Color = MaterialTheme.colorScheme.primary,
     uncheckedTrackColor: Color = BulbousTheme.colors.switchOff
 ) {
@@ -44,7 +47,14 @@ fun BulbousSwitch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             enabled = enabled,
-            colors = switchColors
+            colors = switchColors,
+            // A switch whose label is a sibling (card row, settings row) is otherwise announced
+            // as a bare "switch"; name it with the row's own label.
+            modifier = if (contentDescription == null) {
+                Modifier
+            } else {
+                Modifier.semantics { this.contentDescription = contentDescription }
+            }
         )
     }
 }

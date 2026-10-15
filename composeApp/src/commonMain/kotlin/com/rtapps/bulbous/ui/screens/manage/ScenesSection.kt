@@ -132,7 +132,6 @@ private fun SceneRow(
                         haptic.clickFeedback()
                         onRename()
                     },
-                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         Icons.Default.Edit,
@@ -146,7 +145,6 @@ private fun SceneRow(
                         haptic.mediumFeedback()
                         onDelete()
                     },
-                    modifier = Modifier.size(36.dp)
                 ) {
                     Icon(
                         Icons.Default.Delete,

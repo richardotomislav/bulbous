@@ -11,6 +11,8 @@
     <string name="tile_all_off">Todas las bombillas apagadas</string>
     <string name="no_bulbs_found">No se han encontrado bombillas</string>
     <string name="tap_to_scan">Toca para buscar</string>
+    <string name="toast_logs_exported">Registros exportados correctamente</string>
+    <string name="backup_desktop_only">las copias de seguridad solo están disponibles en escritorio por ahora</string>
     <string name="scanning">Buscando...</string>
     <string name="tile_loading">Cargando...</string>
     <string name="tile_dialog_title">Controlar bombillas y salas</string>

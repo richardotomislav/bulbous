@@ -114,7 +114,8 @@ fun SettingsScreen(
                                     BulbousSwitch(
                                         checked = darkTheme,
                                         onCheckedChange = { themeViewModel.toggleTheme() },
-                                        enabled = !followSystem
+                                        enabled = !followSystem,
+                                        contentDescription = stringResource(Res.string.dark_theme)
                                     )
                                 }
                             )
@@ -125,7 +126,8 @@ fun SettingsScreen(
                                 trailing = {
                                     BulbousSwitch(
                                         checked = followSystem,
-                                        onCheckedChange = { themeViewModel.setFollowSystem(it) }
+                                        onCheckedChange = { themeViewModel.setFollowSystem(it) },
+                                        contentDescription = stringResource(Res.string.follow_system_theme)
                                     )
                                 }
                             )
@@ -136,7 +138,8 @@ fun SettingsScreen(
                                 trailing = {
                                     BulbousSwitch(
                                         checked = settings.isGlassmorphismEnabled,
-                                        onCheckedChange = { viewModel.setGlassmorphismEnabled(it) }
+                                        onCheckedChange = { viewModel.setGlassmorphismEnabled(it) },
+                                        contentDescription = stringResource(Res.string.glassmorphism)
                                     )
                                 }
                             )
@@ -147,7 +150,8 @@ fun SettingsScreen(
                                 trailing = {
                                     BulbousSwitch(
                                         checked = settings.isHapticFeedbackEnabled,
-                                        onCheckedChange = { viewModel.setHapticFeedbackEnabled(it) }
+                                        onCheckedChange = { viewModel.setHapticFeedbackEnabled(it) },
+                                        contentDescription = stringResource(Res.string.haptic_feedback)
                                     )
                                 }
                             )

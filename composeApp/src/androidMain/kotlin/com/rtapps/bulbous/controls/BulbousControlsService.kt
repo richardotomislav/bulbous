@@ -19,6 +19,7 @@ import com.rtapps.bulbous.R
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
+import com.rtapps.bulbous.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -160,6 +161,7 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                AppLogger("Controls").w("BulbousControlsService", "Control action failed: ${e.message}")
                 consumer.accept(ControlAction.RESPONSE_FAIL)
             }
         }

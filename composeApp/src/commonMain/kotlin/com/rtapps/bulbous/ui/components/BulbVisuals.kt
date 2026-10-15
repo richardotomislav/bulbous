@@ -32,6 +32,12 @@ import bulbous.composeapp.generated.resources.ic_bulb_floor
 import bulbous.composeapp.generated.resources.ic_bulb_standard
 import bulbous.composeapp.generated.resources.ic_bulb_strip
 import bulbous.composeapp.generated.resources.ic_bulb_wall
+import bulbous.composeapp.generated.resources.icon_ceiling
+import bulbous.composeapp.generated.resources.icon_desk
+import bulbous.composeapp.generated.resources.icon_floor
+import bulbous.composeapp.generated.resources.icon_standard
+import bulbous.composeapp.generated.resources.icon_strip
+import bulbous.composeapp.generated.resources.icon_wall
 import bulbous.composeapp.generated.resources.rgb_values
 import bulbous.composeapp.generated.resources.scene_dim_to_warm
 import bulbous.composeapp.generated.resources.scene_night_light
@@ -105,6 +111,19 @@ fun bulbIconPainter(iconType: BulbIconType): Painter = painterResource(
         BulbIconType.DESK -> Res.drawable.ic_bulb_desk
         BulbIconType.WALL -> Res.drawable.ic_bulb_wall
         BulbIconType.STRIP -> Res.drawable.ic_bulb_strip
+    }
+)
+
+/** Spoken name for the same fixture icon, for the icon-only pickers. */
+@Composable
+fun bulbIconLabel(iconType: BulbIconType): String = stringResource(
+    when (iconType) {
+        BulbIconType.STANDARD -> Res.string.icon_standard
+        BulbIconType.CEILING -> Res.string.icon_ceiling
+        BulbIconType.FLOOR -> Res.string.icon_floor
+        BulbIconType.DESK -> Res.string.icon_desk
+        BulbIconType.WALL -> Res.string.icon_wall
+        BulbIconType.STRIP -> Res.string.icon_strip
     }
 )
 

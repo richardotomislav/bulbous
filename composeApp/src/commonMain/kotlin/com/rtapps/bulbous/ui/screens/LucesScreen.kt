@@ -487,7 +487,8 @@ private fun RoomCard(
                         haptic.clickFeedback()
                         onToggle()
                     },
-                    enabled = isOnline
+                    enabled = isOnline,
+                    contentDescription = room.displayName
                 )
             }
 
@@ -570,7 +571,8 @@ private fun BulbRow(
                         haptic.clickFeedback()
                         onToggle()
                     },
-                    enabled = bulb.isOnline
+                    enabled = bulb.isOnline,
+                    contentDescription = bulb.displayName
                 )
             }
 
@@ -744,7 +746,7 @@ private fun BulkSelectionBar(
                         haptic.clickFeedback()
                         onPower(true)
                     },
-                    modifier = Modifier.weight(1f).height(44.dp),
+                    modifier = Modifier.weight(1f).height(Spacing.XXL),
                     shape = BulbousShapes.pill
                 ) {
                     Text(stringResource(Res.string.turn_on))
@@ -754,7 +756,7 @@ private fun BulkSelectionBar(
                         haptic.clickFeedback()
                         onPower(false)
                     },
-                    modifier = Modifier.weight(1f).height(44.dp),
+                    modifier = Modifier.weight(1f).height(Spacing.XXL),
                     shape = BulbousShapes.pill
                 ) {
                     Text(stringResource(Res.string.turn_off))
