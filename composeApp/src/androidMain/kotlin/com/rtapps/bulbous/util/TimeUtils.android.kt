@@ -6,7 +6,10 @@ import java.time.ZoneId
 actual fun currentTimeMillis(): Long = System.currentTimeMillis()
 
 actual fun localZoneOffsetMillisAt(epochMillis: Long): Int =
-    ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(epochMillis)).totalSeconds * 1000
+    ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(epochMillis)).totalSeconds * 1_000
+
+
+
 
 actual fun localStampOf(epochMillis: Long): LocalStamp {
     val local = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())

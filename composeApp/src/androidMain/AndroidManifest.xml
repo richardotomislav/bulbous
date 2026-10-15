@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- The two notices (#26): a missed Schedule run and a Bulb that stopped answering. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Re-arm the Schedules after a reboot or an app update, both of which clear every alarm. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".BulbousApplication"
@@ -68,6 +72,22 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/bulbous_widget_info" />
+        </receiver>
+
+        <!-- Schedules (#26): the alarm that makes a run happen. Not exported and reachable only by
+             the explicit PendingIntent the engine arms, so nothing outside the app can tick it. -->
+        <receiver
+            android:name=".schedule.ScheduleAlarmReceiver"
+            android:exported="false" />
+
+        <!-- Re-arm after a reboot (and after an update, which clears alarms the same way). -->
+        <receiver
+            android:name=".schedule.ScheduleBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
         </receiver>
 
     </application>

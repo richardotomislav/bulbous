@@ -41,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.CapturedScene
-import com.rtapps.bulbous.model.LocalZone
 import com.rtapps.bulbous.model.Schedule
 import com.rtapps.bulbous.model.ScheduleRow
 import com.rtapps.bulbous.model.SkippedRun
@@ -61,7 +60,7 @@ import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.util.getPlatform
 import com.rtapps.bulbous.util.haptic
-import com.rtapps.bulbous.util.localZoneOffsetMillisAt
+import com.rtapps.bulbous.util.deviceLocalZone
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.Res
@@ -110,10 +109,9 @@ fun SchedulesScreen(
     val bulbs by viewModel.bulbs.collectAsState()
     val missedRuns by viewModel.missedRuns.collectAsState()
 
-    // The zone the evaluator resolves wall-clock times with; the device's own rules.
-    val zone = remember { LocalZone { localZoneOffsetMillisAt(it) } }
-    val rows = remember(settings, bulbs, zone) {
-        scheduleRows(settings, bulbs, currentTimeMillis(), zone)
+    // The device's own zone: the wall clock a Schedule's hour/minute mean (TimeUtils.deviceLocalZone).
+    val rows = remember(settings, bulbs) {
+        scheduleRows(settings, bulbs, currentTimeMillis(), deviceLocalZone)
     }
 
     var pendingDelete by remember { mutableStateOf<Schedule?>(null) }

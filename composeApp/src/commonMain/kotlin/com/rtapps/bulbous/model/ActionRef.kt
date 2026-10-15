@@ -38,15 +38,11 @@ sealed interface ActionRef {
 }
 
 /**
- * Whether this reference still names something [scenes] holds: on/off always does, a Light mode only
- * while this build has it, a Scene only while it is still captured.
- *
- * One predicate, so a list flag and a firing path cannot disagree about what will be skipped: the
- * Programaciones list flags the rows this returns false for, and the Android engine (#26) skips
- * exactly those.
- *
- * Ticket #25/#26 note: both branches define this function; the definitions are identical, so a merge
- * keeps either copy.
+ * Whether [this] still names something the app can apply: [ActionRef.Power] always does, a
+ * [ActionRef.Mode] naming a Light mode this build dropped and a [ActionRef.Scene] naming a deleted
+ * Scene do not. One definition for both sides of the promise — the Programaciones list flags a row
+ * with it, and the run skips that same row (see `ScheduleRunner`) — so the flag and the skip can
+ * never disagree.
  */
 fun ActionRef.isResolvable(scenes: List<CapturedScene>): Boolean = when (this) {
     is ActionRef.Power -> true

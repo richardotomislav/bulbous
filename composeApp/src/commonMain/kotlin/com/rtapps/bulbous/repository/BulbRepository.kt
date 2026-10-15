@@ -140,6 +140,23 @@ class BulbRepository(
     private val scheduleManager = ScheduleManager(
         updateSettings = { transform -> updateSettings(transform) }
     )
+    /**
+     * The engine half of Schedules and Timers (#26): ticking, the alarms to arm and the skipped-run
+     * report — see [ScheduleRunner]. Wired here because firing goes through this repository's own
+     * action path; the Android engine is the thin adapter that wakes it up.
+     */
+    val scheduleRunner: ScheduleRunner = ScheduleRunner(
+        settings = _settings,
+        homeOfTarget = { target -> bulbs.value.find { it.mac == target }?.homeId },
+        applyParams = { macs, params -> controlOperations.applyParams(macs, params) },
+        applyPower = { target, on ->
+            if (on) controlOperations.turnOn(target, null) else controlOperations.turnOff(target)
+        },
+        updateSettings = { transform -> updateSettings(transform) }
+    )
+
+    /** Runs skipped since this process started, the misses included — see [ScheduleRunner.skipped]. */
+    val skippedScheduleRuns: StateFlow<List<SkippedRun>> = scheduleRunner.skipped
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
@@ -427,20 +444,6 @@ class BulbRepository(
 
     /** Records that every run up to [at] has been decided — see [ScheduleManager.markSchedulesEvaluated]. */
     suspend fun markSchedulesEvaluated(at: Long): Result<Unit> = scheduleManager.markSchedulesEvaluated(at)
-
-    private val _skippedScheduleRuns = MutableStateFlow<List<SkippedRun>>(emptyList())
-
-    /**
-     * The Schedule runs that did not happen, as the evaluating engine published them — the
-     * Programaciones screen's missed-run report reads this (ticket #25). Filled by the Android
-     * engine (#26) at app start and on every alarm tick, from its own evaluation's `skipped` list;
-     * the UI only *displays* it and never re-evaluates, so it cannot call a run missed that the
-     * engine is still inside its late-fire window to apply.
-     *
-     * Empty until an engine publishes. Nothing here is gated on the notification permission — the
-     * in-app report survives a denial (ADR-0002).
-     */
-    val skippedScheduleRuns: StateFlow<List<SkippedRun>> = _skippedScheduleRuns.asStateFlow()
 
     // ── Effects (#12) ────────────────────────────────────────────────────────────────────────
     // The engine is a repository collaborator on purpose: it streams on the repository scope, so

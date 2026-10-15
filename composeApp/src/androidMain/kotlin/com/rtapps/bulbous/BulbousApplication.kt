@@ -6,6 +6,7 @@ import com.rtapps.bulbous.di.appModule
 import com.rtapps.bulbous.di.initializeApp
 import com.rtapps.bulbous.di.platformModule
 import com.rtapps.bulbous.repository.BulbRepository
+import com.rtapps.bulbous.schedule.ScheduleEngine
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
 import com.rtapps.bulbous.util.LogConfig
@@ -58,6 +59,11 @@ class BulbousApplication : Application() {
         initScope.launch {
             initializeApp(repository)
         }
+
+        // Schedules and Timers (#26): every process start re-arms the alarms from the persisted
+        // rules and starts the watch for Bulbs that stop answering. Idempotent, so a boot, a widget
+        // update or a tap on the app icon all end up here.
+        get<ScheduleEngine>().start()
 
         // Initialize widget auto-refresh (no-ops internally when no widgets are placed —
         // covers process restart with widgets already on the home screen; add/remove is
