@@ -2,8 +2,8 @@ package com.rtapps.bulbous.schedule
 
 import android.content.Context
 import com.rtapps.bulbous.model.DEFAULT_LATE_FIRE_WINDOW_MILLIS
-import com.rtapps.bulbous.model.SkipReason
 import com.rtapps.bulbous.model.displayNameOf
+import com.rtapps.bulbous.model.missedRunsOf
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
@@ -102,7 +102,8 @@ class ScheduleEngine(
     }
 
     /**
-     * One decision and its consequences: apply what is due, re-arm, report what was missed.
+     * One decision and its consequences: apply what is due, re-arm, report every run that did not
+     * take effect (a miss, or a fire the bulbs refused — #31).
      *
      * The last-seen boundary moves here and nowhere else ([ScheduleRunner.run] writes it as part of
      * deciding), so it always names an instant that was actually evaluated: a run whose time went by
@@ -120,9 +121,11 @@ class ScheduleEngine(
         val decision = repository.scheduleRunner.run(now, lateFireWindowMillis)
         decided.set(true)
         rearm(now)
-        decision.skipped
-            .filter { it.reason == SkipReason.MISSED }
-            .forEach { notifications.notifyMissedRun(it.id, it.at, labelOf(it.target)) }
+        // The runs that did not take effect: the misses this tick decided, and the fires it found
+        // refused — one notice each, down the same path (see `missedRunsOf`).
+        missedRunsOf(decision.skipped).forEach {
+            notifications.notifyRunNotApplied(it.id, it.at, labelOf(it.target), it.reason)
+        }
     }
 
     /** Rebuilds the alarm registry from the persisted rules — the only place alarms are created. */

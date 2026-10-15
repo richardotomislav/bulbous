@@ -394,8 +394,9 @@
     <string name="schedule_flag_target_gone">El destino ya no existe: no se ejecuta</string>
     <string name="schedule_flag_target_other_home">El destino está en otro hogar: se ejecuta allí</string>
     <string name="schedule_action_missing">Acción no disponible</string>
-    <string name="schedule_missed_title">Ejecuciones perdidas</string>
+    <string name="schedule_missed_title">Ejecuciones que no se hicieron</string>
     <string name="schedule_missed_subtitle">%1$s — no se ejecutó el %2$s</string>
+    <string name="schedule_failed_subtitle">%1$s — se ejecutó el %2$s, pero no se pudo contactar con las bombillas</string>
     <string name="schedule_missed_more">%1$d más</string>
     <string name="schedule_section_title">Programaciones y temporizadores</string>
     <string name="schedule_create">Programar</string>

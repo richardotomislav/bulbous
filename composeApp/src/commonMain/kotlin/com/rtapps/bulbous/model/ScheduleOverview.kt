@@ -92,9 +92,10 @@ fun scheduleRows(
 }
 
 /**
- * The entries a report names: misses only. A target outside the active Home says where the phone
- * is rather than that anything was lost, and an expired Timer is stale state to drop — neither is
- * news for the user (see [SkipReason]).
+ * The entries a report names: the runs that did not take effect. A miss never ran; a [SkipReason.FAILED]
+ * run fired and never reached the bulbs — the user has to hear about both. A target outside the active
+ * Home says where the phone is rather than that anything was lost, and an expired Timer is stale state
+ * to drop — neither is news for the user (see [SkipReason]).
  */
 fun missedRunsOf(skipped: List<SkippedRun>): List<SkippedRun> =
-    skipped.filter { it.reason == SkipReason.MISSED }
+    skipped.filter { it.reason == SkipReason.MISSED || it.reason == SkipReason.FAILED }

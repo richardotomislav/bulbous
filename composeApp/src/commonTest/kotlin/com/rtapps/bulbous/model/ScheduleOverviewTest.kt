@@ -85,14 +85,15 @@ class ScheduleOverviewTest {
     }
 
     @Test
-    fun `the report names misses only, not a target the phone cannot reach`() {
+    fun `the report names the runs that did not take effect, not a target the phone cannot reach`() {
         val skipped = listOf(
             SkippedRun("s1", RunSource.SCHEDULE, BULB, OFF, NOW - DAY, SkipReason.MISSED),
             SkippedRun("s2", RunSource.SCHEDULE, OTHER_TARGET, OFF, NOW - DAY, SkipReason.TARGET_OUTSIDE_HOME),
+            SkippedRun("s3", RunSource.SCHEDULE, BULB, OFF, NOW - DAY, SkipReason.FAILED),
             SkippedRun("t1", RunSource.TIMER, BULB, OFF, NOW - DAY, SkipReason.EXPIRED)
         )
 
-        assertEquals(listOf("s1"), missedRunsOf(skipped).map { it.id })
+        assertEquals(listOf("s1", "s3"), missedRunsOf(skipped).map { it.id })
     }
 
     private fun rows(
