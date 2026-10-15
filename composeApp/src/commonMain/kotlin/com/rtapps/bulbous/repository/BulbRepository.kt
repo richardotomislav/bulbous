@@ -2,11 +2,16 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.Effect
+import com.rtapps.bulbous.model.EffectSpeed
 import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.RunningEffect
 import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.model.WizConstants
+import com.rtapps.bulbous.model.aggregateBulb
+import com.rtapps.bulbous.model.toSceneParams
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.protocol.core.WizDiscovery
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
@@ -92,6 +97,11 @@ class BulbRepository(
         protocolCore = protocolCore,
         saveAllBulbs = { saveAllBulbs(it) },
         updateBulbInternal = { mac, update -> updateBulbInternal(mac, update) }
+    )
+    private val effectsEngine = EffectsEngine(
+        scope = repositoryScope,
+        bulbControl = bulbControl,
+        restoreScope = { macs -> restoreEffectScope(macs) }
     )
 
     private val _isInitialized = MutableStateFlow(false)
@@ -587,6 +597,51 @@ class BulbRepository(
             settings.copy(scenes = settings.scenes.filterNot { it.id == sceneId })
         }
 
+    // ── Effects (#12) ────────────────────────────────────────────────────────────────────────
+    // The engine is a repository collaborator on purpose: it streams on the repository scope, so
+    // a running Effect survives navigation, and it dies with close() on app exit. The UI only
+    // starts/stops/adjusts.
+
+    /** The app-wide Effect currently streaming, or null while idle. */
+    val activeEffect: StateFlow<RunningEffect?> = effectsEngine.active
+
+    /** Starts [effect] for the [macs] scope (Bulb MACs, Room ids or both). */
+    fun startEffect(macs: List<String>, effect: Effect, speed: Float = EffectSpeed.DEFAULT): Result<Unit> =
+        effectsEngine.start(resolveEffectTargets(macs), macs, effect, speed)
+
+    /** Stops the running Effect and reconciles the scope's hardware to the stored state. */
+    fun stopEffect() = effectsEngine.stop()
+
+    /** Adjusts the running Effect's speed from the next frame on. */
+    fun setEffectSpeed(speed: Float) = effectsEngine.setSpeed(speed)
+
+    /**
+     * Physical, online Bulbs for an effects scope — the same membership rule the Room command
+     * fan-out applies (a Room expands to its members, nested Rooms are never recursed into).
+     */
+    private fun resolveEffectTargets(macs: List<String>): List<WizBulb> {
+        val all = _bulbs.value
+        val rooms = _settings.value.rooms
+        return macs.distinct().flatMap { mac ->
+            if (WizBulb.isRoomId(mac)) {
+                val members = rooms.find { it.id == mac }?.bulbMacs ?: emptyList()
+                all.filter { it.mac in members && it.isOnline && !it.isRoom }
+            } else {
+                listOfNotNull(all.find { it.mac == mac && it.isOnline && !it.isRoom })
+            }
+        }.distinctBy { it.mac }
+    }
+
+    /**
+     * Reconciles a scope's hardware to its stored state after an Effect stops: frames never
+     * touched that state, so re-applying it is exactly "what the user last chose".
+     */
+    private suspend fun restoreEffectScope(macs: List<String>): Result<Unit> {
+        val entities = resolveEffectTargets(macs)
+        if (entities.isEmpty()) return Result.success(Unit)
+        return applyParams(macs, entities.aggregateBulb().toSceneParams())
+    }
+
     /**
      * Fans [action] out to every MAC in [macs] in parallel and aggregates like the Room fan-out:
      * the scope only fails when EVERY target failed, and then with the first target's own error
@@ -723,6 +778,7 @@ class BulbRepository(
         if (!isClosed.compareAndSet(false, true)) return
         logger.i("BulbRepository", "Closing repository and canceling scope")
         homeAutoSwitcher.stop()
+        effectsEngine.shutdown()
         runBlocking {
             // Push the current in-memory list into the persistence cache; persistence.close()
             // (the storage adapter) writes it out synchronously. Skipped until the initial load

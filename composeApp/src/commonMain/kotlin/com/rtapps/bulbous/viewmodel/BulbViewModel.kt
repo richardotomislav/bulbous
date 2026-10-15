@@ -8,7 +8,10 @@ import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.Effect
+import com.rtapps.bulbous.model.EffectSpeed
 import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.RunningEffect
 import com.rtapps.bulbous.model.aggregateBulb
 import com.rtapps.bulbous.model.toSceneParams
 import com.rtapps.bulbous.util.currentTimeMillis
@@ -389,6 +392,27 @@ class BulbViewModel(
         }
     }
 
+    // ── Effects (#12) ───────────────────────────────────────────────────────────────────────
+    // The engine itself lives in the repository (survives navigation); the ViewModel only exposes
+    // its state and forwards start/stop/speed.
+
+    /** App-wide Effect currently streaming, or null while idle. */
+    val activeEffect: StateFlow<RunningEffect?> = repository.activeEffect
+
+    /** Starts [effect] on the scope's [macs] (Bulb, Room or multi-selection). */
+    fun startEffect(macs: List<String>, effect: Effect) {
+        viewModelScope.launch {
+            val speed = activeEffect.value?.speed ?: EffectSpeed.DEFAULT
+            val result = repository.startEffect(macs, effect, speed)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_effect_start)
+        }
+    }
+
+    /** Stops the running Effect and reconciles the scope's hardware to the stored state. */
+    fun stopEffect() = repository.stopEffect()
+
+    fun setEffectSpeed(speed: Float) = repository.setEffectSpeed(speed)
+
     // ── Bulk selection (Luces multi-selection bar, ticket #11) ───────────────────────────────
 
     /**
@@ -407,7 +431,6 @@ class BulbViewModel(
             }
         }
     }
-
     fun setAlias(mac: String, alias: String) {
         viewModelScope.launch {
             val result = repository.setAlias(mac, alias)
