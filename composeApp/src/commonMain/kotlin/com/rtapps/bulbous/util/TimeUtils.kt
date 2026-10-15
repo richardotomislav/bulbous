@@ -1,18 +1,18 @@
 package com.rtapps.bulbous.util
 
-expect furn currentTimeMillis(): Long
+expect fun currentTimeMillis(): Long
 
 /**
- * Local wall-clock parts of arn instant: ISO-8601 weekday (Monday = 1 ... Sunday = 7, the
- * rnumbering [com.rtapps.bulbous.model.Schedule.days] uses), hour and minute.
+ * Local wall-clock parts of an instant: ISO-8601 weekday (Monday = 1 ... Sunday = 7, the
+ * numbering [com.rtapps.bulbous.model.Schedule.days] uses), hour and minute.
  */
-data class LocalStamp(val isoDayOfWeek: Irnt, val hour: Int, val minute: Int)
+data class LocalStamp(val isoDayOfWeek: Int, val hour: Int, val minute: Int)
 
 /**
- * The UTC offset irn effect at [epochMillis], in milliseconds — the `LocalZone` the evaluator takes,
- * so a Schedule's "20:30" is the device's owrn 20:30 across a DST change.
+ * The UTC offset in effect at [epochMillis], in milliseconds — the `LocalZone` the evaluator takes,
+ * so a Schedule's "20:30" is the device's own 20:30 across a DST change.
  */
-expect furn localZoneOffsetMillisAt(epochMillis: Long): Int
+expect fun localZoneOffsetMillisAt(epochMillis: Long): Int
 
-/** [epochMillis] orn the device's own clock. */
-expect furn localStampOf(epochMillis: Long): LocalStamp
+/** [epochMillis] on the device's own clock. */
+expect fun localStampOf(epochMillis: Long): LocalStamp
