@@ -23,7 +23,6 @@ import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -39,13 +38,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.LightMode
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizScene
 import com.rtapps.bulbous.model.aggregateBulb
 import com.rtapps.bulbous.ui.components.SceneNameDialog
+import com.rtapps.bulbous.ui.components.ScreenHeader
 import com.rtapps.bulbous.ui.components.getModeDescription
 import com.rtapps.bulbous.ui.components.heroMorphModifier
 import com.rtapps.bulbous.ui.screens.control.BrightnessSection
@@ -285,56 +284,34 @@ private fun ControlTopBar(
     onCapture: () -> Unit,
     onBack: () -> Unit
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = Spacing.XS, vertical = Spacing.XXS),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
-            Icon(
-                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                contentDescription = stringResource(Res.string.back)
-            )
+    ScreenHeader(
+        title = title,
+        subtitle = subtitle,
+        onBack = onBack,
+        trailing = {
+            FilledTonalButton(
+                onClick = {
+                    haptic.mediumFeedback()
+                    onCapture()
+                }
+            ) {
+                Icon(
+                    imageVector = if (isCaptured) Icons.Filled.Check else Icons.Filled.PhotoCamera,
+                    contentDescription = if (isCaptured) {
+                        null
+                    } else {
+                        stringResource(Res.string.capture_scene_hint)
+                    },
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(Spacing.XXS))
+                Text(
+                    text = stringResource(if (isCaptured) Res.string.scene_saved else Res.string.scene),
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
         }
-        Column(modifier = Modifier.weight(1f).padding(start = Spacing.XXS)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = BulbousTheme.colors.ink2,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        FilledTonalButton(
-            onClick = {
-                haptic.mediumFeedback()
-                onCapture()
-            },
-            modifier = Modifier.padding(start = Spacing.XXS)
-        ) {
-            Icon(
-                imageVector = if (isCaptured) Icons.Filled.Check else Icons.Filled.PhotoCamera,
-                contentDescription = if (isCaptured) {
-                    null
-                } else {
-                    stringResource(Res.string.capture_scene_hint)
-                },
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(Spacing.XXS))
-            Text(
-                text = stringResource(if (isCaptured) Res.string.scene_saved else Res.string.scene),
-                style = MaterialTheme.typography.labelLarge
-            )
-        }
-    }
+    )
 }
 
 /** Offline notice: the scope is not answering, so every command will roll back. */

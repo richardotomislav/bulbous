@@ -18,8 +18,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,6 +37,7 @@ import com.rtapps.bulbous.ui.screens.manage.HomesSection
 import com.rtapps.bulbous.ui.screens.manage.ManageDialogs
 import com.rtapps.bulbous.ui.screens.manage.ManageDialogState
 import com.rtapps.bulbous.ui.screens.manage.RoomsSection
+import com.rtapps.bulbous.ui.components.ScreenHeader
 import com.rtapps.bulbous.ui.screens.manage.ScenesSection
 import com.rtapps.bulbous.ui.shell.ManageSection
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -123,27 +122,10 @@ fun ManageScreen(
     val dialogs = remember { ManageDialogState() }
 
     Scaffold(
-        // The root reserves the system bars; the app bar below must not pad the status bar a
-        // second time (this screen keeps its exact current top spacing).
+        // The root reserves the system bars; the header adds only its own margin, so no inset
+        // belongs here.
         contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                windowInsets = WindowInsets(0),
-                title = { Text(stringResource(Res.string.setup_bulbs)) },
-                navigationIcon = {
-                    IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
+        topBar = { ScreenHeader(title = stringResource(Res.string.setup_bulbs), onBack = onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         Column(

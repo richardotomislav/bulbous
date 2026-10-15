@@ -29,8 +29,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
@@ -63,6 +61,7 @@ import com.rtapps.bulbous.ui.screens.schedules.actionLabel
 import com.rtapps.bulbous.ui.screens.schedules.clockOf
 import com.rtapps.bulbous.ui.screens.schedules.flagRes
 import com.rtapps.bulbous.ui.screens.schedules.stampOf
+import com.rtapps.bulbous.ui.components.ScreenHeader
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -182,26 +181,10 @@ fun SchedulesScreen(
     }
 
     Scaffold(
-        // Root-level system bar padding is the only inset here (App.kt); the default Scaffold
-        // insets would pad the status bar and the navigation bar a second time.
+        // Root-level system bar padding is the only inset here (App.kt); the header adds only its
+        // own margin, so no inset belongs here.
         contentWindowInsets = WindowInsets(0),
-        topBar = {
-            TopAppBar(
-                title = { Text(stringResource(Res.string.schedules)) },
-                navigationIcon = {
-                    IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
-            )
-        },
+        topBar = { ScreenHeader(title = stringResource(Res.string.schedules), onBack = onBack) },
         containerColor = MaterialTheme.colorScheme.background
     ) { innerPadding ->
         LazyColumn(

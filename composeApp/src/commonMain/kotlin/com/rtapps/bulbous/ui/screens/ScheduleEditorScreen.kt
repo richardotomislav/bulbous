@@ -28,8 +28,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -48,6 +46,7 @@ import com.rtapps.bulbous.model.Schedule
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.ui.components.OptionChip
 import com.rtapps.bulbous.ui.screens.control.label
+import com.rtapps.bulbous.ui.components.ScreenHeader
 import com.rtapps.bulbous.ui.screens.schedules.isoDayRes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -120,30 +119,15 @@ fun ScheduleEditorScreen(
     )
 
     Scaffold(
-        // Root-level system bar padding is the only inset here (App.kt); the default Scaffold
-        // insets would pad the status bar and the navigation bar a second time.
+        // Root-level system bar padding is the only inset here (App.kt); the header adds only its
+        // own margin, so no inset belongs here.
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        stringResource(
-                            if (schedule == null) Res.string.schedule_new else Res.string.schedule_edit
-                        )
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
-                        Icon(
-                            Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(Res.string.back)
-                        )
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                    scrolledContainerColor = MaterialTheme.colorScheme.surface
-                )
+            ScreenHeader(
+                title = stringResource(
+                    if (schedule == null) Res.string.schedule_new else Res.string.schedule_edit
+                ),
+                onBack = onBack
             )
         },
         containerColor = MaterialTheme.colorScheme.background
