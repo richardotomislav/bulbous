@@ -398,6 +398,11 @@
     <string name="schedule_missed_subtitle">%1$s — no se ejecutó el %2$s</string>
     <string name="schedule_failed_subtitle">%1$s — se ejecutó el %2$s, pero no se pudo contactar con las bombillas</string>
     <string name="schedule_missed_more">%1$d más</string>
+    <!-- Battery-optimization exemption (#34), the card on Programaciones: why a run can slip and
+         what the tap does. Plain language, no "Doze" and no "inexact alarm". -->
+    <string name="battery_optimization_title">Que las programaciones se cumplan a su hora</string>
+    <string name="battery_optimization_message">Mientras la app esté optimizada, Android puede retrasar una ejecución: una luz que debería cambiar a las 23:30 puede hacerlo tarde o no hacerlo. Deja que Bulbous funcione sin optimización y respetará las horas que elijas.</string>
+    <string name="battery_optimization_allow">Permitir</string>
     <string name="schedule_section_title">Programaciones y temporizadores</string>
     <string name="schedule_create">Programar</string>
     <string name="schedule_create_hint">Elige los días y la hora a la que se cambia este destino.</string>

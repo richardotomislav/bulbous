@@ -383,6 +383,11 @@
     <string name="schedule_missed_subtitle">%1$s — did not run on %2$s</string>
     <string name="schedule_failed_subtitle">%1$s — fired on %2$s, but the bulbs could not be reached</string>
     <string name="schedule_missed_more">%1$d more</string>
+    <!-- Battery-optimization exemption (#34), the card on Programaciones: why a run can slip and
+         what the tap does. Plain language, no "Doze" and no "inexact alarm". -->
+    <string name="battery_optimization_title">Let schedules run on time</string>
+    <string name="battery_optimization_message">While this app is battery-optimized, Android can hold a run back: a light due at 23:30 may switch late, or not at all. Allow Bulbous to run without optimization and it keeps the times you set.</string>
+    <string name="battery_optimization_allow">Allow</string>
     <string name="schedule_section_title">Schedules and timers</string>
     <string name="schedule_create">Schedule</string>
     <string name="schedule_create_hint">Pick the days and the time this target switches.</string>

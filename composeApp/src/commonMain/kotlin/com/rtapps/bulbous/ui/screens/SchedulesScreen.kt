@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsPaused
 import androidx.compose.material3.Card
@@ -30,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,6 +42,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.rtapps.bulbous.model.ActionRef
 import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.Schedule
@@ -60,6 +65,8 @@ import com.rtapps.bulbous.ui.screens.schedules.stampOf
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
+import com.rtapps.bulbous.util.batteryExemption
+import com.rtapps.bulbous.util.batteryExemptionCardVisible
 import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.util.getPlatform
 import com.rtapps.bulbous.util.haptic
@@ -68,6 +75,9 @@ import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.Res
 import bulbous.composeapp.generated.resources.back
+import bulbous.composeapp.generated.resources.battery_optimization_allow
+import bulbous.composeapp.generated.resources.battery_optimization_message
+import bulbous.composeapp.generated.resources.battery_optimization_title
 import bulbous.composeapp.generated.resources.cancel
 import bulbous.composeapp.generated.resources.delete
 import bulbous.composeapp.generated.resources.delete_schedule
@@ -100,6 +110,11 @@ private const val MISSED_REPORT_LIMIT = 5
  * ([BulbViewModel.missedRuns]) — this screen never re-evaluates, so it can never call a run missed
  * that the engine applied. It is not gated on the notification permission: a denied permission
  * silences the notification, never the report.
+ *
+ * It is also where the battery-optimization exemption is asked for (#34): a timestamp the user
+ * picked is a promise, and the OS holds an inexact alarm back until its own maintenance window
+ * without it. The card's visibility is a pure rule ([batteryExemptionCardVisible]) and it is
+ * re-checked on resume, since the switch lives in a system screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -112,6 +127,20 @@ fun SchedulesScreen(
     val settings by viewModel.settings.collectAsState()
     val bulbs by viewModel.bulbs.collectAsState()
     val missedRuns by viewModel.missedRuns.collectAsState()
+
+    // The exemption ask (#34) lives here because here is where the app promises a time. Granting it
+    // happens in the system's own surface, which is not our event to observe, so the resume after
+    // that surface closes is when the card can leave — no restart, no polling.
+    val exemption = remember { batteryExemption() }
+    val isExempt by exemption.exempt.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event: Lifecycle.Event ->
+            if (event == Lifecycle.Event.ON_RESUME) exemption.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // The device's own zone: the wall clock a Schedule's hour/minute mean (TimeUtils.deviceLocalZone).
     val rows = remember(settings, bulbs) {
@@ -171,6 +200,19 @@ fun SchedulesScreen(
             ),
             verticalArrangement = Arrangement.spacedBy(Spacing.MD)
         ) {
+            // The ask comes before the report: a run that has not happened yet is what the exemption
+            // protects, and the report is about runs that already did not.
+            if (batteryExemptionCardVisible(scheduleSurfaceAvailable(), isExempt, settings.schedules.isNotEmpty())) {
+                item {
+                    BatteryExemptionCard(
+                        onAllow = {
+                            haptic.clickFeedback()
+                            exemption.request()
+                        }
+                    )
+                }
+            }
+
             if (missedRuns.isNotEmpty()) {
                 item {
                     MissedRunsCard(
@@ -234,6 +276,49 @@ fun SchedulesScreen(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+/**
+ * The exemption ask (#34), where the promise is made: the measured deferral is why this belongs on
+ * Programaciones — a run due at 16:56 fired at 17:04 while the app was battery-optimized, and a
+ * screen-off send came back `EPERM`. Whether it is shown is [batteryExemptionCardVisible]'s call,
+ * never this composable's; the button only hands the ask to the platform, which picks the direct
+ * dialog or the battery-optimization screen.
+ */
+@Composable
+private fun BatteryExemptionCard(onAllow: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = BulbousShapes.card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(
+            modifier = Modifier.padding(Spacing.MD),
+            verticalArrangement = Arrangement.spacedBy(Spacing.SM)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.BatteryAlert,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(Spacing.XS))
+                Text(
+                    text = stringResource(Res.string.battery_optimization_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+            Text(
+                text = stringResource(Res.string.battery_optimization_message),
+                style = MaterialTheme.typography.bodySmall,
+                color = BulbousTheme.colors.ink2
+            )
+            FilledTonalButton(onClick = onAllow, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.battery_optimization_allow))
             }
         }
     }
