@@ -38,9 +38,9 @@ data class BackupState(val bulbs: List<WizBulb>, val settings: AppSettings)
 
 /**
  * Merges [incoming] into [current] (the state that is already here): entities are unioned by
- * identity — bulb MAC, home/Room/Scene id — with the incoming entry winning on a clash, and the
- * rest of the settings come from [incoming] (a restore is meant to bring settings back). Nothing
- * the local state knows and the file does not survive being wiped.
+ * identity — bulb MAC, home/Room/Scene/Schedule/Timer id — with the incoming entry winning on a
+ * clash, and the rest of the settings come from [incoming] (a restore is meant to bring settings
+ * back). Nothing the local state knows and the file does not survive being wiped.
  */
 fun BackupFile.mergedWith(current: BackupFile): BackupFile {
     val homes = unionById(current.settings.homes, settings.homes) { it.id }
@@ -52,6 +52,8 @@ fun BackupFile.mergedWith(current: BackupFile): BackupFile {
             homes = homes,
             rooms = unionById(current.settings.rooms, settings.rooms) { it.id },
             scenes = unionById(current.settings.scenes, settings.scenes) { it.id },
+            schedules = unionById(current.settings.schedules, settings.schedules) { it.id },
+            timers = unionById(current.settings.timers, settings.timers) { it.id },
             // A file naming a home the merged set does not have would leave the active home
             // unresolvable; the local one is known to be valid, so keep it.
             activeHomeId = settings.activeHomeId.takeIf { it in homeIds } ?: current.settings.activeHomeId
@@ -75,6 +77,8 @@ fun BackupFile.validationError(): String? {
     blankId("bulb", bulbs.map { it.mac })?.let { return it }
     blankId("room", settings.rooms.map { it.id })?.let { return it }
     blankId("scene", settings.scenes.map { it.id })?.let { return it }
+    blankId("schedule", settings.schedules.map { it.id })?.let { return it }
+    blankId("timer", settings.timers.map { it.id })?.let { return it }
 
     val homes = homeIds.toSet()
     if (settings.activeHomeId !in homes) {
