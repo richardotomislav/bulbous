@@ -21,6 +21,7 @@ import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.repository.BulbActionsFacade
+import com.rtapps.bulbous.repository.BulbDetails
 import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -401,6 +402,15 @@ class BulbViewModel(
             if (result.isFailure) _lastError.value = controlError(result, Res.string.error_delete_scene)
         }
     }
+
+    // ── Bulb details (#28) ───────────────────────────────────────────────────────────────────
+    // Thin pass-throughs: the sheet owns its own loading/progress state, so these stay suspend.
+
+    /** The Bulb details structure for [mac]; unreported fields come back null (unknown). */
+    suspend fun bulbDetails(mac: String): Result<BulbDetails> = repository.bulbDetails(mac)
+
+    /** Reboots [mac] and re-polls until it answers again or the budget runs out. */
+    suspend fun rebootBulb(mac: String): Result<Boolean> = repository.rebootBulbAndAwait(mac)
 
     // ── Effects (#12) ───────────────────────────────────────────────────────────────────────
     // The engine itself lives in the repository (survives navigation); the ViewModel only exposes

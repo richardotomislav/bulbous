@@ -353,4 +353,33 @@
     <string name="color_wheel_hue_down">Decrease hue</string>
     <string name="color_wheel_saturation_up">Increase saturation</string>
     <string name="color_wheel_saturation_down">Decrease saturation</string>
+
+    <!-- Bulb details (#28) -->
+    <string name="bulb_details">Bulb details</string>
+    <string name="details_state">Status</string>
+    <string name="details_online">Online</string>
+    <string name="details_ip">IP address</string>
+    <string name="details_mac">MAC address</string>
+    <string name="details_firmware">Firmware</string>
+    <string name="details_module">Module</string>
+    <string name="details_signal">Signal</string>
+    <string name="details_signal_value">%1$d dBm · %2$s</string>
+    <string name="details_last_seen">Last seen</string>
+    <string name="details_seen_now">Just now</string>
+    <string name="details_seen_minutes">%1$d min ago</string>
+    <string name="details_seen_hours">%1$d h ago</string>
+    <string name="details_seen_days">%1$d d ago</string>
+    <string name="details_seen_never">Not seen yet</string>
+    <string name="details_capability">Capability</string>
+    <string name="details_capability_color">Color</string>
+    <string name="details_capability_white">Tunable white</string>
+    <string name="details_kelvin_range">%1$d-%2$d K</string>
+    <string name="details_offline_title">Why it may be offline</string>
+    <string name="details_offline_hint">A different Wi-Fi network or subnet, the 5 GHz band (WiZ bulbs only use 2.4 GHz), or the bulb lost power.</string>
+    <string name="details_reboot">Reboot bulb</string>
+    <string name="details_reboot_confirm_title">Reboot this bulb?</string>
+    <string name="details_reboot_confirm_message">The bulb restarts and will not respond for a few seconds.</string>
+    <string name="details_rebooting">Rebooting…</string>
+    <string name="details_reboot_back">The bulb is back online.</string>
+    <string name="details_reboot_failed">The bulb did not answer. It may not have restarted.</string>
 </resources>

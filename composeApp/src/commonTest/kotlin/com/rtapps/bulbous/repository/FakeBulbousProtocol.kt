@@ -47,6 +47,17 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     /** Records (mac, fetchCapabilities) per [refreshBulb] call for capability-skip assertions. */
     val refreshCapabilityRequests: MutableList<Pair<String, Boolean>> = mutableListOf()
 
+    /** Scripted config results for the Bulb details queries; null = that query fails. */
+    var devInfoResult: JsonObject? = null
+    var systemConfigResult: JsonObject? = null
+    var userConfigResult: JsonObject? = null
+
+    /** Every config query the repository asked for, in order ("getDevInfo", ...). */
+    val configQueries: MutableList<String> = mutableListOf()
+
+    /** IPs passed to [reboot], in order. */
+    val rebootCalls: MutableList<String> = mutableListOf()
+
     var resetRateLimiterCallCount: Int = 0
         private set
     var closeCallCount: Int = 0
@@ -86,10 +97,21 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     }
 
     override suspend fun getPilot(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getSystemConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getDevInfo(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getUserConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
-    override suspend fun getModelConfig(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))
+    override suspend fun getSystemConfig(ip: String): Result<WizResponse> =
+        configQuery("getSystemConfig", systemConfigResult)
+    override suspend fun getDevInfo(ip: String): Result<WizResponse> =
+        configQuery("getDevInfo", devInfoResult)
+    override suspend fun getUserConfig(ip: String): Result<WizResponse> =
+        configQuery("getUserConfig", userConfigResult)
+    override suspend fun getModelConfig(ip: String): Result<WizResponse> =
+        configQuery("getModelConfig", null)
+
+    /** Records the query and answers with its scripted result, or fails when none is scripted. */
+    private fun configQuery(method: String, payload: JsonObject?): Result<WizResponse> {
+        configQueries.add(method)
+        return payload?.let { Result.success(WizResponse(method = method, result = it)) }
+            ?: Result.failure(WizError.NetworkError("$method not implemented in fake"))
+    }
 
     override suspend fun resetRateLimiter() {
         resetRateLimiterCallCount++
@@ -148,8 +170,10 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     override suspend fun pulse(ip: String, delta: Int, duration: Int): Result<Boolean> =
         if (failControlCalls) Result.failure(WizError.NetworkError("pulse failed")) else Result.success(true)
 
-    override suspend fun reboot(ip: String): Result<Boolean> =
-        if (failControlCalls) Result.failure(WizError.NetworkError("reboot failed")) else Result.success(true)
+    override suspend fun reboot(ip: String): Result<Boolean> {
+        rebootCalls.add(ip)
+        return if (failControlCalls) Result.failure(WizError.NetworkError("reboot failed")) else Result.success(true)
+    }
 
     override suspend fun reset(ip: String): Result<Boolean> =
         if (failControlCalls) Result.failure(WizError.NetworkError("reset failed")) else Result.success(true)
