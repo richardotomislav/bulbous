@@ -16,6 +16,7 @@ import com.rtapps.bulbous.ui.components.SquircleIconBox
 import com.rtapps.bulbous.ui.components.SquircleIconBoxSize
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
 import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.*
@@ -32,7 +33,7 @@ fun OnboardingScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(24.dp),
+                .padding(Spacing.LG),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {

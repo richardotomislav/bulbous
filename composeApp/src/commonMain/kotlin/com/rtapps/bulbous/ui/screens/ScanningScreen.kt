@@ -24,6 +24,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
+import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import org.jetbrains.compose.resources.stringResource
@@ -57,7 +58,7 @@ fun ScanningScreen(
         ) {
             Column(
                 modifier = Modifier
-                    .padding(24.dp)
+                    .padding(Spacing.LG)
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -106,14 +107,14 @@ fun ScanningScreen(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 24.dp)
+                    .padding(horizontal = Spacing.LG)
             ) {
                 if (isDiscovering) {
                     if (showDebugLog && logs.isNotEmpty()) {
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(vertical = 12.dp),
+                                .padding(vertical = Spacing.SM),
                             shape = BulbousShapes.card,
                             colors = CardDefaults.cardColors(
                                 containerColor = MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.6f)
@@ -124,14 +125,14 @@ fun ScanningScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(max = 120.dp)
-                                    .padding(12.dp)
+                                    .padding(Spacing.SM)
                             ) {
                                 items(logs) { log ->
                                     Text(
                                         text = log,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = BulbousTheme.colors.ink3,
-                                        modifier = Modifier.padding(vertical = 2.dp)
+                                        modifier = Modifier.padding(vertical = Spacing.Hairline)
                                     )
                                 }
                             }
@@ -152,7 +153,7 @@ fun ScanningScreen(
                             onClick = { showDebugLog = true },
                             modifier = Modifier
                                 .align(Alignment.CenterHorizontally)
-                                .padding(vertical = 16.dp)
+                                .padding(vertical = Spacing.MD)
                         ) {
                             Text(
                                 text = stringResource(Res.string.show_debug_details),
@@ -180,8 +181,8 @@ fun ScanningScreen(
                         LazyColumn(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(vertical = 12.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                .padding(vertical = Spacing.SM),
+                            verticalArrangement = Arrangement.spacedBy(Spacing.XS)
                         ) {
                             items(bulbs, key = { it.mac }) { bulb ->
                                 AnimatedVisibility(
@@ -199,9 +200,9 @@ fun ScanningScreen(
                                         Row(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .padding(12.dp),
+                                                .padding(Spacing.SM),
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(Spacing.SM)
                                         ) {
                                             SquircleIconBox(
                                                 size = SquircleIconBoxSize.Medium,
@@ -248,7 +249,7 @@ fun ScanningScreen(
                                                     renamingBulb = bulb
                                                 },
                                                 shape = BulbousShapes.pill,
-                                                contentPadding = PaddingValues(horizontal = 16.dp)
+                                                contentPadding = PaddingValues(horizontal = Spacing.MD)
                                             ) {
                                                 Text(stringResource(Res.string.rename))
                                             }
@@ -276,7 +277,7 @@ fun ScanningScreen(
 
             Column(
                 modifier = Modifier
-                    .padding(24.dp)
+                    .padding(Spacing.LG)
                     .fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
@@ -310,7 +311,7 @@ fun ScanningScreen(
                 if (isDiscovering) {
                     TextButton(
                         onClick = onComplete,
-                        modifier = Modifier.padding(top = 8.dp)
+                        modifier = Modifier.padding(top = Spacing.XS)
                     ) {
                         Text(stringResource(Res.string.skip_onboarding))
                     }

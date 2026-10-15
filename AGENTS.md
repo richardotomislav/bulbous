@@ -2,7 +2,7 @@
 
 > **REQUIREMENT**: Before reading this document, YOU MUST read and use [TODO.md](./TODO.md). This file tracks active tasks and MUST be updated for EVERY prompt/run.
 
-> **Purpose**: This document is the single source of truth for any LLM or developer working on this project: protocol reference, architecture, and platform integration details. Build-environment specifics (WSL/Gradle/JDK quirks) live in [CLAUDE.md](./CLAUDE.md); repo-wide policies live in `.specs-fire/standards/constitution.md`.
+> **Purpose**: architecture, invariants, and platform integration for anyone working on this project. Wire-level protocol details live in [docs/wiz-protocol.md](./docs/wiz-protocol.md); past regressions in [docs/lessons.md](./docs/lessons.md). Build-environment specifics (WSL/Gradle/JDK quirks) live in [CLAUDE.md](./CLAUDE.md); repo-wide policies live in `.specs-fire/standards/constitution.md`.
 
 > **IMPORTANT — Git**: Commit directly to `main` with imperative subject lines (e.g. "Fix background service startup"). No dev/master split, no PR gate. Validate locally (`:composeApp:compileDebugKotlin :composeApp:jvmTest`) before committing. Do not push unless asked.
 
@@ -74,161 +74,11 @@ Platform splits use `expect`/`actual` with suffixed files (`Foo.kt` in `commonMa
 
 ---
 
-## 3. WiZ Local UDP Protocol — Complete Reference
+## 3. WiZ Protocol — Invariants + Reference Pointer
 
-### 3.1 Transport
+**Protocol reference** — [docs/wiz-protocol.md](./docs/wiz-protocol.md): transport, message format, method tables, `setPilot` parameters, scene IDs, discovery mechanics, error codes. Read it before changing anything under `protocol/`, adding or renaming a command parameter, or touching discovery.
 
-| Property | Value |
-|----------|-------|
-| Transport | UDP (connectionless datagrams) |
-| Command Port | **38899** (send commands TO bulbs) |
-| Heartbeat/Listen Port | **38900** (bulbs broadcast status FROM here) |
-| Payload | UTF-8 JSON, one object per datagram |
-| Authentication | **None** — any device on the LAN can control bulbs |
-| Prerequisite | "Allow local communication" must be enabled in the official WiZ app (Settings → Security) |
-
-### 3.2 Message Format
-
-Every message is a JSON object with a `"method"` field and optional `"params"`:
-
-```json
-{
-  "method": "<methodName>",
-  "id": <optional_int>,
-  "params": { ... }
-}
-```
-
-Responses include `"result"` or `"error"`:
-
-```json
-{ "method": "setPilot", "env": "pro", "result": { "success": true } }
-```
-
-The app validates the response `id` against the request to prevent UDP cross-talk between concurrent commands.
-
-### 3.3 Methods Reference
-
-#### 3.3.1 Get Methods (query state)
-
-| Method | Description | Example Request |
-|--------|------------|-----------------|
-| `getPilot` | Get current bulb state | `{"method":"getPilot","params":{}}` |
-| `getSystemConfig` | Get hardware config | `{"method":"getSystemConfig","params":{}}` |
-| `getDevInfo` | Get device info (MAC, firmware) | `{"method":"getDevInfo","params":{}}` |
-| `getUserConfig` | Get user configuration | `{"method":"getUserConfig","params":{}}` |
-| `getWifiConfig` | Get WiFi configuration | `{"method":"getWifiConfig","params":{}}` |
-
-**`getPilot` response examples:**
-
-```json
-// Color temperature mode
-{"method":"getPilot","env":"pro","result":{"mac":"a8bb50a4f94d","rssi":-60,"src":"","state":true,"sceneId":0,"temp":5075,"dimming":47}}
-
-// Scene mode
-{"method":"getPilot","env":"pro","result":{"mac":"a8bb50a4f94d","rssi":-65,"src":"","state":true,"sceneId":12,"speed":100,"temp":4200,"dimming":47}}
-
-// Rhythm mode
-{"method":"getPilot","env":"pro","result":{"mac":"a8bb50a4f94d","rssi":-63,"src":"","state":true,"sceneId":14,"speed":100,"dimming":100,"schdPsetId":9}}
-```
-
-#### 3.3.2 Set Methods (control)
-
-| Method | Description | Example Request |
-|--------|------------|-----------------|
-| `setPilot` | Set light state (color, temp, scene, on/off) | See below |
-| `registration` | Register for heartbeat packets | `{"method":"registration","id":105,"params":{"phoneIp":"10.0.0.1","phoneMac":"aaaaaaaaaaaa","register":true}}` |
-| `pulse` | Pulse effect | `{"method":"pulse","params":{"delta":-15,"duration":300}}` |
-| `reboot` | Reboot bulb | `{"method":"reboot","params":{}}` |
-| `reset` | Factory reset | `{"method":"reset","params":{}}` |
-
-#### 3.3.3 Sync Methods (heartbeats — sent BY the bulb)
-
-| Method | Description |
-|--------|------------|
-| `syncPilot` | Periodic state broadcast |
-| `syncUserConfig` | User config sync |
-| `syncSystemConfig` | System config sync |
-| `syncSchdPset` | Schedule preset sync |
-
-### 3.4 `setPilot` Parameters
-
-This is the primary control method. Params:
-
-| Parameter | Type | Range | Description |
-|-----------|------|-------|-------------|
-| `state` | `Boolean` | `true`/`false` | On/off |
-| `r` | `Int` | 0–255 | Red channel |
-| `g` | `Int` | 0–255 | Green channel |
-| `b` | `Int` | 0–255 | Blue channel |
-| `c` | `Int` | 0–255 | Cool white LED |
-| `w` | `Int` | 0–255 | Warm white LED |
-| `dimming` | `Int` | 10–100 | Brightness percentage |
-| `temp` | `Int` | 2200–6500 | Color temperature (Kelvin) |
-| `sceneId` | `Int` | 1–35, 40 | Predefined scene ID |
-| `speed` | `Int` | 20–200 | Dynamic scene speed (%) |
-| `schdPsetId` | `Int` | — | Rhythm/schedule preset ID |
-
-**Usage examples:**
-
-```json
-// Turn on with white at 50% brightness
-{"method":"setPilot","params":{"state":true,"dimming":50,"temp":4000}}
-
-// Set RGB color
-{"method":"setPilot","params":{"r":255,"g":128,"b":0,"dimming":80}}
-
-// Activate scene (e.g., Ocean = 1)
-{"method":"setPilot","params":{"sceneId":1}}
-
-// Turn off
-{"method":"setPilot","params":{"state":false}}
-```
-
-### 3.5 Scene ID Table
-
-| ID | Scene | ID | Scene | ID | Scene |
-|----|-------|----|-------|----|-------|
-| 1 | Ocean | 13 | Cool White | 25 | Forest |
-| 2 | Romance | 14 | Night Light | 26 | Deep Dive |
-| 3 | Sunset | 15 | Plant Growth | 27 | Spring |
-| 4 | Party | 16 | Spring | 28 | Summer |
-| 5 | Fireplace | 17 | Summer | 29 | Fall |
-| 6 | Cozy | 18 | Fall | 30 | Deepdive |
-| 7 | Forest | 19 | Deepdive | 31 | Jungle |
-| 8 | Pastel Colors | 20 | Jungle | 32 | Mojito |
-| 9 | Wake Up | 21 | Mojito | 33 | Club |
-| 10 | Bedtime | 22 | Club | 34 | Christmas |
-| 11 | Warm White | 23 | Christmas | 35 | Halloween |
-| 12 | Daylight | 24 | Halloween | 40 | Dim to Warm |
-
-> **Note**: Scene IDs vary across bulb firmware versions. Query `getDevInfo` and cross-reference with the [pywizlight scenes.py](https://github.com/sbidy/pywizlight/blob/master/pywizlight/scenes.py) for the canonical mapping. The app implements scenes 1–35 plus 40 (Dim to Warm).
-
-### 3.6 Discovery
-
-Broadcast a `getPilot` or `registration` message to `255.255.255.255:38899` (or the subnet broadcast address). All WiZ bulbs on the LAN will respond with their state, including their MAC address.
-
-```json
-// Discovery broadcast
-{"method":"registration","params":{"phoneIp":"<YOUR_IP>","phoneMac":"AAAAAAAAAAAA","register":false}}
-```
-
-**Critical: Multi-NIC broadcast (Windows)**
-On Windows with multiple network adapters, `255.255.255.255` only goes out on the default route. You MUST enumerate all `NetworkInterface` instances and broadcast on each subnet's broadcast address. Implemented in `UdpSocketPool.jvm.kt` with the NIC enumeration cached for 60s.
-
-Discovery runs a 10s time-based loop (not a fixed iteration count). A per-IP subnet deep-scan fallback exists for bulbs that don't answer broadcasts, capped by `WizConstants.SUBNET_SCAN_CONCURRENCY`.
-
-### 3.7 Error Codes
-
-| Code | Meaning |
-|------|---------|
-| -32700 | Parse error |
-| -32600 | Invalid request |
-| -32601 | Method not found |
-| -32602 | Invalid params |
-| -32603 | Internal error |
-
-### 3.8 Networking Rules (enforced in code — keep them intact)
+### 3.1 Networking Rules (enforced in code — keep them intact)
 
 - **Retries**: UDP is lossy. Commands retry with intervals until a response is received.
 - **Rate limiting**: `network/RateLimiter` guards command floods; the rate-limit check runs BEFORE encode/socket work in `sendCommand`.
@@ -331,17 +181,10 @@ Visibility rule: platform surfaces must NOT re-derive `bulbs.filter { it.homeId 
 
 ## 7. Lessons from Previous Implementations
 
-From the earlier Flutter-based WiZ app and later audits — these regressions must not come back:
-
-| Issue | Root Cause | Fix in place |
-|-------|-----------|--------------|
-| Windows discovery failure | Broadcasting only on default NIC | Broadcast on ALL `NetworkInterface` addresses (`UdpSocketPool.jvm.kt`) |
-| Android slider crashes | Network calls on main thread | `Dispatchers.IO` + 100ms debounce everywhere |
-| Single-bulb limitation | Hardcoded single-bulb state | `List<WizBulb>` keyed by MAC from the start |
-| UDP cross-talk | Concurrent responses misattributed | Request/response `id` validation in protocol core |
-| Coroutine leaks | Scopes never cancelled | `close()` propagation across repository/persistence/protocol; per-subscription jobs cancelled in Controls service |
-| ColorWheel drag jank | ~1480 HSV computations per drag frame | Rasterized once per size via `drawWithCache` + `ImageBitmap` |
-| Stale platform surfaces | Reading repository before init | `awaitReady()` gate in tile/controls/widget |
+**Regressions reference** — [docs/lessons.md](./docs/lessons.md): every regression this project already
+paid for (discovery, threading, cross-talk, leaks, jank, stale surfaces, `%s` frames) with its root
+cause and the fix that holds it. Read it before reworking discovery, networking, persistence or the
+platform surfaces, and add a row when a new regression is fixed.
 
 ---
 
@@ -402,13 +245,8 @@ composeApp/src/
 
 baselineprofile/                     # Baseline-profile generator (needs device/emulator)
 tools/mock-wiz/main.go               # Go mock bulb: UDP 38899, registration/getPilot/setPilot
-docs/design/                         # One UI design kit + Bulbous redesign spec (canonical tokens)
+docs/                                # wiz-protocol.md, lessons.md, redesign-brief.md, adr/, design/ (historical)
 .specs-fire/                         # FIRE workflow: intents/, standards/ (constitution, coding, testing), runs/
 ```
 
----
 
-## 10. Reference Links
-
-### WiZ Protocol
-- [pywizlight](https://github.com/sbidy/pywizlight) — Most complete Python reference

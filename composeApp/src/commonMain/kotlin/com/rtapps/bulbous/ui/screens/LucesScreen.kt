@@ -77,7 +77,7 @@ fun SharedTransitionScope.LucesScreen(
     onSelectionControl: (List<String>) -> Unit,
     onManageClick: () -> Unit,
     onSetupClick: () -> Unit,
-    bottomContentPadding: Dp = 0.dp
+    bottomContentPadding: Dp = Spacing.None
 ) {
     val entities by viewModel.homeFilteredBulbs.collectAsState()
     val settings by viewModel.repository.settings.collectAsState()
