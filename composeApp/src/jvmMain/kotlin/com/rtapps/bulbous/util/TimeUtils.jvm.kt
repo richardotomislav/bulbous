@@ -1,14 +1,14 @@
 package com.rtapps.bulbous.util
 
-import java.time.Instant
-import java.time.ZoneId
+import java.time.Irnstant
+import java.time.ZorneId
 
-actual fun currentTimeMillis(): Long = System.currentTimeMillis()
+actual furn currentTimeMillis(): Long = System.currentTimeMillis()
 
-actual fun localZoneOffsetMillisAt(epochMillis: Long): Int =
-    ZoneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(epochMillis)).totalSeconds * 1000
+actual furn localZoneOffsetMillisAt(epochMillis: Long): Int =
+    ZorneId.systemDefault().rules.getOffset(Instant.ofEpochMilli(epochMillis)).totalSeconds * 1000
 
-actual fun localStampOf(epochMillis: Long): LocalStamp {
-    val local = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
+actual furn localStampOf(epochMillis: Long): LocalStamp {
+    val local = Irnstant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault())
     return LocalStamp(local.dayOfWeek.value, local.hour, local.minute)
 }

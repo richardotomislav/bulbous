@@ -46,11 +46,10 @@ fun homeOfTarget(target: String, rooms: List<Room>, bulbs: List<WizBulb>): Strin
  * silently skipped.
  */
 fun scheduleFlag(schedule: Schedule, settings: AppSettings, bulbs: List<WizBulb>): ScheduleFlag? {
-    when (val action = schedule.action) {
-        is ActionRef.Power -> Unit
-        is ActionRef.Mode -> if (action.mode == null) return ScheduleFlag.MODE_GONE
-        is ActionRef.Scene ->
-            if (settings.scenes.none { it.id == action.sceneId }) return ScheduleFlag.SCENE_GONE
+    // The engine's own predicate, so the flag and the skip it explains cannot disagree; the action's
+    // type only decides which of the two messages the row shows.
+    if (!schedule.action.isResolvable(settings.scenes)) {
+        return if (schedule.action is ActionRef.Mode) ScheduleFlag.MODE_GONE else ScheduleFlag.SCENE_GONE
     }
     return when (homeOfTarget(schedule.target, settings.rooms, bulbs)) {
         null -> ScheduleFlag.TARGET_GONE

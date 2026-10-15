@@ -25,12 +25,18 @@ import bulbous.composeapp.generated.resources.light_mode_daylight
 import bulbous.composeapp.generated.resources.dim_to_warm
 import bulbous.composeapp.generated.resources.light_mode_focus
 import bulbous.composeapp.generated.resources.night_light
+import bulbous.composeapp.generated.resources.rhythm_preset_chip
 import bulbous.composeapp.generated.resources.light_mode_relax
 import bulbous.composeapp.generated.resources.light_mode_warm_white
 
 /**
  * Modos de luz: one-tap protocol presets. The highlighted chip is derived from the scope's live
  * state ([LightMode.matches]), so a mode applied from anywhere else lights up here too.
+ *
+ * [onReactivateRhythm] is non-null only when the scope's bulbs all report the same manufacturer
+ * Rhythm preset, and then it is one more chip in the same row — no disabled placeholder when they
+ * do not, since a bulb without a preset has nothing to re-activate. Its label names the
+ * manufacturer so it never reads as one of the app's modes.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -38,6 +44,7 @@ internal fun ModesSection(
     activeMode: LightMode?,
     enabled: Boolean,
     onModeSelected: (LightMode) -> Unit,
+    onReactivateRhythm: (() -> Unit)?,
     modifier: Modifier = Modifier
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -63,6 +70,24 @@ internal fun ModesSection(
                 ) {
                     Text(
                         text = stringResource(mode.label()),
+                        style = MaterialTheme.typography.labelLarge,
+                        modifier = Modifier.padding(horizontal = Spacing.XXS)
+                    )
+                }
+            }
+            onReactivateRhythm?.let { reactivate ->
+                ToggleButton(
+                    // Never "checked": the bulb reports which preset it follows, not whether it is
+                    // following it right now — re-activating is the only thing this chip can say.
+                    checked = false,
+                    onCheckedChange = {
+                        haptic.clickFeedback()
+                        reactivate()
+                    },
+                    enabled = enabled
+                ) {
+                    Text(
+                        text = stringResource(Res.string.rhythm_preset_chip),
                         style = MaterialTheme.typography.labelLarge,
                         modifier = Modifier.padding(horizontal = Spacing.XXS)
                     )

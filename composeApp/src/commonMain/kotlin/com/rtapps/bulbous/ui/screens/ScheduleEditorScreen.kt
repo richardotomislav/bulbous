@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -119,6 +120,9 @@ fun ScheduleEditorScreen(
     )
 
     Scaffold(
+        // Root-level system bar padding is the only inset here (App.kt); the default Scaffold
+        // insets would pad the status bar and the navigation bar a second time.
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
                 title = {

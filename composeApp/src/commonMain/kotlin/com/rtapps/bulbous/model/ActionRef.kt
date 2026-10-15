@@ -36,3 +36,20 @@ sealed interface ActionRef {
     @SerialName("scene")
     data class Scene(val sceneId: String) : ActionRef
 }
+
+/**
+ * Whether this reference still names something [scenes] holds: on/off always does, a Light mode only
+ * while this build has it, a Scene only while it is still captured.
+ *
+ * One predicate, so a list flag and a firing path cannot disagree about what will be skipped: the
+ * Programaciones list flags the rows this returns false for, and the Android engine (#26) skips
+ * exactly those.
+ *
+ * Ticket #25/#26 note: both branches define this function; the definitions are identical, so a merge
+ * keeps either copy.
+ */
+fun ActionRef.isResolvable(scenes: List<CapturedScene>): Boolean = when (this) {
+    is ActionRef.Power -> true
+    is ActionRef.Mode -> mode != null
+    is ActionRef.Scene -> scenes.any { it.id == sceneId }
+}
