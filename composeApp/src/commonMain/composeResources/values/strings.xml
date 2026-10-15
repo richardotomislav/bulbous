@@ -396,6 +396,11 @@
     <string name="battery_optimization_title">Let schedules run on time</string>
     <string name="battery_optimization_message">While this app is battery-optimized, Android can hold a run back: a light due at 23:30 may switch late, or not at all. Allow Bulbous to run without optimization and it keeps the times you set.</string>
     <string name="battery_optimization_allow">Allow</string>
+    <!-- Exact-alarm grant (#38), the card below the exemption on Programaciones: why a run can slip
+         and what the tap does. Plain language, no "Doze" and no "inexact alarm". -->
+    <string name="exact_alarm_title">Run at the exact time</string>
+    <string name="exact_alarm_message">Without exact alarms, Android can delay a run by seconds or minutes even when the app is allowed to work in the background. Allow Bulbous to use them and a light set for 23:30 switches at 23:30.</string>
+    <string name="exact_alarm_allow">Allow</string>
     <string name="schedule_section_title">Schedules and timers</string>
     <string name="schedule_create">Schedule</string>
     <string name="schedule_create_hint">Pick the days and the time this target switches.</string>

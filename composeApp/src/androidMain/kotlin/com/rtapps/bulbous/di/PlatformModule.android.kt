@@ -3,6 +3,7 @@ package com.rtapps.bulbous.di
 import com.rtapps.bulbous.repository.core.BulbStorage
 import com.rtapps.bulbous.schedule.ScheduleEngine
 import com.rtapps.bulbous.util.AndroidBatteryExemption
+import com.rtapps.bulbous.util.AndroidExactAlarm
 import com.rtapps.bulbous.util.AndroidNotificationPermission
 import org.koin.android.ext.koin.androidContext
 import org.koin.dsl.module
@@ -21,6 +22,9 @@ val platformModule = module {
     }
     single {
         AndroidBatteryExemption(androidContext())
+    }
+    single {
+        AndroidExactAlarm(androidContext())
     }
     single {
         ScheduleEngine(androidContext(), get(), get())
