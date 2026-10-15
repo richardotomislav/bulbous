@@ -15,6 +15,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.BatteryAlert
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsPaused
@@ -68,6 +69,8 @@ import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.batteryExemption
 import com.rtapps.bulbous.util.batteryExemptionCardVisible
 import com.rtapps.bulbous.util.currentTimeMillis
+import com.rtapps.bulbous.util.exactAlarm
+import com.rtapps.bulbous.util.exactAlarmCardVisible
 import com.rtapps.bulbous.util.getPlatform
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.util.deviceLocalZone
@@ -81,6 +84,9 @@ import bulbous.composeapp.generated.resources.battery_optimization_title
 import bulbous.composeapp.generated.resources.cancel
 import bulbous.composeapp.generated.resources.delete
 import bulbous.composeapp.generated.resources.delete_schedule
+import bulbous.composeapp.generated.resources.exact_alarm_allow
+import bulbous.composeapp.generated.resources.exact_alarm_message
+import bulbous.composeapp.generated.resources.exact_alarm_title
 import bulbous.composeapp.generated.resources.no_schedules
 import bulbous.composeapp.generated.resources.schedule_delete_confirm
 import bulbous.composeapp.generated.resources.schedule_failed_subtitle
@@ -111,10 +117,12 @@ private const val MISSED_REPORT_LIMIT = 5
  * that the engine applied. It is not gated on the notification permission: a denied permission
  * silences the notification, never the report.
  *
- * It is also where the battery-optimization exemption is asked for (#34): a timestamp the user
- * picked is a promise, and the OS holds an inexact alarm back until its own maintenance window
- * without it. The card's visibility is a pure rule ([batteryExemptionCardVisible]) and it is
- * re-checked on resume, since the switch lives in a system screen.
+ * It is also where the battery-optimization exemption is asked for (#34) and where the exact-alarm
+ * grant is asked for (#38): a timestamp the user picked is a promise, and the OS holds an inexact
+ * alarm back until its own maintenance window without the first, and defers the alarm itself for
+ * seconds to minutes without the second. Both cards' visibility is a pure rule
+ * ([batteryExemptionCardVisible], [exactAlarmCardVisible]) and both are re-checked on resume, since
+ * both switches live in a system screen.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -133,10 +141,17 @@ fun SchedulesScreen(
     // that surface closes is when the card can leave — no restart, no polling.
     val exemption = remember { batteryExemption() }
     val isExempt by exemption.exempt.collectAsState()
+    // The exact-alarm ask (#38) is the same shape for the same reason: the grant is given in a system
+    // screen, so the resume after that screen closes is when the card can leave.
+    val exact = remember { exactAlarm() }
+    val exactAllowed by exact.allowed.collectAsState()
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event: Lifecycle.Event ->
-            if (event == Lifecycle.Event.ON_RESUME) exemption.refresh()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                exemption.refresh()
+                exact.refresh()
+            }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
@@ -208,6 +223,17 @@ fun SchedulesScreen(
                         onAllow = {
                             haptic.clickFeedback()
                             exemption.request()
+                        }
+                    )
+                }
+            }
+
+            if (exactAlarmCardVisible(scheduleSurfaceAvailable(), exactAllowed, settings.schedules.isNotEmpty())) {
+                item {
+                    ExactAlarmCard(
+                        onAllow = {
+                            haptic.clickFeedback()
+                            exact.request()
                         }
                     )
                 }
@@ -319,6 +345,48 @@ private fun BatteryExemptionCard(onAllow: () -> Unit) {
             )
             FilledTonalButton(onClick = onAllow, modifier = Modifier.fillMaxWidth()) {
                 Text(stringResource(Res.string.battery_optimization_allow))
+            }
+        }
+    }
+}
+
+/**
+ * The exact-alarm ask (#38), next to the exemption and for the same reason: an inexact alarm was
+ * measured 13 seconds to 8 minutes late on the S25, and only the system screen can grant the app the
+ * precision. Whether it is shown is [exactAlarmCardVisible]'s call, never this composable's; the
+ * button only hands the ask to the platform.
+ */
+@Composable
+private fun ExactAlarmCard(onAllow: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = BulbousShapes.card,
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
+    ) {
+        Column(
+            modifier = Modifier.padding(Spacing.MD),
+            verticalArrangement = Arrangement.spacedBy(Spacing.SM)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    Icons.Filled.Alarm,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(Spacing.XS))
+                Text(
+                    text = stringResource(Res.string.exact_alarm_title),
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                )
+            }
+            Text(
+                text = stringResource(Res.string.exact_alarm_message),
+                style = MaterialTheme.typography.bodySmall,
+                color = BulbousTheme.colors.ink2
+            )
+            FilledTonalButton(onClick = onAllow, modifier = Modifier.fillMaxWidth()) {
+                Text(stringResource(Res.string.exact_alarm_allow))
             }
         }
     }

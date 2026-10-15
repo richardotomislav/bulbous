@@ -16,6 +16,16 @@
          fired 17:04), so "off at 23:30" is not a promise without the exemption. Do not remove it as
          "cleanup" without reading docs/lessons.md and ADR-0002 first. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Exact alarms (#38): the other half of "off at 23:30". An inexact alarm was measured 13
+         seconds late in the short case and 8 minutes late in the long one on the S25; with this
+         granted and the arm switched to `setExactAndAllowWhileIdle`, `dumpsys alarm` shows a
+         zero-length window and the fire lands on the second. SCHEDULE_EXACT_ALARM deliberately, not
+         USE_EXACT_ALARM: Play restricts the latter to alarm-clock and calendar apps, and this is a
+         light controller. It is user-granted (Android 14 denies it to a fresh install), so it is
+         asked for from the Programaciones card (#38) and the app keeps working, with the drift,
+         without it. Do not remove it as "cleanup" without reading docs/lessons.md and ADR-0002
+         first. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
 
     <application
         android:name=".BulbousApplication"
