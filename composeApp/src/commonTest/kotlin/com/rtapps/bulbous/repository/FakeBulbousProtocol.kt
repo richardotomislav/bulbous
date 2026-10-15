@@ -2,6 +2,7 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.model.WizErrorCode
 import com.rtapps.bulbous.model.WizResponse
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
 import com.rtapps.bulbous.protocol.core.WizBulbControl
@@ -23,6 +24,13 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
 
     /** IPs for which control operations fail, independent of [failControlCalls] — lets tests script partial room failures. */
     val failControlForIp: MutableSet<String> = mutableSetOf()
+
+    /**
+     * IPs whose writes the bulb refuses the way firmware does when the WiZ app's local-control
+     * scope is not "Allow all controls": `setPilot` answers `-32602 Invalid params` (a typed
+     * protocol failure, unlike [failControlCalls]'s generic one).
+     */
+    val localControlRefusedForIp: MutableSet<String> = mutableSetOf()
 
     /** When true, [discover] returns a failure. */
     var failDiscover: Boolean = false
@@ -106,33 +114,43 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
         closeCallCount++
     }
 
+    /** The bulb's own `-32602` refusal, which on current firmware is its local-control scope. */
+    private fun refusedWrite(): Result<Boolean> =
+        Result.failure(WizError.ProtocolError(WizErrorCode.INVALID_PARAMS.message, code = WizErrorCode.INVALID_PARAMS))
+
     override suspend fun turnOn(ip: String, dimming: Int): Result<Boolean> {
         turnOnCalls.add(ip to dimming)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("turnOn failed")) else Result.success(true)
     }
 
     override suspend fun turnOff(ip: String): Result<Boolean> {
         turnOffCalls.add(ip)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("turnOff failed")) else Result.success(true)
     }
 
     override suspend fun setBrightness(ip: String, dimming: Int): Result<Boolean> {
         setBrightnessCalls.add(ip to dimming)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setBrightness failed")) else Result.success(true)
     }
 
     override suspend fun setTemperature(ip: String, temp: Int, dimming: Int): Result<Boolean> {
         setTemperatureCalls.add(Triple(ip, temp, dimming))
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setTemperature failed")) else Result.success(true)
     }
 
     override suspend fun setColor(ip: String, r: Int, g: Int, b: Int, dimming: Int): Result<Boolean> {
         setColorCalls.add(listOf(r, g, b, dimming))
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setColor failed")) else Result.success(true)
     }
 
     override suspend fun setScene(ip: String, sceneId: Int): Result<Boolean> {
         setSceneCalls.add(ip to sceneId)
+        if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls) Result.failure(WizError.NetworkError("setScene failed")) else Result.success(true)
     }
 

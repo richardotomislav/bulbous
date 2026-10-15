@@ -1,5 +1,6 @@
 package com.rtapps.bulbous.protocol
 
+import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizRequest
 import com.rtapps.bulbous.model.WizResponse
 import kotlinx.serialization.json.JsonNull
@@ -179,6 +180,151 @@ class WizMessageCodecTest {
         val bulb = WizMessageCodec.parseBulbState("192.168.1.13", "AABBCCDDEEFF", pilotResult, systemConfig)
         assertEquals("ESP01_SHRGB1C_31", bulb.moduleName)
         assertEquals(listOf(2200, 2700, 6500, 6500), bulb.cctRange)
+    }
+
+    // ── capability resolution (ticket #20) ──────────────────────────
+    // Real payloads below are the ones documented in docs/wiz-protocol.md.
+
+    @Test
+    fun `white-only payload resolves to no color and the reported kelvin window`() {
+        val pilotResult = buildJsonObject {
+            put("mac", "A8BB50CB7250")
+            put("state", true)
+            put("dimming", 18)
+            put("temp", 2700)
+            put("schdPsetId", 5)
+        }
+        val systemConfig = buildJsonObject { put("moduleName", "ESP03_SHTW1C_01") }
+        val modelConfig = buildJsonObject {
+            put("cctRange", buildJsonArray {
+                add(JsonPrimitive(2700))
+                add(JsonPrimitive(2700))
+                add(JsonPrimitive(6500))
+                add(JsonPrimitive(6500))
+            })
+        }
+
+        val bulb = WizMessageCodec.parseBulbState(
+            "192.0.2.10", "A8BB50CB7250", pilotResult, systemConfig, modelConfig
+        )
+
+        assertFalse(bulb.supportsRgb, "a TW bulb reports temp, never r/g/b")
+        assertTrue(bulb.supportsTemp)
+        assertEquals(2700..6500, bulb.capability.tempRange, "the window comes from the reported cctRange")
+        assertNull(bulb.r)
+        assertNull(bulb.g)
+        assertNull(bulb.b)
+    }
+
+    @Test
+    fun `rgb payload resolves to color even under a white module name`() {
+        val pilotResult = buildJsonObject {
+            put("mac", "112233445566")
+            put("state", true)
+            put("dimming", 80)
+            put("r", 255)
+            put("g", 0)
+            put("b", 0)
+        }
+        // Report-then-hint: the reported channels are evidence, the module name is only a hint.
+        val systemConfig = buildJsonObject { put("moduleName", "ESP03_SHTW1C_01") }
+
+        val bulb = WizMessageCodec.parseBulbState("192.0.2.11", "112233445566", pilotResult, systemConfig)
+
+        assertTrue(bulb.supportsRgb)
+    }
+
+    @Test
+    fun `missing range fields leave the capability unknown and optimistic`() {
+        val pilotResult = buildJsonObject {
+            put("mac", "AABBCCDDEEFF")
+            put("state", true)
+        }
+
+        val bulb = WizMessageCodec.parseBulbState("192.168.1.40", "AABBCCDDEEFF", pilotResult)
+
+        assertNull(bulb.cctRange)
+        assertTrue(bulb.supportsRgb, "unknown capability keeps every control")
+        assertTrue(bulb.supportsTemp)
+        assertEquals(WizConstants.MIN_TEMP..WizConstants.MAX_TEMP, bulb.capability.tempRange)
+    }
+
+    @Test
+    fun `older firmware range falls back to the user config extRange then whiteRange`() {
+        val pilotResult = buildJsonObject {
+            put("mac", "AABBCCDDEEFF")
+            put("state", true)
+            put("temp", 3000)
+        }
+        val extendedRange = buildJsonObject {
+            put("extRange", buildJsonArray { add(JsonPrimitive(2200)); add(JsonPrimitive(6500)) })
+            put("whiteRange", buildJsonArray { add(JsonPrimitive(2700)); add(JsonPrimitive(6500)) })
+        }
+        val whiteRangeOnly = buildJsonObject {
+            put("whiteRange", buildJsonArray { add(JsonPrimitive(2700)); add(JsonPrimitive(6500)) })
+        }
+
+        val extended = WizMessageCodec.parseBulbState(
+            "192.168.1.41", "AABBCCDDEEFF", pilotResult, null, null, extendedRange
+        )
+        val white = WizMessageCodec.parseBulbState(
+            "192.168.1.42", "AABBCCDDEEFF", pilotResult, null, null, whiteRangeOnly
+        )
+
+        assertEquals(2200..6500, extended.capability.tempRange)
+        assertEquals(2700..6500, white.capability.tempRange)
+    }
+
+    @Test
+    fun `model config cctRange overrides the user config fallback`() {
+        val pilotResult = buildJsonObject { put("mac", "AABBCCDDEEFF"); put("state", true); put("temp", 3000) }
+        val modelConfig = buildJsonObject {
+            put("cctRange", buildJsonArray { add(JsonPrimitive(1500)); add(JsonPrimitive(2200)); add(JsonPrimitive(4000)); add(JsonPrimitive(6500)) })
+        }
+        val userConfig = buildJsonObject {
+            put("extRange", buildJsonArray { add(JsonPrimitive(2700)); add(JsonPrimitive(6500)) })
+        }
+
+        val bulb = WizMessageCodec.parseBulbState(
+            "192.168.1.43", "AABBCCDDEEFF", pilotResult, null, modelConfig, userConfig
+        )
+
+        // cctRange is [min, warm default, cool default, max]: the window is its min and max, not
+        // its two middle defaults.
+        assertEquals(1500..6500, bulb.capability.tempRange)
+    }
+
+    @Test
+    fun `capability configs tolerate wrong json types and json null`() {
+        val pilotResult = buildJsonObject { put("mac", "AABBCCDDEEFF"); put("state", true) }
+        val modelConfig = buildJsonObject { put("cctRange", JsonPrimitive("snap")) }
+        val userConfig = buildJsonObject { put("extRange", JsonNull); put("whiteRange", JsonPrimitive(1234)) }
+
+        val bulb = WizMessageCodec.parseBulbState(
+            "192.168.1.44", "AABBCCDDEEFF", pilotResult, null, modelConfig, userConfig
+        )
+
+        assertNull(bulb.cctRange)
+        assertEquals(WizConstants.MIN_TEMP..WizConstants.MAX_TEMP, bulb.capability.tempRange)
+    }
+
+    @Test
+    fun `rhythm preset id parses when reported and stays null when not`() {
+        val followingRhythm = buildJsonObject {
+            put("mac", "A8BB50CB7250")
+            put("state", true)
+            put("sceneId", 14)
+            put("schdPsetId", 9)
+        }
+        val notFollowingRhythm = buildJsonObject {
+            put("mac", "A8BB50CB7250")
+            put("state", true)
+            put("sceneId", 0)
+            put("schdPsetId", JsonNull)
+        }
+
+        assertEquals(9, WizMessageCodec.parseBulbState("192.0.2.10", "A8BB50CB7250", followingRhythm).schdPsetId)
+        assertNull(WizMessageCodec.parseBulbState("192.0.2.10", "A8BB50CB7250", notFollowingRhythm).schdPsetId)
     }
 
     @Test

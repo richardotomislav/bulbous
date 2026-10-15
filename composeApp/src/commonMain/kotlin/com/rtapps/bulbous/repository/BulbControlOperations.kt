@@ -4,6 +4,7 @@ import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.model.asLocalControlRestrictionOrNull
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.CommonErrorHandler
@@ -78,9 +79,10 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+        val targetDimming = oldBulb.capability.clampDimming(dimming)
 
-        return withOptimisticUpdate(mac, { it.copy(dimming = dimming) }) {
-            val result = bulbControl.setBrightness(oldBulb.ip, dimming)
+        return withOptimisticUpdate(mac, { it.copy(dimming = targetDimming) }) {
+            val result = bulbControl.setBrightness(oldBulb.ip, targetDimming)
             if (result.isFailure) {
                 return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Brightness failed"))
             }
@@ -95,10 +97,11 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+        val targetDimming = oldBulb.capability.clampDimming(dimming ?: oldBulb.dimming)
+        val targetTemp = oldBulb.capability.clampTemp(temp)
 
-        return withOptimisticUpdate(mac, { it.copy(temp = temp, dimming = targetDimming) }) {
-            val result = bulbControl.setTemperature(oldBulb.ip, temp, targetDimming)
+        return withOptimisticUpdate(mac, { it.copy(temp = targetTemp, dimming = targetDimming) }) {
+            val result = bulbControl.setTemperature(oldBulb.ip, targetTemp, targetDimming)
             if (result.isFailure) {
                 return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Temperature failed"))
             }
@@ -113,7 +116,7 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+        val targetDimming = oldBulb.capability.clampDimming(dimming ?: oldBulb.dimming)
 
         return withOptimisticUpdate(mac, { it.copy(r = r, g = g, b = b, dimming = targetDimming) }) {
             val result = bulbControl.setColor(oldBulb.ip, r, g, b, targetDimming)
@@ -148,7 +151,7 @@ class BulbControlOperations(
         }
         val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
             ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+        val targetDimming = oldBulb.capability.clampDimming(dimming ?: oldBulb.dimming)
 
         return withOptimisticUpdate(mac, { it.copy(state = true, dimming = targetDimming) }) {
             val result = bulbControl.turnOn(oldBulb.ip, targetDimming)
@@ -293,8 +296,14 @@ class BulbControlOperations(
             val result = action()
             if (result.isFailure) {
                 mutex.withLock { updateBulb(mac) { snapshot } }
+                // The values were clamped into the bulb's own range before the call, so a -32602
+                // here is not a parameter error: it is the WiZ app's local-control scope refusing
+                // the write. Surface it as the permissions failure it is.
+                val refusal = result.exceptionOrNull()?.asLocalControlRestrictionOrNull()
+                if (refusal != null) Result.failure(refusal) else result
+            } else {
+                result
             }
-            result
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             mutex.withLock { updateBulb(mac) { snapshot } }

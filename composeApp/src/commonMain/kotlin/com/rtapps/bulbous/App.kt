@@ -12,7 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -139,7 +139,10 @@ fun App(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                // The app's ONE inset authority: every screen below gets status bar +
+                                // navigation bar clearance here, so no screen may pad those bars again
+                                // (zero on desktop, which is why the layout there is unchanged).
+                                .windowInsetsPadding(WindowInsets.systemBars)
                         ) {
                             Box(modifier = Modifier.weight(1f).fillMaxSize()) {
                                 when {

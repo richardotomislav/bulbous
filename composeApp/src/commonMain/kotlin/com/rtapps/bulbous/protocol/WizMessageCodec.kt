@@ -108,16 +108,30 @@ object WizMessageCodec {
     fun isMatchingResponse(response: WizResponse, expectedId: Int): Boolean = response.id == expectedId
 
     /**
-     * Parses a `getPilot`/discovery `result` JSON object (plus optional `getSystemConfig` result)
-     * into a [WizBulb]. Pure function - no I/O.
+     * Parses a `getPilot`/discovery `result` JSON object (plus any `getSystemConfig` /
+     * `getModelConfig` / `getUserConfig` results) into a [WizBulb]. Pure function - no I/O.
+     *
+     * Capability fields are ranges-first: `cctRange` (getSystemConfig on this app's older reads,
+     * getModelConfig on fw >= 1.22) before the older firmware's `extRange`/`whiteRange` in
+     * getUserConfig; `moduleName` is only a fallback hint downstream (see [BulbCapability]).
      *
      * Tolerant by contract: any-of-the-fields may be `JsonNull` or the wrong JSON type (wrong
      * firmware, or any device on the unauthenticated LAN answering discovery) — such fields fall
      * back to their defaults instead of throwing and dropping the whole bulb.
      */
-    fun parseBulbState(ip: String, mac: String, result: JsonObject, systemConfig: JsonObject? = null): WizBulb {
-        val cctRange = ((systemConfig?.get("cctRange") ?: result["cctRange"]) as? JsonArray)
-            ?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }
+    fun parseBulbState(
+        ip: String,
+        mac: String,
+        result: JsonObject,
+        systemConfig: JsonObject? = null,
+        modelConfig: JsonObject? = null,
+        userConfig: JsonObject? = null
+    ): WizBulb {
+        val cctRange = systemConfig.intList("cctRange")
+            ?: modelConfig.intList("cctRange")
+            ?: result.intList("cctRange")
+            ?: userConfig.intList("extRange")
+            ?: userConfig.intList("whiteRange")
         val moduleName = (systemConfig?.get("moduleName") as? JsonPrimitive)?.contentOrNull
 
         val hasRgb = if (result.containsKey("r") || result.containsKey("g") || result.containsKey("b")) true else null
@@ -135,12 +149,17 @@ object WizMessageCodec {
             b = result.intOrNull("b"),
             rssi = result.intOrNull("rssi") ?: 0,
             speed = result.intOrNull("speed"),
+            schdPsetId = result.intOrNull("schdPsetId"),
             cctRange = cctRange,
             moduleName = moduleName,
             hasRgb = hasRgb,
             hasTemp = hasTemp
         )
     }
+
+    /** An int array field: absent, `JsonNull`, non-array or empty → null (nothing reported). */
+    private fun JsonObject?.intList(key: String): List<Int>? =
+        ((this?.get(key)) as? JsonArray)?.mapNotNull { (it as? JsonPrimitive)?.intOrNull }?.takeIf { it.isNotEmpty() }
 
     /** `state`-style flag: absent, `JsonNull`, or non-boolean → null. */
     private fun JsonObject.booleanOrNull(key: String): Boolean? =

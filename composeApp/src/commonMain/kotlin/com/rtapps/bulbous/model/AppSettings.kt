@@ -21,6 +21,19 @@ data class AppSettings(
      * pre-existing settings payloads (no such key) decodable, and no existing key was renamed.
      */
     val scenes: List<CapturedScene> = emptyList(),
+    /**
+     * Schema note (ticket #24, 2026-10-15): added `schedules`, `timers` and `lastSeenAt` — the
+     * app-side Schedules and Timers (ADR-0002) and the instant the app was last awake and
+     * evaluating them. Additive only — the defaults keep pre-existing settings payloads (no such
+     * keys) decodable, and no existing key was renamed.
+     */
+    val schedules: List<Schedule> = emptyList(),
+    val timers: List<Timer> = emptyList(),
+    /**
+     * When the app was last awake and evaluating Schedules (epoch milliseconds, 0 = never).
+     * [evaluateSchedules] reports the runs missed since this instant and never catches them up.
+     */
+    val lastSeenAt: Long = 0,
     val isGlassmorphismEnabled: Boolean = true,
     val isHapticFeedbackEnabled: Boolean = true,
     /**

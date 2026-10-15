@@ -356,12 +356,16 @@ class BulbViewModel(
 
     // Always localizes the frame and keeps the raw exception as the cause (and as the `%s`
     // detail): passing a WizError through untouched put the English repository/protocol message
-    // straight into the user-visible banner.
-    private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource) =
-        WizError.BulbError(
-            getString(errorRes, result.exceptionOrNull()?.message ?: ""),
-            result.exceptionOrNull()
-        )
+    // straight into the user-visible banner. A refused write gets its own message instead of the
+    // frame, since the one thing that fixes it is the setting it names.
+    private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource): WizError {
+        val failure = result.exceptionOrNull()
+        return if (failure is WizError.LocalControlRestrictedError) {
+            WizError.LocalControlRestrictedError(getString(Res.string.error_local_control_restricted), failure)
+        } else {
+            WizError.BulbError(getString(errorRes, failure?.message ?: ""), failure)
+        }
+    }
 
     /**
      * Applies a stored Scene to the scope it was captured from. Goes through

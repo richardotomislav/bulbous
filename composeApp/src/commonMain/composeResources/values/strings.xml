@@ -29,6 +29,7 @@
     <string name="brightness">Brightness</string>
     <string name="color_temperature">Color Temperature</string>
     <string name="color">Color</string>
+    <string name="color_not_supported">This bulb does not support color</string>
     <string name="rgb_color">RGB Color</string>
     <string name="scene">Scene</string>
     <string name="global_controls">Global Controls</string>
@@ -274,6 +275,7 @@
     <string name="error_toggle_failed">Could not switch the light: %1$s</string>
     <string name="error_light_mode">Could not apply the light mode: %1$s</string>
     <string name="error_color_update">Color update failed: %1$s</string>
+    <string name="error_local_control_restricted">The bulb refused the command. In the official WiZ app, open Settings, then Security, open Local communication settings and set Allow local to "Allow all controls".</string>
     <string name="error_capture_scene">Could not save the scene</string>
     <string name="error_apply_scene">Could not apply the scene: %1$s</string>
     <string name="error_rename_scene">Could not rename the scene: %1$s</string>

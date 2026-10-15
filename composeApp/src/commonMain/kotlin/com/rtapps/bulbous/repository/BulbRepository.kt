@@ -5,7 +5,9 @@ import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.model.Effect
 import com.rtapps.bulbous.model.EffectSpeed
 import com.rtapps.bulbous.model.RunningEffect
+import com.rtapps.bulbous.model.Schedule
 import com.rtapps.bulbous.model.SceneParams
+import com.rtapps.bulbous.model.Timer
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.model.WizConstants
@@ -133,6 +135,9 @@ class BulbRepository(
     private val sceneManager = SceneManager(
         updateSettings = { transform -> updateSettings(transform) },
         applyParams = { macs, params -> controlOperations.applyParams(macs, params) }
+    )
+    private val scheduleManager = ScheduleManager(
+        updateSettings = { transform -> updateSettings(transform) }
     )
 
     private val _isInitialized = MutableStateFlow(false)
@@ -316,8 +321,8 @@ class BulbRepository(
     suspend fun saveBulbs(): Result<Unit> = saveAllBulbs(_bulbs.value)
 
     /**
-     * Ajustes' "Export backup": everything persisted (bulbs + settings, i.e. homes, Rooms and
-     * captured Scenes) as one versioned JSON document — see [BackupService]/[BackupFile].
+     * Ajustes' "Export backup": everything persisted (bulbs + settings, i.e. homes, Rooms, captured
+     * Scenes, Schedules and Timers) as one versioned JSON document — see [BackupService]/[BackupFile].
      */
     suspend fun exportBackup(): Result<String> = backupService?.export() ?: Result.failure(noPersistence())
 
@@ -394,6 +399,25 @@ class BulbRepository(
         sceneManager.renameScene(sceneId, name)
 
     suspend fun deleteScene(sceneId: String): Result<Unit> = sceneManager.deleteScene(sceneId)
+
+    // ── Schedules and Timers (#24) ───────────────────────────────────────────────────────────
+    // CRUD only: what runs and when is [evaluateSchedules]'s decision, and applying a run goes
+    // through the same saved-action seam as the UI (applyParams / applyScene). The Android engine
+    // (#26) owns the alarms; the persisted list is the only source of truth.
+
+    suspend fun upsertSchedule(schedule: Schedule): Result<Unit> = scheduleManager.upsertSchedule(schedule)
+
+    suspend fun setScheduleEnabled(scheduleId: String, enabled: Boolean): Result<Unit> =
+        scheduleManager.setScheduleEnabled(scheduleId, enabled)
+
+    suspend fun deleteSchedule(scheduleId: String): Result<Unit> = scheduleManager.deleteSchedule(scheduleId)
+
+    suspend fun upsertTimer(timer: Timer): Result<Unit> = scheduleManager.upsertTimer(timer)
+
+    suspend fun deleteTimer(timerId: String): Result<Unit> = scheduleManager.deleteTimer(timerId)
+
+    /** Records that every run up to [at] has been decided — see [ScheduleManager.markSchedulesEvaluated]. */
+    suspend fun markSchedulesEvaluated(at: Long): Result<Unit> = scheduleManager.markSchedulesEvaluated(at)
 
     // ── Effects (#12) ────────────────────────────────────────────────────────────────────────
     // The engine is a repository collaborator on purpose: it streams on the repository scope, so

@@ -3,6 +3,7 @@ package com.rtapps.bulbous.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -122,8 +123,12 @@ fun ManageScreen(
     val dialogs = remember { ManageDialogState() }
 
     Scaffold(
+        // The root reserves the system bars; the app bar below must not pad the status bar a
+        // second time (this screen keeps its exact current top spacing).
+        contentWindowInsets = WindowInsets(0),
         topBar = {
             TopAppBar(
+                windowInsets = WindowInsets(0),
                 title = { Text(stringResource(Res.string.setup_bulbs)) },
                 navigationIcon = {
                     IconButton(onClick = { haptic.clickFeedback(); onBack() }) {
