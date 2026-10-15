@@ -34,8 +34,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.ui.components.BulbousSwitch
-import com.rtapps.bulbous.ui.components.CollapsingHeader
-import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
+import com.rtapps.bulbous.ui.components.ScreenHeader
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -91,10 +90,8 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            CollapsingHeader(
-                title = stringResource(Res.string.settings),
-                listState = listState
-            ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                ScreenHeader(title = stringResource(Res.string.settings))
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
@@ -105,12 +102,6 @@ fun SettingsScreen(
                     ),
                     verticalArrangement = Arrangement.spacedBy(Spacing.MD)
                 ) {
-                    item {
-                        CollapsingHeaderTitle(
-                            title = stringResource(Res.string.settings)
-                        )
-                    }
-
                     item {
                         SettingsSection(title = stringResource(Res.string.appearance)) {
                             SettingsRow(
