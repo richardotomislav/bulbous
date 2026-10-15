@@ -1,12 +1,20 @@
 package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.BulbIconType
+import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.Effect
+import com.rtapps.bulbous.model.EffectSpeed
+import com.rtapps.bulbous.model.RunningEffect
+import com.rtapps.bulbous.model.SceneParams
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.model.WizConstants
+import com.rtapps.bulbous.model.aggregateBulb
+import com.rtapps.bulbous.model.toSceneParams
 import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.protocol.core.WizDiscovery
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
+import com.rtapps.bulbous.repository.backup.BackupService
 import com.rtapps.bulbous.repository.core.BulbPersistence
 import com.rtapps.bulbous.repository.core.BulbStateManager
 import com.rtapps.bulbous.util.CommonErrorHandler
@@ -33,11 +41,12 @@ class BulbRepository(
     val protocolCore: BulbousProtocolCore,
     private val bulbControl: WizBulbControl,
     private val discovery: WizDiscovery,
-    private val persistence: BulbPersistence? = null,
+    private val persistence: BulbPersistence?,
     private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
-) : BulbStateManager, BulbPersistence {
+) : BulbStateManager {
     private val logger = AppLogger("BulbRepository")
     private val mutex = Mutex()
+    private val isClosed = java.util.concurrent.atomic.AtomicBoolean(false)
     private val _bulbs = MutableStateFlow<List<WizBulb>>(emptyList())
     private val _bulbUpdates = MutableSharedFlow<WizBulb>(extraBufferCapacity = 100)
     private val _settings = MutableStateFlow(com.rtapps.bulbous.model.AppSettings())
@@ -46,7 +55,7 @@ class BulbRepository(
     private val homeAutoSwitcher = HomeAutoSwitcher(
         wifiManager = wifiManager,
         settingsProvider = { _settings.value },
-        onHomeMatched = { homeId -> updateSettings(_settings.value.copy(activeHomeId = homeId)) },
+        onHomeMatched = { homeId -> updateSettings { it.copy(activeHomeId = homeId) } },
         scope = repositoryScope
     )
     private val globalActionExecutor = GlobalActionExecutor(
@@ -55,11 +64,11 @@ class BulbRepository(
         activeHomeId = { _settings.value.activeHomeId },
         bulbControl = bulbControl
     )
-    private val homeGroupManager = HomeGroupManager(
+    private val homeRoomManager = HomeRoomManager(
         bulbs = _bulbs,
         mutex = mutex,
         settings = _settings,
-        saveSettings = { saveSettings(it) },
+        saveSettings = { applySettings(it) },
         saveAllBulbs = { saveAllBulbs(it) }
     )
     private val discoveryCoordinator = DiscoveryCoordinator(
@@ -78,7 +87,7 @@ class BulbRepository(
         bulbUpdates = _bulbUpdates,
         persistence = persistence,
         repositoryScope = repositoryScope,
-        saveSettings = { saveSettings(it) },
+        saveSettings = { applySettings(it) },
         refreshBulb = { refreshBulb(it) },
         updateBulbInternal = { mac, update -> updateBulbInternal(mac, update) }
     )
@@ -89,9 +98,34 @@ class BulbRepository(
         saveAllBulbs = { saveAllBulbs(it) },
         updateBulbInternal = { mac, update -> updateBulbInternal(mac, update) }
     )
+    private val effectsEngine = EffectsEngine(
+        scope = repositoryScope,
+        bulbControl = bulbControl,
+        restoreScope = { macs -> restoreEffectScope(macs) }
+    )
+    // The control surface (per-mac ops, Room fan-out, multi-target apply, optimistic rollback) and
+    // Scene CRUD live beside the EffectsEngine; the repository delegates so its public API — and
+    // every test through it — stays exactly the same.
+    private val controlOperations = BulbControlOperations(
+        bulbs = _bulbs,
+        entities = { bulbs.value },
+        settings = _settings,
+        mutex = mutex,
+        bulbControl = bulbControl,
+        scope = repositoryScope,
+        updateBulb = { mac, update -> updateBulbInternal(mac, update) },
+        refreshBulb = { mac -> refreshBulb(mac) }
+    )
+    private val sceneManager = SceneManager(
+        updateSettings = { transform -> updateSettings(transform) },
+        applyParams = { macs, params -> controlOperations.applyParams(macs, params) }
+    )
 
     private val _isInitialized = MutableStateFlow(false)
     val isInitialized: StateFlow<Boolean> = _isInitialized.asStateFlow()
+
+    /** Backup/restore over the same persistence layer, so it can never miss a pending write. */
+    private val backupService: BackupService? = persistence?.let { BackupService(it) }
 
     suspend fun awaitInitialization() {
         _isInitialized.first { it }
@@ -112,7 +146,7 @@ class BulbRepository(
     }
 
     override val bulbs: StateFlow<List<WizBulb>> = combine(_bulbs, _settings) { actualBulbs, settings ->
-        val virtualBulbs = settings.groups.map { group -> buildVirtualGroupBulb(group, actualBulbs) }
+        val virtualBulbs = settings.rooms.map { room -> buildVirtualRoomBulb(room, actualBulbs) }
         actualBulbs + virtualBulbs
     }
         // Settings emissions that don't change the combined list (and no-op refresh cycles)
@@ -164,19 +198,20 @@ class BulbRepository(
     // BulbStateManager specific methods
     
     override suspend fun refreshBulb(mac: String): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return runCatchingCancellable("refreshBulbGroup") {
-                val group = _settings.value.groups.find { it.id == mac }
-                    ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Group $mac not found"))
-                // Unlike applyToGroupOrBulb, ALL members are refreshed (not just currently-online
-                // ones) — refresh is how an offline bulb is detected as having come back online.
+        if (WizBulb.isRoomId(mac)) {
+            return runCatchingCancellable("refreshBulbRoom") {
+                val room = _settings.value.rooms.find { it.id == mac }
+                    ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Room $mac not found"))
+                // Unlike applyToRoomOrBulb, ALL members are refreshed — including offline and
+                // hidden ones — since refresh is how an offline bulb is detected as having come
+                // back online and how a hidden bulb's Ajustes row stays truthful.
                 val results = coroutineScope {
-                    group.bulbMacs.map { memberMac ->
+                    room.bulbMacs.map { memberMac ->
                         async { refreshBulb(memberMac) }
                     }.awaitAll()
                 }
                 if (results.all { it.isFailure }) {
-                    Result.failure(WizError.BulbError("All bulbs in group failed to refresh"))
+                    Result.failure(WizError.BulbError("All bulbs in room failed to refresh"))
                 } else {
                     Result.success(Unit)
                 }
@@ -200,150 +235,64 @@ class BulbRepository(
         Result.success(Unit)
     }
     
-    override suspend fun toggleBulb(mac: String): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            val groupVirtualBulb = bulbs.value.find { it.mac == mac }
-                ?: return Result.failure(WizError.BulbError("Group bulb $mac not found"))
-            val targetState = !groupVirtualBulb.state
-            return applyToGroupOrBulb(mac, "toggle") { memberMac ->
-                val memberBulb = _bulbs.value.find { it.mac == memberMac }
-                    ?: return@applyToGroupOrBulb Result.failure(WizError.BulbError("Bulb $memberMac not found"))
-                if (targetState) turnOn(memberMac, memberBulb.dimming) else turnOff(memberMac)
-            }
-        }
-        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetState = !oldBulb.state
+    // ── Control ──────────────────────────────────────────────────────────────────────────────
+    // Per-mac operations, Room fan-out, multi-target control and the optimistic-update/rollback
+    // contract (spec story 21) live in [BulbControlOperations]; these delegates keep the
+    // repository's public API — and every test through it — unchanged.
 
-        return withOptimisticUpdate(mac, { it.copy(state = targetState) }) {
-            val result = if (oldBulb.state) bulbControl.turnOff(oldBulb.ip) else bulbControl.turnOn(oldBulb.ip, oldBulb.dimming)
-            if (result.isFailure) {
-                return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Toggle failed"))
-            }
-            scheduleResponsivePoll(mac)
-            Result.success(Unit)
-        }
-    }
+    override suspend fun toggleBulb(mac: String): Result<Unit> = controlOperations.toggleBulb(mac)
 
-    override suspend fun setBrightness(mac: String, dimming: Int): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set brightness") { memberMac -> setBrightness(memberMac, dimming) }
-        }
-        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+    override suspend fun setBrightness(mac: String, dimming: Int): Result<Unit> =
+        controlOperations.setBrightness(mac, dimming)
 
-        return withOptimisticUpdate(mac, { it.copy(dimming = dimming) }) {
-            val result = bulbControl.setBrightness(oldBulb.ip, dimming)
-            if (result.isFailure) {
-                return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Brightness failed"))
-            }
-            scheduleResponsivePoll(mac)
-            Result.success(Unit)
-        }
-    }
+    override suspend fun setTemperature(mac: String, temp: Int, dimming: Int?): Result<Unit> =
+        controlOperations.setTemperature(mac, temp, dimming)
 
-    override suspend fun setTemperature(mac: String, temp: Int, dimming: Int?): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set temperature") { memberMac -> setTemperature(memberMac, temp, dimming) }
-        }
-        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+    override suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int?): Result<Unit> =
+        controlOperations.setColor(mac, r, g, b, dimming)
 
-        return withOptimisticUpdate(mac, { it.copy(temp = temp, dimming = targetDimming) }) {
-            val result = bulbControl.setTemperature(oldBulb.ip, temp, targetDimming)
-            if (result.isFailure) {
-                return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Temperature failed"))
-            }
-            scheduleResponsivePoll(mac)
-            Result.success(Unit)
-        }
-    }
+    override suspend fun setScene(mac: String, sceneId: Int): Result<Unit> =
+        controlOperations.setScene(mac, sceneId)
 
-    override suspend fun setColor(mac: String, r: Int, g: Int, b: Int, dimming: Int?): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set color") { memberMac -> setColor(memberMac, r, g, b, dimming) }
-        }
-        val oldBulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-        val targetDimming = dimming ?: oldBulb.dimming
+    override suspend fun turnOn(mac: String, dimming: Int?): Result<Unit> =
+        controlOperations.turnOn(mac, dimming)
 
-        return withOptimisticUpdate(mac, { it.copy(r = r, g = g, b = b, dimming = targetDimming) }) {
-            val result = bulbControl.setColor(oldBulb.ip, r, g, b, targetDimming)
-            if (result.isFailure) {
-                return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Color failed"))
-            }
-            scheduleResponsivePoll(mac)
-            Result.success(Unit)
-        }
-    }
-
-    override suspend fun setScene(mac: String, sceneId: Int): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "set scene") { memberMac -> setScene(memberMac, sceneId) }
-        }
-        return runCatchingCancellable("setScene") {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val result = bulbControl.setScene(bulb.ip, sceneId)
-            if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(sceneId = sceneId) } }
-                scheduleResponsivePoll(mac)
-            }
-            result.map { Unit }
-        }
-    }
-
-    override suspend fun turnOn(mac: String, dimming: Int?): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "turn on") { memberMac -> turnOn(memberMac, dimming) }
-        }
-        return runCatchingCancellable("turnOn") {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val targetDimming = dimming ?: bulb.dimming
-            val result = bulbControl.turnOn(bulb.ip, targetDimming)
-            if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(state = true, dimming = targetDimming) } }
-                scheduleResponsivePoll(mac)
-            }
-            result.map { Unit }
-        }
-    }
-
-    override suspend fun turnOff(mac: String): Result<Unit> {
-        if (mac.startsWith(WizBulb.GROUP_MAC_PREFIX)) {
-            return applyToGroupOrBulb(mac, "turn off") { memberMac -> turnOff(memberMac) }
-        }
-        return runCatchingCancellable("turnOff") {
-            val bulb = mutex.withLock { _bulbs.value.find { it.mac == mac } } ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Bulb $mac not found"))
-            val result = bulbControl.turnOff(bulb.ip)
-            if (result.isSuccess) {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(state = false) } }
-                scheduleResponsivePoll(mac)
-            }
-            result.map { Unit }
-        }
-    }
+    override suspend fun turnOff(mac: String): Result<Unit> = controlOperations.turnOff(mac)
     
-    // BulbPersistence specific methods
+    // Persistence passthroughs (private: storage access is Koin-wired through `persistence`)
 
-    override suspend fun loadAllBulbs(): Result<List<WizBulb>> = crudOperations.loadAllBulbs()
+    private suspend fun loadAllBulbs(): Result<List<WizBulb>> = crudOperations.loadAllBulbs()
 
-    override suspend fun saveBulb(bulb: WizBulb): Result<Unit> = persistence?.saveBulb(bulb) ?: Result.success(Unit)
-    override suspend fun saveAllBulbs(bulbs: List<WizBulb>): Result<Unit> = persistence?.saveAllBulbs(bulbs) ?: Result.success(Unit)
+    private suspend fun saveAllBulbs(bulbs: List<WizBulb>): Result<Unit> = persistence?.saveAllBulbs(bulbs) ?: Result.success(Unit)
     
-    override suspend fun loadSettings(): Result<com.rtapps.bulbous.model.AppSettings> {
+    private suspend fun loadSettings(): Result<com.rtapps.bulbous.model.AppSettings> {
         val res = persistence?.loadSettings() ?: Result.success(com.rtapps.bulbous.model.AppSettings())
         if (res.isSuccess) {
             _settings.value = res.getOrThrow()
         }
         return res
     }
-    
-    override suspend fun saveSettings(settings: com.rtapps.bulbous.model.AppSettings): Result<Unit> {
-        _settings.value = settings
-        return persistence?.saveSettings(settings) ?: Result.success(Unit)
+
+    /**
+     * THE single settings write path: [transform] is applied to the latest committed settings
+     * while [mutex] is held, so a writer can never derive its result from a snapshot another
+     * writer has already superseded (and the persisted value can never land out of order).
+     * Callers that already hold the lock use [applySettings] directly.
+     */
+    override suspend fun updateSettings(
+        transform: (com.rtapps.bulbous.model.AppSettings) -> com.rtapps.bulbous.model.AppSettings
+    ): Result<Unit> = mutex.withLock { applySettings(transform(_settings.value)) }
+
+    /** Commits then persists [next] — caller must already hold [mutex]. */
+    private suspend fun applySettings(next: com.rtapps.bulbous.model.AppSettings): Result<Unit> {
+        _settings.value = next
+        return persistence?.saveSettings(next) ?: Result.success(Unit)
     }
 
     // Custom Repository methods
     
-    suspend fun discoverBulbs(forceRefresh: Boolean = false): Result<List<WizBulb>> =
-        discoveryCoordinator.discoverBulbs(forceRefresh)
+    suspend fun discoverBulbs(): Result<List<WizBulb>> =
+        discoveryCoordinator.discoverBulbs()
 
     suspend fun loadPersistedBulbs() {
         loadSettings()
@@ -351,6 +300,30 @@ class BulbRepository(
         _isInitialized.value = true
     }
     suspend fun saveBulbs(): Result<Unit> = saveAllBulbs(_bulbs.value)
+
+    /**
+     * Ajustes' "Export backup": everything persisted (bulbs + settings, i.e. homes, Rooms and
+     * captured Scenes) as one versioned JSON document — see [BackupService]/[BackupFile].
+     */
+    suspend fun exportBackup(): Result<String> = backupService?.export() ?: Result.failure(noPersistence())
+
+    /**
+     * Ajustes' "Import backup": validates and merges [text] into the persisted state and then
+     * keeps this repository's in-memory state in step with it. Validation runs before the first
+     * write, so a file that is rejected leaves storage and memory untouched.
+     * Caller must not hold [mutex] — this takes it.
+     */
+    suspend fun importBackup(text: String): Result<Unit> = mutex.withLock {
+        val service = backupService ?: return@withLock Result.failure(noPersistence())
+        service.restore(text).map { state ->
+            // Storage already holds the merged state (BackupService wrote it); committing it here
+            // under the same lock is what makes the running app show the restored setup.
+            _bulbs.value = state.bulbs
+            _settings.value = state.settings
+        }
+    }
+
+    private fun noPersistence() = WizError.StorageError("no persistence configured")
     
     suspend fun setAlias(mac: String, alias: String): Result<Unit> = updateBulb(mac) { 
         it.copy(alias = alias) 
@@ -370,135 +343,88 @@ class BulbRepository(
         repositoryScope.launch { protocolCore.resetRateLimiter() }
     }
 
-    // Per-mac debounce: rapid control actions (slider drags) previously stacked dozens of
-    // overlapping delayed refreshes; now at most one pending poll exists per bulb.
-    private val responsivePollLock = Mutex()
-    private val responsivePollJobs = mutableMapOf<String, Job>()
-
-    private fun scheduleResponsivePoll(mac: String) {
-        repositoryScope.launch {
-            responsivePollLock.withLock {
-                responsivePollJobs[mac]?.cancel()
-                responsivePollJobs[mac] = repositoryScope.launch {
-                    kotlinx.coroutines.delay(300)
-                    refreshBulb(mac)
-                }
-            }
-        }
-    }
-
-    /**
-     * Runs [block], rethrowing [kotlinx.coroutines.CancellationException] to preserve structured
-     * concurrency, and wrapping any other exception into a [Result.failure] via
-     * [CommonErrorHandler.handleUnknownError]. Collapses the repeated
-     * `catch (e: Exception) { if (e is CancellationException) throw e; ... }` scaffold that used
-     * to be copy-pasted at ~30 call sites.
-     */
-    private suspend inline fun <T> runCatchingCancellable(
-        operation: String,
-        block: () -> Result<T>
-    ): Result<T> {
-        return try {
-            block()
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", operation, e))
-        }
-    }
-
-    /**
-     * Generic group command fan-out. Replaces the 7 near-identical
-     * `if (isGroup) { resolve members -> coroutineScope { async }.awaitAll() -> aggregate }`
-     * blocks previously copy-pasted in toggleBulb/setBrightness/setTemperature/setColor/
-     * setScene/turnOn/turnOff.
-     *
-     * Resolves group members ONCE from current settings + bulb state (online physical bulbs
-     * only — a member that is itself a group is a data inconsistency; it's asserted+logged and
-     * skipped rather than recursed into, so a group can never fan out into another group).
-     *
-     * [action] is invoked once per member MAC, in parallel (`async`/`awaitAll`), and results are
-     * aggregated as: failure (with the first error) only if EVERY member failed; otherwise
-     * success — matching the exact "success if any bulb succeeded" semantics the 7 original
-     * call sites all shared.
-     */
-    private suspend fun applyToGroupOrBulb(
-        groupMac: String,
-        operationName: String,
-        action: suspend (memberMac: String) -> Result<Unit>
-    ): Result<Unit> = runCatchingCancellable("${operationName}Group") {
-        val group = _settings.value.groups.find { it.id == groupMac }
-            ?: return@runCatchingCancellable Result.failure(WizError.BulbError("Group $groupMac not found"))
-
-        val members = _bulbs.value.filter { it.mac in group.bulbMacs && it.isOnline }
-        val physicalMembers = members.filter { !it.isGroup }
-        if (physicalMembers.size != members.size) {
-            logger.w(
-                "BulbRepository",
-                "Group $groupMac contains a nested group member — skipping it, no recursion",
-                context = mapOf("group" to groupMac)
-            )
-        }
-        if (physicalMembers.isEmpty()) return@runCatchingCancellable Result.success(Unit)
-
-        val results = coroutineScope {
-            physicalMembers.map { bulb ->
-                async { action(bulb.mac) }
-            }.awaitAll()
-        }
-        if (results.all { it.isFailure }) {
-            Result.failure(WizError.BulbError("All bulbs in group failed to $operationName"))
-        } else {
-            Result.success(Unit)
-        }
-    }
-
-    /**
-     * Generic optimistic-update-with-rollback helper. Replaces the 5+ copy-pasted
-     * snapshot/apply/rollback scaffolds previously hand-rolled in toggleBulb/setBrightness/
-     * setTemperature/setColor/etc.
-     *
-     * Snapshot (read old bulb) and optimistic write happen under a SINGLE mutex acquisition —
-     * this closes the TOCTOU window the audit flagged, where a separate "read old" lock and a
-     * separate "apply optimistic" lock let another coroutine mutate the bulb in between. On
-     * [action] failure (or a thrown, non-cancellation exception), the snapshot is restored under
-     * one more single lock acquisition.
-     *
-     * [action] itself (the network call) is intentionally invoked OUTSIDE any lock — never hold
-     * the mutex around network I/O (preserves the 2026-05-03 fix).
-     */
-    private suspend fun <T> withOptimisticUpdate(
-        mac: String,
-        transform: (WizBulb) -> WizBulb,
-        action: suspend () -> Result<T>
-    ): Result<T> {
-        val snapshot = mutex.withLock {
-            val old = _bulbs.value.find { it.mac == mac } ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
-            updateBulbInternal(mac) { transform(old) }
-            old
-        }
-
-        return try {
-            val result = action()
-            if (result.isFailure) {
-                mutex.withLock { updateBulbInternal(mac) { snapshot } }
-            }
-            result
-        } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-            mutex.withLock { updateBulbInternal(mac) { snapshot } }
-            Result.failure(CommonErrorHandler.handleUnknownError("BulbRepository", "withOptimisticUpdate", e))
-        }
-    }
-
     suspend fun toggleAll(targetState: Boolean? = null): Result<Unit> = globalActionExecutor.toggleAll(targetState)
 
     suspend fun setGlobalBrightness(dimming: Int): Result<Unit> = globalActionExecutor.setGlobalBrightness(dimming)
 
     suspend fun setGlobalTemperature(temp: Int): Result<Unit> = globalActionExecutor.setGlobalTemperature(temp)
 
-    suspend fun setGlobalScene(sceneId: Int): Result<Unit> = globalActionExecutor.setGlobalScene(sceneId)
+    // ── Multi-target control (#11/#22) ───────────────────────────────────────────────────────
+    // A pushed Control screen acts on a scope of one or many MACs (Bulb, Room, multi-selection).
+    // The per-mac functions above are already Room-aware, so these wrappers stay thin; each target
+    // keeps its own optimistic update + rollback.
 
-    suspend fun setGlobalColor(r: Int, g: Int, b: Int): Result<Unit> = globalActionExecutor.setGlobalColor(r, g, b)
+    suspend fun toggleTargets(macs: List<String>): Result<Unit> = controlOperations.toggleTargets(macs)
+
+    suspend fun setTargetsBrightness(macs: List<String>, dimming: Int): Result<Unit> =
+        controlOperations.setTargetsBrightness(macs, dimming)
+
+    suspend fun setTargetsTemperature(macs: List<String>, temp: Int, dimming: Int? = null): Result<Unit> =
+        controlOperations.setTargetsTemperature(macs, temp, dimming)
+
+    suspend fun setTargetsColor(macs: List<String>, r: Int, g: Int, b: Int): Result<Unit> =
+        controlOperations.setTargetsColor(macs, r, g, b)
+
+    /** THE apply seam (light modes #10, stored Scenes #13) — see [BulbControlOperations.applyParams]. */
+    suspend fun applyParams(macs: List<String>, params: SceneParams): Result<Unit> =
+        controlOperations.applyParams(macs, params)
+
+    // ── Captured Scenes (#13) ────────────────────────────────────────────────────────────────
+    // Capture/rename/delete are settings writes; apply goes through the multi-target seam above.
+
+    suspend fun captureScene(scene: CapturedScene): Result<Unit> = sceneManager.captureScene(scene)
+
+    suspend fun applyScene(scene: CapturedScene): Result<Unit> = sceneManager.applyScene(scene)
+
+    suspend fun renameScene(sceneId: String, name: String): Result<Unit> =
+        sceneManager.renameScene(sceneId, name)
+
+    suspend fun deleteScene(sceneId: String): Result<Unit> = sceneManager.deleteScene(sceneId)
+
+    // ── Effects (#12) ────────────────────────────────────────────────────────────────────────
+    // The engine is a repository collaborator on purpose: it streams on the repository scope, so
+    // a running Effect survives navigation, and it dies with close() on app exit. The UI only
+    // starts/stops/adjusts.
+
+    /** The app-wide Effect currently streaming, or null while idle. */
+    val activeEffect: StateFlow<RunningEffect?> = effectsEngine.active
+
+    /** Starts [effect] for the [macs] scope (Bulb MACs, Room ids or both). */
+    fun startEffect(macs: List<String>, effect: Effect, speed: Float = EffectSpeed.DEFAULT): Result<Unit> =
+        effectsEngine.start(resolveEffectTargets(macs), macs, effect, speed)
+
+    /** Stops the running Effect and reconciles the scope's hardware to the stored state. */
+    fun stopEffect() = effectsEngine.stop()
+
+    /** Adjusts the running Effect's speed from the next frame on. */
+    fun setEffectSpeed(speed: Float) = effectsEngine.setSpeed(speed)
+
+    /**
+     * Physical, online Bulbs for an effects scope: a Room expands to its members and nested Rooms
+     * are never recursed into, like the Room command fan-out.
+     */
+    private fun resolveEffectTargets(macs: List<String>): List<WizBulb> {
+        val all = _bulbs.value
+        val rooms = _settings.value.rooms
+        return macs.distinct().flatMap { mac ->
+            if (WizBulb.isRoomId(mac)) {
+                val members = rooms.find { it.id == mac }?.bulbMacs ?: emptyList()
+                all.filter { it.mac in members && it.isOnline && !it.isRoom }
+            } else {
+                listOfNotNull(all.find { it.mac == mac && it.isOnline && !it.isRoom })
+            }
+        }.distinctBy { it.mac }
+    }
+
+    /**
+     * Reconciles a scope's hardware to its stored state after an Effect stops: frames never
+     * touched that state, so re-applying it is exactly "what the user last chose".
+     */
+    private suspend fun restoreEffectScope(macs: List<String>): Result<Unit> {
+        val entities = resolveEffectTargets(macs)
+        if (entities.isEmpty()) return Result.success(Unit)
+        return controlOperations.applyParams(macs, entities.aggregateBulb().toSceneParams())
+    }
 
     suspend fun discoverByMac(mac: String): Result<WizBulb> = discoveryCoordinator.discoverByMac(mac) { addBulb(it) }
 
@@ -562,35 +488,62 @@ class BulbRepository(
     }
 
     // ── Home Management ─────────────────────────────────────────────
-    // (moveBulbsFromHome/updateBulbHome/createGroup/deleteGroup delegate to homeGroupManager)
-
-    /**
-     * Update and persist app settings.
-     */
-    override suspend fun updateSettings(newSettings: com.rtapps.bulbous.model.AppSettings) {
-        saveSettings(newSettings)
-    }
+    // (moveBulbsFromHome/updateBulbHome/createRoom/renameRoom/assignBulbsToRoom/setBulbRoom/
+    // updateRoom/deleteRoom delegate to homeRoomManager)
 
     override suspend fun moveBulbsFromHome(fromHomeId: String, toHomeId: String): Result<Unit> =
-        homeGroupManager.moveBulbsFromHome(fromHomeId, toHomeId)
+        homeRoomManager.moveBulbsFromHome(fromHomeId, toHomeId)
 
     override suspend fun updateBulbHome(mac: String, homeId: String): Result<Unit> =
-        homeGroupManager.updateBulbHome(mac, homeId)
+        homeRoomManager.updateBulbHome(mac, homeId)
 
-    suspend fun createGroup(
+    suspend fun createRoom(
         name: String,
         bulbMacs: List<String>,
         iconType: BulbIconType = BulbIconType.CEILING
-    ): Result<Unit> = homeGroupManager.createGroup(name, bulbMacs, iconType)
+    ): Result<Unit> = homeRoomManager.createRoom(name, bulbMacs, iconType)
 
-    suspend fun deleteGroup(groupId: String): Result<Unit> = homeGroupManager.deleteGroup(groupId)
+    suspend fun renameRoom(roomId: String, name: String): Result<Unit> =
+        homeRoomManager.renameRoom(roomId, name)
+
+    /** Replaces [roomId]'s membership; a bulb belongs to exactly one Room, so it leaves any other. */
+    suspend fun assignBulbsToRoom(roomId: String, bulbMacs: List<String>): Result<Unit> =
+        homeRoomManager.assignBulbsToRoom(roomId, bulbMacs)
+
+    suspend fun deleteRoom(roomId: String): Result<Unit> = homeRoomManager.deleteRoom(roomId)
+
+    /** Renames, re-icons and re-members [roomId] in one settings write. */
+    suspend fun updateRoom(
+        roomId: String,
+        name: String,
+        iconType: BulbIconType,
+        bulbMacs: List<String>
+    ): Result<Unit> = homeRoomManager.updateRoom(roomId, name, iconType, bulbMacs)
+
+    /** Assigns [mac] to [roomId], or removes it from every Room when [roomId] is null. */
+    suspend fun setBulbRoom(mac: String, roomId: String?): Result<Unit> =
+        homeRoomManager.setBulbRoom(mac, roomId)
 
     /**
      * Cleans up repository resources and cancels background coroutines.
+     *
+     * Flushes first: control actions are persisted through a debounced writer, so without a
+     * synchronous flush here a quit inside that window would lose the user's last change.
+     * Idempotent — the desktop exit path and any teardown callback may both call it.
      */
-    override fun close() {
+    fun close() {
+        if (!isClosed.compareAndSet(false, true)) return
         logger.i("BulbRepository", "Closing repository and canceling scope")
         homeAutoSwitcher.stop()
+        effectsEngine.shutdown()
+        runBlocking {
+            // Push the current in-memory list into the persistence cache; persistence.close()
+            // (the storage adapter) writes it out synchronously. Skipped until the initial load
+            // has run so a never-loaded repository cannot overwrite a good store.
+            if (_isInitialized.value) {
+                saveAllBulbs(_bulbs.value)
+            }
+        }
         repositoryScope.cancel()
         persistence?.close()
         protocolCore.close()
@@ -605,5 +558,26 @@ class BulbRepository(
          * unaffected; it only makes a recurrence of the multi-repository bug loud in logs.
          */
         private val instanceCount = java.util.concurrent.atomic.AtomicInteger(0)
+    }
+}
+
+/**
+ * Runs [block], rethrowing [kotlinx.coroutines.CancellationException] to preserve structured
+ * concurrency, and wrapping any other exception into a [Result.failure] via
+ * [CommonErrorHandler.handleUnknownError]. Collapses the repeated
+ * `catch (e: Exception) { if (e is CancellationException) throw e; ... }` scaffold that used
+ * to be copy-pasted at ~30 call sites. Top-level (not private) so the repository's collaborators
+ * ([BulbControlOperations]) share the exact same error semantics.
+ */
+internal suspend inline fun <T> runCatchingCancellable(
+    operation: String,
+    source: String = "BulbRepository",
+    block: () -> Result<T>
+): Result<T> {
+    return try {
+        block()
+    } catch (e: Exception) {
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        Result.failure(CommonErrorHandler.handleUnknownError(source, operation, e))
     }
 }

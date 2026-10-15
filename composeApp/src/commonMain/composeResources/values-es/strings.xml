@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Controlador WiZ</string>
+    <string name="app_name">Bulbous</string>
     
     <!-- General -->
     <string name="discover">Descubrir</string>
@@ -86,12 +86,17 @@
     <string name="more_colors">Más colores</string>
 
     <!-- Control screen -->
-    <string name="modes">Modos</string>
-    <string name="minimal_energy_mode">Modo de energía mínima</string>
+    <string name="modes">Modos de luz</string>
     <string name="dim_to_warm">Atenuar a Cálido</string>
-    <string name="dim_to_warm_short_description">Luz más cálida con menos brillo</string>
     <string name="bulb_offline_warning_title">Bombilla sin conexión</string>
     <string name="bulb_offline_warning_message">Esta bombilla no está accesible en la red actual.</string>
+    <string name="light_mode_warm_white">Blanco cálido</string>
+    <string name="light_mode_daylight">Luz de día</string>
+    <string name="light_mode_relax">Relax</string>
+    <string name="light_mode_focus">Concentración</string>
+    <string name="capture_scene_hint">Guardar la configuración actual como escena</string>
+    <string name="scene_saved">Escena guardada</string>
+    <string name="selected_lights">%1$d luces</string>
     <string name="more_options">Más opciones</string>
     <string name="pick_a_color">Elige un color</string>
     <string name="rgb_values">RGB (%1$d, %2$d, %3$d)</string>
@@ -101,7 +106,6 @@
     <string name="save">Guardar</string>
     <string name="cancel">Cancelar</string>
     <string name="close">Cerrar</string>
-    <string name="reset">Restablecer</string>
 
     <!-- Dialogs -->
     <string name="rename_bulb">Renombrar bombilla</string>
@@ -112,9 +116,9 @@
     <string name="no_bulbs_found_description">Asegúrate de estar en la misma red y de que "Permitir comunicación local" esté activado en la app WiZ.</string>
     <string name="discovering_bulbs">Descubriendo bombillas…</string>
     <string name="scanning_network">Escaneando tu red local</string>
-    <string name="discovery_failed">Error en el descubrimiento: %s</string>
-    <string name="rescan_failed">Error en el nuevos análisis: %s</string>
-    <string name="toggle_failed">Error al alternar: %s</string>
+    <string name="discovery_failed">Error en el descubrimiento: %1$s</string>
+    <string name="rescan_failed">Error en el nuevos análisis: %1$s</string>
+    <string name="toggle_failed">Error al alternar: %1$s</string>
 
     <!-- Settings -->
     <string name="appearance">Apariencia</string>
@@ -128,9 +132,29 @@
     <string name="haptic_feedback">Retroalimentación háptica</string>
     <string name="haptic_feedback_description">Vibración táctil en ajustes de controles deslizantes y pulsaciones de botones</string>
     <string name="app_version">Versión de la aplicación</string>
-    <string name="reset_settings">Restablecer ajustes</string>
-    <string name="reset_settings_description">Restaurar todos los ajustes por defecto</string>
-    <string name="reset_settings_confirm">¿Estás seguro de que quieres restablecer todos los ajustes por defecto?</string>
+    <string name="settings_language">Idioma</string>
+    <string name="language_system">Sistema</string>
+    <string name="language_english">English</string>
+    <string name="language_spanish">Español</string>
+    <string name="hidden_bulbs">Bombillas ocultas</string>
+    <string name="hidden_bulbs_description">Las bombillas ocultas no aparecen en ninguna lista (Luces, sus habitaciones ni las superficies del sistema) hasta que las vuelvas a mostrar.</string>
+    <string name="no_hidden_bulbs">No hay bombillas ocultas en este hogar</string>
+    <string name="local_communication">Comunicación local</string>
+    <string name="local_communication_description">Bulbous controla tus bombillas directamente por tu red local, sin ninguna cuenta en la nube. Las bombillas WiZ solo aceptan esas órdenes mientras la comunicación local esté permitida.</string>
+    <string name="local_communication_steps">En la aplicación oficial de WiZ:\n1. Abre Ajustes y entra en Seguridad.\n2. Abre Configuración de comunicación local.\n3. Activa Permitir local.\n4. Mantén este dispositivo en la misma red Wi-Fi que las bombillas.</string>
+    <string name="local_communication_note">Si las bombillas dejaron de responder tras actualizar el firmware o cambiar de router, casi siempre basta con volver a activar este interruptor.</string>
+    <string name="logs">Registros</string>
+    <string name="export">Exportar</string>
+    <string name="export_logs_description">Guarda los registros de la aplicación en un archivo para adjuntarlo a un informe de errores.</string>
+
+    <!-- Backup (ticket #17): versioned JSON file, restored by merging into the current setup. -->
+    <string name="backup">Copia de seguridad</string>
+    <string name="backup_description">Guarda todo lo que conoce la aplicación — bombillas, hogares, habitaciones, escenas y ajustes — en un archivo JSON que conservas tú. Sin nube y sin cuenta.</string>
+    <string name="backup_export">Exportar copia</string>
+    <string name="backup_export_description">Escribe la configuración actual en el archivo que elijas.</string>
+    <string name="backup_import">Importar copia</string>
+    <string name="backup_import_description">Restaura un archivo de copia, combinándolo con la configuración actual. Las bombillas y habitaciones existentes se conservan.</string>
+    <string name="backup_import_action">Importar</string>
     
     <!-- Signal strength -->
     <string name="signal_excellent">Excelente</string>
@@ -144,8 +168,6 @@
     
     <!-- Networking -->
     <string name="networking">Redes</string>
-    <string name="mesh_networking">Red de Malla (Mesh)</string>
-    <string name="mesh_networking_description">Activa la agrupación automática de bombillas y comandos grupales. No recomendado para redes domésticas estándar.</string>
 
     <!-- Setup Screen -->
     <string name="setup">Configurar</string>
@@ -173,16 +195,17 @@
     <string name="save_order">Guardar orden</string>
     <string name="tab_manage">Gestionar</string>
     <string name="tab_add_bulbs">Añadir bombillas</string>
-    <string name="bulbs_found_count">Se encontraron %s bombillas</string>
-    <string name="error_flash_bulb_failed">Error al hacer parpadear la bombilla: %s</string>
+    <string name="bulbs_found_count">Se encontraron %1$s bombillas</string>
+    <string name="error_flash_bulb_failed">Error al hacer parpadear la bombilla: %1$s</string>
     <string name="show_debug_details">Mostrar detalles</string>
 
-    <!-- Floating pill navigation -->
+    <!-- Shell navigation -->
     <string name="nav_lights">Luces</string>
-    <string name="nav_manage">Gestionar</string>
     <string name="nav_settings">Ajustes</string>
+    <string name="quick_actions">Acciones rápidas</string>
+    <string name="saved_actions">Guardadas</string>
 
-    <!-- Management - Homes & Groups -->
+    <!-- Management - Homes & Rooms -->
     <string name="active_home">Hogar activo</string>
     <string name="homes">Hogares</string>
     <string name="new_home">Nuevo hogar</string>
@@ -190,7 +213,7 @@
     <string name="home_name_label">Nombre del hogar</string>
     <string name="rename_home">Renombrar hogar</string>
     <string name="delete_home">Eliminar hogar</string>
-    <string name="delete_home_confirm">¿Eliminar \"%1$s\"? %2$s</string>
+    <string name="delete_home_confirm">¿Eliminar "%1$s"? %2$s</string>
     <string name="create_home">Crear hogar</string>
     <string name="home_active_status">Activo</string>
     <string name="move_to_home">Mover a hogar</string>
@@ -198,13 +221,33 @@
     <string name="no_other_homes">No hay otros hogares disponibles. Crea un nuevo hogar primero.</string>
     <string name="select_home_hint">Selecciona un hogar:</string>
 
-    <!-- Management - Groups -->
-    <string name="groups">Grupos</string>
-    <string name="new_group">Nuevo grupo</string>
-    <string name="group_name_label">Nombre del grupo</string>
-    <string name="group_bulb_count">%1$d bombilla(s)</string>
-    <string name="no_groups_found">Aún no se han creado grupos en este hogar.</string>
-    <string name="delete_group">Eliminar grupo</string>
+    <!-- Management - Rooms -->
+    <string name="rooms">Salas</string>
+    <string name="new_room">Nueva sala</string>
+    <string name="room_name_label">Nombre de la sala</string>
+    <string name="room_bulb_count">%1$d bombilla(s)</string>
+    <string name="no_rooms_found">Aún no se han creado salas en este hogar.</string>
+    <string name="delete_room">Eliminar sala</string>
+    <string name="delete_room_confirm">¿Eliminar "%1$s"? Sus bombillas se quedan en tu hogar.</string>
+    <string name="rename_room">Renombrar sala</string>
+    <string name="assign_room">Asignar sala</string>
+    <string name="assign_room_title">Asignar "%1$s"</string>
+    <string name="no_room">Sin sala</string>
+    <string name="room_single_hint">Una bombilla pertenece a una sola sala; asignarla aquí la quita de la actual.</string>
+    <string name="move_up">Subir</string>
+    <string name="move_down">Bajar</string>
+    <string name="invalid_ip">Introduce una dirección IP válida</string>
+
+    <!-- Captured Scenes -->
+    <string name="scenes">Escenas</string>
+    <string name="no_scenes">Aún no se han capturado escenas.</string>
+    <string name="scene_name_label">Nombre de la escena</string>
+    <string name="save_scene">Guardar escena</string>
+    <string name="rename_scene">Renombrar escena</string>
+    <string name="delete_scene">Eliminar escena</string>
+    <string name="delete_scene_confirm">¿Eliminar "%1$s"?</string>
+    <string name="scene_scope_missing">Sin luces</string>
+    <string name="scene_scope_more">%1$s +%2$d</string>
 
     <!-- Bulbs Management -->
     <string name="all_bulbs">Todas las bombillas</string>
@@ -215,8 +258,12 @@
     <string name="manage_bulbs">Gestionar bombillas</string>
     <string name="manage_lights_hint">Gestiona tus luces WiZ</string>
     <string name="manage_title">Gestionar</string>
-    <string name="move_bulb_title">Mover \"%1$s\"</string>
-    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a \"%2$s\".</string>
+    <!-- Multi-selection (Luces bulk bar) -->
+    <string name="select">Seleccionar</string>
+    <string name="exit_selection">Salir de la selección</string>
+    <string name="control">Control</string>
+    <string name="move_bulb_title">Mover "%1$s"</string>
+    <string name="move_bulbs_hint">%1$d bombilla(s) se moverá(n) a "%2$s"</string>
     <string name="no_bulbs_added">Aún no se han añadido bombillas.</string>
     <string name="no_bulbs_in_home">No hay bombillas disponibles en este hogar.</string>
     <string name="rename_bulb_description">Introduce un nuevo nombre para esta bombilla.</string>
@@ -235,22 +282,38 @@
     <string name="searching">Buscando…</string>
     <string name="searching_nearby">Buscando dispositivos WiZ cerca</string>
     <string name="initializing">Inicializando…</string>
-    <string name="scanning_with_ip">Escaneando: %s</string>
+    <string name="scanning_with_ip">Escaneando: %1$s</string>
     <string name="unknown">Desconocido</string>
 
     <!-- Deep Scan -->
     <string name="deep_scan_starting">Iniciando análisis profundo...</string>
 
     <!-- Errors -->
-    <string name="error_add_bulb_failed">Error al añadir bombilla: %s</string>
-    <string name="error_add_bulb_ip_failed">Error al añadir bombilla por IP: %s</string>
-    <string name="error_brightness_update">Error al actualizar el brillo: %s</string>
-    <string name="error_deep_scan_failed">Error en análisis profundo: %s</string>
-    <string name="error_global_brightness_update">Error al actualizar brillo global: %s</string>
-    <string name="error_global_temperature_update">Error al actualizar temperatura global: %s</string>
-    <string name="error_remove_bulb_failed">Error al eliminar bombilla: %s</string>
-    <string name="error_setup_discovery_failed">Error en descubrimiento de configuración: %s</string>
-    <string name="error_temperature_update">Error al actualizar la temperatura: %s</string>
+    <string name="error_add_bulb_failed">Error al añadir bombilla: %1$s</string>
+    <string name="error_add_bulb_ip_failed">Error al añadir bombilla por IP: %1$s</string>
+    <string name="error_brightness_update">Error al actualizar el brillo: %1$s</string>
+    <string name="error_deep_scan_failed">Error en análisis profundo: %1$s</string>
+    <string name="error_backup_export">No se pudo exportar la copia: %1$s</string>
+    <string name="error_logs_export">No se pudieron exportar los registros: %1$s</string>
+    <string name="error_create_room">No se pudo crear la sala: %1$s</string>
+    <string name="error_update_room">No se pudo actualizar la sala: %1$s</string>
+    <string name="error_set_bulb_room">No se pudo asignar la sala: %1$s</string>
+    <string name="error_delete_room">No se pudo eliminar la sala: %1$s</string>
+    <string name="error_backup_import">No se pudo restaurar la copia: %1$s</string>
+    <string name="error_global_brightness_update">Error al actualizar brillo global: %1$s</string>
+    <string name="error_global_temperature_update">Error al actualizar temperatura global: %1$s</string>
+    <string name="error_remove_bulb_failed">Error al eliminar bombilla: %1$s</string>
+    <string name="error_toggle_failed">No se pudo cambiar la luz: %1$s</string>
+    <string name="error_light_mode">No se pudo aplicar el modo de luz: %1$s</string>
+    <string name="error_color_update">Error al actualizar el color: %1$s</string>
+    <string name="error_capture_scene">No se pudo guardar la escena</string>
+    <string name="error_apply_scene">No se pudo aplicar la escena: %1$s</string>
+    <string name="error_rename_scene">No se pudo renombrar la escena: %1$s</string>
+    <string name="error_delete_scene">No se pudo eliminar la escena: %1$s</string>
+    <string name="error_rename_bulb">No se pudo renombrar la bombilla: %1$s</string>
+    <string name="error_update_bulb">No se pudo actualizar la bombilla: %1$s</string>
+    <string name="error_setup_discovery_failed">Error en descubrimiento de configuración: %1$s</string>
+    <string name="error_temperature_update">Error al actualizar la temperatura: %1$s</string>
 
     <!-- Dim to Warm -->
     <string name="dim_to_warm_description">La temperatura se ajusta automáticamente con el brillo. El control manual de temperatura está deshabilitado.</string>
@@ -271,13 +334,33 @@
     <string name="wifi_ssid_label">Nombre Wi-Fi / SSID (Opcional)</string>
     <string name="wifi_ssid_placeholder">Red del hogar</string>
     <string name="wifi_bssid_label">BSSID Wi-Fi (Opcional)</string>
+    <string name="use_current_ssid">Usar el nombre de la red actual</string>
+    <string name="use_current_bssid">Usar la dirección del router actual</string>
+    <string name="color_swatch_label">Color %1$s</string>
     <string name="wifi_bssid_placeholder">00:00:00:00:00:00</string>
     <string name="wifi_auto_switch_hint">La app cambiará a este hogar cuando se detecte esta Wi-Fi.</string>
 
     <!-- Tray & System -->
-    <string name="tray_tooltip_format">%1$s — %2$d bombillas encontradas</string>
-    <string name="tray_bulb_status_on">%1$s — %2$d%%</string>
-    <string name="tray_bulb_status_off">%1$s — Apagada</string>
+    <string name="tray_tooltip_format">%1$s — %2$d bombillas y salas</string>
+    <string name="tray_bulb_status_on">%1$s - Encendida, %2$s</string>
+    <string name="tray_bulb_status_off">%1$s - Apagada</string>
     <string name="show_window">Mostrar ventana</string>
     <string name="exit">Salir</string>
+
+    <!-- Effects -->
+    <string name="effects">Efectos</string>
+    <string name="effect_breathing">Respirar</string>
+    <string name="effect_color_cycle">Ciclo de color</string>
+    <string name="effect_pulse">Pulso</string>
+    <string name="effect_speed">Velocidad</string>
+    <string name="effect_stop">Detener</string>
+    <string name="error_effect_start">No se pudo iniciar el efecto: %1$s</string>
+
+    <!-- Color wheel accessibility (spec story 46) -->
+    <string name="color_wheel_label">Rueda de color</string>
+    <string name="color_wheel_value">Matiz %1$d grados, saturación %2$d por ciento</string>
+    <string name="color_wheel_hue_up">Aumentar el matiz</string>
+    <string name="color_wheel_hue_down">Reducir el matiz</string>
+    <string name="color_wheel_saturation_up">Aumentar la saturación</string>
+    <string name="color_wheel_saturation_down">Reducir la saturación</string>
 </resources>

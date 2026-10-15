@@ -1,16 +1,19 @@
 package com.rtapps.bulbous.repository
 
-import com.rtapps.bulbous.model.BulbGroup
+import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
 
 /**
- * Pure aggregation of a [BulbGroup]'s member bulbs into the single virtual [WizBulb] the UI
+ * Pure aggregation of a [Room]'s member bulbs into the single virtual [WizBulb] the UI
  * treats as one entity (state = any member on, dimming/temp/rssi = average across members,
  * color = first RGB-capable member, etc.) — extracted out of [BulbRepository]'s `bulbs` derived
  * `StateFlow` since it has no dependency on repository state beyond the two lists passed in.
+ *
+ * Hidden members are excluded, like in the Room command fan-out: a hidden bulb must not leak its
+ * state into a Room card (story 13, "never appear in any surface").
  */
-fun buildVirtualGroupBulb(group: BulbGroup, actualBulbs: List<WizBulb>): WizBulb {
-    val members = actualBulbs.filter { it.mac in group.bulbMacs }
+fun buildVirtualRoomBulb(room: Room, actualBulbs: List<WizBulb>): WizBulb {
+    val members = actualBulbs.filter { it.mac in room.bulbMacs && !it.isHidden }
     val isAnyOnline = members.any { it.isOnline }
     val isAnyOn = members.any { it.state }
 
@@ -34,7 +37,7 @@ fun buildVirtualGroupBulb(group: BulbGroup, actualBulbs: List<WizBulb>): WizBulb
 
     return WizBulb(
         ip = "",
-        mac = group.id,
+        mac = room.id,
         state = isAnyOn,
         dimming = avgDimming,
         sceneId = members.firstOrNull { it.sceneId != 0 }?.sceneId ?: 0,
@@ -44,11 +47,11 @@ fun buildVirtualGroupBulb(group: BulbGroup, actualBulbs: List<WizBulb>): WizBulb
         b = rgbBulb?.b,
         rssi = if (members.isNotEmpty()) members.map { it.rssi }.average().toInt().coerceIn(-100, 0) else -60,
         speed = members.firstOrNull { it.speed != null }?.speed,
-        alias = group.name,
-        homeId = group.homeId,
+        alias = room.name,
+        homeId = room.homeId,
         hasRgb = supportsRgb,
         hasTemp = supportsTemp,
-        iconType = group.iconType,
+        iconType = room.iconType,
         isOnline = isAnyOnline
     )
 }

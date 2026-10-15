@@ -135,9 +135,11 @@ interface BulbStateManager {
     suspend fun turnOff(mac: String): Result<Unit>
 
     /**
-     * Update app-wide settings.
+     * Update app-wide settings: [transform] runs against the latest committed settings under the
+     * repository's lock, so concurrent writers cannot drop each other's edits. This is the ONLY
+     * settings write path — never read `settings.value` and write an absolute snapshot back.
      */
-    suspend fun updateSettings(newSettings: com.rtapps.bulbous.model.AppSettings)
+    suspend fun updateSettings(transform: (com.rtapps.bulbous.model.AppSettings) -> com.rtapps.bulbous.model.AppSettings): Result<Unit>
 
     /**
      * Move a bulb to a different home.

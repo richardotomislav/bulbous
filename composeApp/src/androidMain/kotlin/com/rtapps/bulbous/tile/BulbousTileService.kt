@@ -5,7 +5,7 @@ import android.os.Build
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import com.rtapps.bulbous.R
-import com.rtapps.bulbous.model.groups
+import com.rtapps.bulbous.model.rooms
 import com.rtapps.bulbous.model.physical
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
@@ -20,9 +20,14 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
 /**
- * Quick Settings TileService for toggling ALL WiZ bulbs.
- * Appears in the notification shade as a quick toggle tile.
- * When tapped, toggles ALL discovered bulbs on/off.
+ * Quick Settings tile for the active home's bulbs and rooms.
+ *
+ * Tapping the tile toggles the single visible entity directly, opens a picker dialog when there
+ * are several (all bulbs, each room, each bulb), and re-discovers when there are none. The status
+ * line and the accessibility label come from the same physical-bulb summary (see [describeStatus]).
+ *
+ * Everything it shows or toggles comes from [BulbActionsFacade]; the repository is only consulted
+ * for initialization state and the empty-state re-discovery.
  *
  * API Level: 24+ (TileService)
  */
@@ -71,7 +76,7 @@ class BulbousTileService : TileService(), KoinComponent {
 
             val allEntities = withContext(Dispatchers.IO) { facade.visibleEntitiesNow() }
 
-            val groups = allEntities.groups()
+            val rooms = allEntities.rooms()
             val physicalBulbs = allEntities.physical()
 
             if (isLocked) {
@@ -83,17 +88,17 @@ class BulbousTileService : TileService(), KoinComponent {
                 return@launch
             }
 
-            val totalControllableEntities = groups.size + physicalBulbs.size
+            val totalControllableEntities = rooms.size + physicalBulbs.size
             if (totalControllableEntities == 1) {
                 // Only 1 entity exists: toggle it directly without showing dialog
-                val singleEntity = groups.firstOrNull() ?: physicalBulbs.first()
+                val singleEntity = rooms.firstOrNull() ?: physicalBulbs.first()
                 withContext(Dispatchers.IO) {
                     facade.toggleEntity(singleEntity.mac)
                 }
                 refreshTileState()
             } else if (totalControllableEntities > 1) {
                 // Multiple entities: show dialog
-                showControlDialog(groups, physicalBulbs)
+                showControlDialog(rooms, physicalBulbs)
             } else {
                 // No entities: try to discover
                 withContext(Dispatchers.IO) {
@@ -104,7 +109,7 @@ class BulbousTileService : TileService(), KoinComponent {
         }
     }
 
-    private fun showControlDialog(groups: List<com.rtapps.bulbous.model.WizBulb>, bulbs: List<com.rtapps.bulbous.model.WizBulb>) {
+    private fun showControlDialog(rooms: List<com.rtapps.bulbous.model.WizBulb>, bulbs: List<com.rtapps.bulbous.model.WizBulb>) {
         val builder = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
         builder.setTitle(getString(R.string.tile_dialog_title))
 
@@ -116,17 +121,17 @@ class BulbousTileService : TileService(), KoinComponent {
         items.add(getString(if (allOn) R.string.tile_dialog_all_bulbs_on else R.string.tile_dialog_all_bulbs_off))
         actions.add { facade.toggleAllVisible() }
 
-        // Groups
-        for (group in groups) {
-            val stateLabel = getString(if (group.state) R.string.state_on else R.string.state_off)
-            items.add(getString(R.string.tile_dialog_group_item, group.alias, stateLabel))
-            actions.add { facade.toggleEntity(group.mac) }
+        // Rooms
+        for (room in rooms) {
+            val stateLabel = getString(if (room.state) R.string.state_on else R.string.state_off)
+            items.add(getString(R.string.tile_dialog_room_item, room.displayName, stateLabel))
+            actions.add { facade.toggleEntity(room.mac) }
         }
 
         // Individual Bulbs
         for (bulb in bulbs) {
             val stateLabel = getString(if (bulb.state) R.string.state_on else R.string.state_off)
-            items.add(getString(R.string.tile_dialog_bulb_item, bulb.alias, stateLabel))
+            items.add(getString(R.string.tile_dialog_bulb_item, bulb.displayName, stateLabel))
             actions.add { facade.toggleEntity(bulb.mac) }
         }
 
@@ -156,9 +161,26 @@ class BulbousTileService : TileService(), KoinComponent {
 
     private fun updateTileWithFailure(message: String) {
         val tile = qsTile ?: return
+        tile.describeStatus(message)
+        tile.updateTile()
+    }
+
+    /**
+     * Publishes a status line as the API 29+ subtitle plus the accessibility label/state, so
+     * TalkBack announces the same status the shade shows instead of only the generic label.
+     *
+     * The content description and the state description are separate fields of the same
+     * accessibility node and are both announced, so the status goes in exactly one of them:
+     * [Tile.getStateDescription] where it exists (API 30+), the content description below that.
+     */
+    private fun Tile.describeStatus(status: String) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = message
-            tile.updateTile()
+            subtitle = status
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            stateDescription = status
+        } else {
+            contentDescription = "${getString(R.string.tile_label)}: $status"
         }
     }
 
@@ -178,9 +200,7 @@ class BulbousTileService : TileService(), KoinComponent {
         if (!repository.isInitialized.value) {
             tile.label = getString(R.string.tile_label)
             tile.state = Tile.STATE_INACTIVE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = getString(R.string.tile_loading)
-            }
+            tile.describeStatus(getString(R.string.tile_loading))
             tile.updateTile()
             return
         }
@@ -191,23 +211,21 @@ class BulbousTileService : TileService(), KoinComponent {
 
         if (physicalBulbs.isEmpty()) {
             tile.state = Tile.STATE_INACTIVE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = getString(R.string.no_bulbs_discovered)
-            }
+            tile.describeStatus(getString(R.string.no_bulbs_discovered))
         } else {
             val onCount = physicalBulbs.count { it.state }
             val totalCount = physicalBulbs.size
             
             // If any bulb is on, the tile is considered active
             tile.state = if (onCount > 0) Tile.STATE_ACTIVE else Tile.STATE_INACTIVE
-            
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                tile.subtitle = when {
+
+            tile.describeStatus(
+                when {
                     onCount == totalCount -> getString(R.string.tile_all_on)
                     onCount == 0 -> getString(R.string.tile_all_off)
                     else -> getString(R.string.bulbs_on_off, onCount, totalCount)
                 }
-            }
+            )
         }
         tile.updateTile()
     }

@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * Represents a "Home" location that organizes bulbs.
- * Each home groups bulbs that belong to the same physical location / Wi-Fi network.
+ * Each home rooms bulbs that belong to the same physical location / Wi-Fi network.
  *
  * @param id Unique identifier for the home.
  * @param name Human-readable name (e.g., "Main House", "Summer House").

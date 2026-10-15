@@ -12,4 +12,7 @@ object Spacing {
     val LG: Dp = 24.dp
     val XL: Dp = 32.dp
     val XXL: Dp = 48.dp
+
+    /** Tonal elevation of the app's raised surfaces (bulk selection bar, power orb). */
+    val RaisedElevation: Dp = 6.dp
 }

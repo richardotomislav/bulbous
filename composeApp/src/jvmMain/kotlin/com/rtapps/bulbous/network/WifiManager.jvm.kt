@@ -1,5 +1,6 @@
 package com.rtapps.bulbous.network
 
+import com.rtapps.bulbous.util.AppLogger
 import java.io.BufferedReader
 import java.io.InputStreamReader
 
@@ -8,6 +9,7 @@ import java.io.InputStreamReader
  * Primarily supports Windows via 'netsh wlan show interfaces'.
  */
 actual class WifiManager {
+    private val logger = AppLogger("WifiManager")
     actual fun getCurrentBSSID(): String? {
         val os = System.getProperty("os.name").lowercase()
         return when {
@@ -64,6 +66,8 @@ actual class WifiManager {
             val reader = BufferedReader(InputStreamReader(process.inputStream))
             reader.readText()
         } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.w("WifiManager", "netsh probe failed: ${e.message}")
             null
         }
     }

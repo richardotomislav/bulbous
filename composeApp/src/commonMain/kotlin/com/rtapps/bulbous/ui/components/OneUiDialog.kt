@@ -62,6 +62,30 @@ fun OneUiDialog(
     dismissButton: (@Composable () -> Unit)? = null,
     isGlassmorphismEnabled: Boolean = true
 ) {
+    // Every dialog in the app funnels through here, and every OneUiDialog goes through the
+    // single host (DialogHost.kt) — so two dialog requests can never be composed at once,
+    // whatever the call sites do.
+    HostedDialog {
+        OneUiDialogSurface(
+            onDismissRequest = onDismissRequest,
+            title = title,
+            content = content,
+            confirmButton = confirmButton,
+            dismissButton = dismissButton,
+            isGlassmorphismEnabled = isGlassmorphismEnabled
+        )
+    }
+}
+
+@Composable
+private fun OneUiDialogSurface(
+    onDismissRequest: () -> Unit,
+    title: String,
+    content: @Composable () -> Unit,
+    confirmButton: @Composable () -> Unit,
+    dismissButton: (@Composable () -> Unit)?,
+    isGlassmorphismEnabled: Boolean
+) {
     Dialog(onDismissRequest = onDismissRequest) {
         val isDark = isSystemInDarkTheme()
         val hazeState = LocalHazeState.current

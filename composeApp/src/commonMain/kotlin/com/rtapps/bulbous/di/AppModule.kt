@@ -6,7 +6,6 @@ import com.rtapps.bulbous.protocol.core.WizBulbControl
 import com.rtapps.bulbous.protocol.core.WizDiscovery
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
-import com.rtapps.bulbous.repository.core.BulbPersistence
 import com.rtapps.bulbous.repository.core.BulbStorage
 import com.rtapps.bulbous.repository.core.BulbStoragePersistenceAdapter
 import com.rtapps.bulbous.util.AppLogger
@@ -35,12 +34,10 @@ val appModule = module {
             persistence = get<BulbStoragePersistenceAdapter>()
         )
     }
-    // ThemeViewModel shares the same persistence as the repository (no second cache/writer).
-    single<BulbPersistence> { get<BulbRepository>() }
 
     single { BulbActionsFacade(get<BulbRepository>()) }
 
-    factoryOf(::BulbViewModel)
+    factory { BulbViewModel(get(), get()) }
     factoryOf(::ThemeViewModel)
 }
 

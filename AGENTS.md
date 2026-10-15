@@ -26,7 +26,7 @@
 ### 1.2 Core Features
 
 - **Multi-bulb support** — discover and control N bulbs simultaneously, keyed by MAC.
-- **Homes and groups** — bulbs belong to homes (auto-switched by Wi-Fi network via `HomeAutoSwitcher`); groups are virtual bulbs that fan commands out to members in parallel.
+- **Homes and Rooms** — bulbs belong to homes (auto-switched by Wi-Fi network via `HomeAutoSwitcher`); Rooms are virtual bulbs that fan commands out to members in parallel.
 - **Shared logic** — WiZ protocol, discovery, state management, and all screens live in `commonMain`.
 - **Android integrations** — Quick Settings `TileService`, `ControlsProviderService`, Glance `AppWidget`.
 - **Windows integration** — Compose Desktop `Tray` with per-bulb toggle menu items; window hides to tray on close.
@@ -42,14 +42,22 @@ Two Gradle modules: `:composeApp` (the KMP app) and `:baselineprofile` (androidx
 
 | Component | Version |
 |-----------|---------|
-| Kotlin | 2.3.21 |
-| AGP | 8.9.1 |
-| kotlinx-coroutines | 1.10.2 (+ `-jdk9` for Controls `Flow.asPublisher`) |
+| Kotlin | 2.4.21 |
+| AGP | 8.13.2 |
+| Gradle (wrapper) | 9.5.1 |
+| Compose Multiplatform | 1.11.1 |
+| material3 (M3 Expressive) | 1.11.0-alpha07 |
+| AndroidX lifecycle (JetBrains) | 2.10.0 |
+| kotlinx-coroutines | 1.11.0 (+ `-jdk9` for Controls `Flow.asPublisher`) |
 | kotlinx-serialization-json | 1.11.0 |
-| Koin (DI) | 4.1.1 |
-| Glance (widgets) | 1.1.1 |
-| haze + haze-materials (backdrop blur) | 1.7.2 |
+| Koin (DI) | 4.2.2 |
+| Glance (widgets) | 1.2.0 |
+| haze (backdrop blur) | 1.7.2 |
 | Android SDK | min 26 / target 36 / compile 36 |
+
+Ceilings (upgraded 2026-10-14, ticket #3): the 2026 Compose family (CMP 1.12+/material3 1.5+/lifecycle 2.11/haze 2) declares `minAndroidGradlePluginVersion=9.1` and `minCompileSdk=37` in its AAR metadata; AGP 9 in turn drops KMP compatibility with `com.android.application` in a single module (the Android entry point must move to its own module). AGP 8.13.2 + Gradle 9.5.1 is therefore the newest toolchain this module layout supports. Gradle 9.6+ is blocked too: it removed the `InternalProblems` API AGP 8.x still uses.
+
+Known trap, re-tested on material3 1.11.0-alpha07 (and 1.12.0-alpha03): an overflowing `ButtonGroup` whose measure receives an exact-width constraint (`Modifier.fillMaxWidth()`) still throws `IllegalArgumentException: maxWidth must be >= than minWidth` inside `ModalBottomSheet` (`ButtonGroupMeasurePolicy.measure`: it copies a narrower `maxWidth` onto constraints whose `minWidth` equals the sheet width). Keep the group wrap-content (no `fillMaxWidth`) — a `fillMaxWidth` parent Box is fine, the group itself must not be exact-width. Guard (ticket #15): bottom sheets ship without `ButtonGroup` at all — the center quick-actions sheet (`ui/shell/QuickActionsSheet.kt`) uses plain buttons and rows, so no sheet path reaches the crash; revisit only once an upgraded library line is re-tested against it.
 
 Release builds: R8 minification + resource shrinking on Android (`composeApp/proguard-rules.pro` — kotlinx.serialization and Glance keep rules, Log.v/d stripping); ProGuard-optimized (unobfuscated) desktop release with a jlink-trimmed JRE (`desktop-proguard-rules.pro`).
 
@@ -237,9 +245,9 @@ All paths below are relative to `composeApp/src/commonMain/kotlin/com/rtapps/bul
 
 ### 4.1 Data Models (`model/`)
 
-- `WizBulb.kt` — the central entity, `@Immutable` with all-`val` fields (the repository is fully copy-on-write). Key fields beyond bulb state: `alias`, `homeId`, `isHidden`, `isGroup`. Groups are virtual bulbs whose MAC starts with `WizBulb.GROUP_MAC_PREFIX` (`"group_"`); use the `List<WizBulb>.physical()` / `.groups()` extensions instead of string checks.
+- `WizBulb.kt` — the central entity, `@Immutable` with all-`val` fields (the repository is fully copy-on-write). Key fields beyond bulb state: `alias`, `homeId`, `isHidden`, `isRoom`. Rooms are virtual bulbs whose MAC starts with `WizBulb.ROOM_MAC_PREFIX` (`"room_"`); use the `List<WizBulb>.physical()` / `.rooms()` extensions instead of string checks.
 - `WizMessages.kt` — request/response DTOs (kotlinx.serialization).
-- `WizHome.kt`, `BulbGroup.kt`, `AppSettings.kt`, `WizError.kt`, `BulbousConstants.kt` (named constants — no magic numbers).
+- `WizHome.kt`, `Room.kt`, `AppSettings.kt`, `WizError.kt`, `BulbousConstants.kt` (named constants — no magic numbers).
 
 ### 4.2 Protocol Layer (`protocol/`)
 
@@ -257,18 +265,18 @@ All paths below are relative to `composeApp/src/commonMain/kotlin/com/rtapps/bul
 | `BulbRefresher` | single-bulb refresh with discovery fallback |
 | `BulbCrudOperations` | add/update/remove/clear |
 | `GlobalActionExecutor` | toggleAll / setGlobal* fanout |
-| `HomeGroupManager` | home/group CRUD |
+| `HomeRoomManager` | home/Room CRUD |
 | `HomeAutoSwitcher` | Wi-Fi (BSSID/SSID) home switching loop with backoff |
-| `GroupVirtualBulb` | pure group-state aggregation |
+| `RoomVirtualBulb` | pure Room-state aggregation |
 | `BulbActionsFacade` | THE single place for active-home + `!isHidden` visibility filtering; all Android platform surfaces consume it (`awaitReady`, `visibleEntities`, `toggleEntity`, `toggleAllVisible`) |
 
-Patterns to preserve: optimistic updates with exact-snapshot rollback (`withOptimisticUpdate`), single-lock state mutation (`BulbStateManager`), `applyToGroupOrBulb` fanout helper, repository-owned 300ms responsive poll after control actions (ViewModel must NOT schedule its own refreshes).
+Patterns to preserve: optimistic updates with exact-snapshot rollback (`withOptimisticUpdate`), single-lock state mutation (`BulbStateManager`), `applyToRoomOrBulb` fanout helper, repository-owned 300ms responsive poll after control actions (ViewModel must NOT schedule its own refreshes).
 
-`repository/core/` — `BulbPersistence`, `BulbStateManager`, `BulbStorage` (expect), `BulbStoragePersistenceAdapter`. **Never silently rename persisted keys** (SharedPreferences keys, JSON schema) — breaking storage changes need an explicit migration note.
+`repository/core/` — `BulbPersistence`, `BulbStateManager`, `BulbStorage` (expect), `BulbStoragePersistenceAdapter`, `RoomsMigration` (the settings read path: accepts the groups-era `"groups"` key and `group_`-prefixed Room ids, upgrades them on load — the only place legacy vocabulary may appear). **Never silently rename persisted keys** (SharedPreferences keys, JSON schema) — breaking storage changes need an explicit migration note.
 
 ### 4.4 ViewModel (`viewmodel/`)
 
-`BulbViewModel` is a thin delegation layer over `DiscoveryController` and `HomeGroupController` (plain classes constructed inline — not Koin-managed, since they close over `viewModelScope`). `ThemeViewModel` handles theme state.
+`BulbViewModel` is a thin delegation layer over `DiscoveryController` and `HomeRoomController` (plain classes constructed inline — not Koin-managed, since they close over `viewModelScope`). `ThemeViewModel` handles theme state.
 
 ### 4.5 DI (`di/`)
 
@@ -278,10 +286,11 @@ Koin. `AppModule.kt` in common, `PlatformModule.android.kt` / `PlatformModule.jv
 
 Design system v2 — Material 3 Expressive (canonical decision in `docs/adr/0001-m3-expressive-design-system.md`; the One UI 8.5 / "Calm+Glow" spec in `docs/design/` is historical):
 
-- `ui/theme/` — `Theme.kt` (amber Material3 palette), `ExtendedColors.kt` (`BulbousTheme.colors`: ink2/ink3/chip/glow/statusOnline/...), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact` + squircle), `Spacing.kt`. Use tokens, never literal colors/radii/spacing.
-- `ui/components/` — shared controls replace raw Material equivalents: `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`, `SquircleIconBox`, `OneUiSegmentedTabRow`, `FloatingPillNav`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via `drawWithCache` — keep it that way, it was the worst UI hotspot).
-- **Dialogs**: everything goes through `OneUiDialog` (real backdrop blur via haze; `App.kt` root is the `hazeSource`, `OneUiDialog` the sole `hazeEffect` consumer). Never add a raw `AlertDialog`/`Dialog`.
-- `ui/screens/` — `BulbListScreen`, `BulbControlScreen` (+ `control/` sections), `ManageBulbsScreen` (+ `manage/` sections), `SettingsScreen`, `OnboardingScreen`, `ScanningScreen`.
+- `ui/theme/` — `Theme.kt` (`MaterialExpressiveTheme` with the expressive `MotionScheme`, M3 baseline color scheme, app typeface on the M3E type scale, `LocalReduceMotion`), `ExtendedColors.kt` (`BulbousTheme.colors`: ink2/ink3/chip/glow/statusOnline/..., derived from the active `ColorScheme`), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact` + squircle), `Spacing.kt`. Use tokens, never literal colors/radii/spacing.
+- `ui/shell/` — the app shell: `AppShell.kt` (2 tabs Luces | Ajustes + center quick-actions button, Control/Manage as pushed routes, bottom bar leaves the screen while a pushed route shows), `QuickActionsSheet.kt` (the center sheet: whole-home on/off + saved Scenes), `ShellNav.kt` (route/tab state), `ErrorSurface.kt` (the one root-level error banner, in the layout flow so it never covers actions).
+- `ui/components/` — shared controls replace raw Material equivalents: `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`, `SquircleIconBox`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via `drawWithCache` — keep it that way, it was the worst UI hotspot).
+- **Dialogs**: everything goes through `OneUiDialog` (real backdrop blur via haze; `App.kt` root is the `hazeSource` and the only `hazeEffect` consumer), which submits itself to the app's single `DialogHost` (`ui/components/DialogHost.kt`, rendered once from `App.kt`) — one dialog at a time, a second request replaces the first. Never add a raw `AlertDialog`/`Dialog`.
+- `ui/screens/` — `LucesScreen`, `BulbControlScreen` (+ `control/` sections), `ManageScreen` (+ `manage/` sections, sections keyed on the route's `ManageSection`), `SettingsScreen`, `OnboardingScreen`, `ScanningScreen`.
 - Strings are localized (EN + ES) in `composeResources/values(-es)/strings.xml`; keep both in sync.
 
 ---
@@ -367,16 +376,16 @@ composeApp/src/
 ├── commonMain/kotlin/com/rtapps/bulbous/
 │   ├── App.kt                       # Root composable, hazeSource, navigation
 │   ├── di/AppModule.kt              # Koin module (single BulbRepository)
-│   ├── model/                       # WizBulb, WizHome, BulbGroup, AppSettings, WizMessages, constants
+│   ├── model/                       # WizBulb, WizHome, Room, AppSettings, WizMessages, constants
 │   ├── network/                     # UdpSocket/UdpSocketPool (expect), RateLimiter, WifiManager (expect)
 │   ├── protocol/                    # BulbousProtocol, WizMessageCodec, core/ (discovery, control, protocol core)
 │   ├── repository/                  # BulbRepository + collaborators, BulbActionsFacade, core/ (persistence, storage)
 │   ├── ui/
 │   │   ├── components/              # BulbousSwitch/Slider, OneUiDialog, ColorWheel, BulbCard, ...
-│   │   ├── screens/                 # BulbList, BulbControl (+control/), ManageBulbs (+manage/), Settings, Onboarding, Scanning
+│   │   ├── screens/                 # Luces, BulbControl (+control/), Manage (+manage/), Settings, Onboarding, Scanning
 │   │   └── theme/                   # Theme, ExtendedColors, Shapes, Spacing
 │   ├── util/                        # AppLogger (expect), HttpLogServer (expect, debug-gated), haptics, error handling
-│   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeGroupController, ThemeViewModel
+│   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeRoomController, ThemeViewModel
 ├── commonMain/composeResources/     # Shared strings (values + values-es), drawables, fonts
 ├── commonTest/kotlin/com/rtapps/bulbous/
 │   ├── protocol/                    # WizMessageCodecTest

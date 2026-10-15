@@ -8,7 +8,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Build environment (critical)
 
-The repo lives on `/mnt/c` and is developed from **WSL against the Windows toolchain**. Run Gradle through `cmd.exe` (WSL's own JDK is 25 — newer than Gradle 8.14.3 supports — and Android builds want the JBR):
+The repo lives on `/mnt/c` and is developed from **WSL against the Windows toolchain**. Run Gradle through `cmd.exe` (WSL's own JDK is 25 — newer than Gradle 9.5.1 supports — and Android builds want the JBR):
 
 ```bash
 cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat <tasks> --console=plain"
@@ -19,7 +19,7 @@ cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jb
 - **Android builds**: Android Studio JBR (path above) works.
 - **Desktop packaging** (`createReleaseDistributable`, `packageMsi`, `suggestRuntimeModules`) needs jpackage, which JBR **lacks** — use the full JDK at `%USERPROFILE%\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`. The daemon and configuration cache pin the old JVM: run `gradlew --stop` first (add `--no-configuration-cache` if the wrong JDK persists).
 - Usually **no device is attached** (`adb devices` empty). On-device steps must be flagged as pending, never silently skipped.
-- R8/lint emit kotlin-metadata "incompatible version" warnings with Kotlin 2.3.21 — noise; judge by the build result.
+- R8/lint emit "R8: An error occurred when parsing kotlin metadata" warnings with Kotlin 2.4.21 (R8 8.13.19 knows Kotlin 2.3) — noise on minified release builds; judge by the build result.
 
 ## Commands
 
@@ -45,8 +45,14 @@ gradlew.bat :composeApp:packageMsi               # needs full JDK, see above
 # Compose compiler skippability/recomposition reports (opt-in)
 gradlew.bat :composeApp:compileDebugKotlin -PcomposeReports   # → build/compose_reports
 
-# Mock WiZ bulb for end-to-end UDP testing without hardware
+# Mock WiZ bulb for end-to-end UDP testing without hardware.
+# Terminal 1: fake bulb(s) on UDP 38899 (-n N for N bulbs; echoes the request id,
+# so the protocol's response-id cross-talk guard accepts the replies).
 go run tools/mock-wiz/main.go
+
+# Terminal 2: the desktop app discovers on startup and logs "Found bulbs | Context: count=N";
+# the mock appears in the bulb list. (Skipped in onboarding mode — tap Scan there instead.)
+cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat :composeApp:run"
 ```
 
 Tests are `kotlin-test` in `composeApp/src/commonTest`, executed via `jvmTest` (the primary local gate; CI runs these same two tasks on every push). Test names use backtick-quoted sentences: `` `toggleBulb rolls back optimistic state on network failure`() ``. Fakes live alongside tests (`FakeBulbousProtocol`, `FakeBulbPersistence`).
@@ -59,13 +65,13 @@ Layering in `commonMain` (bottom-up):
 
 - **`network/`** — `UdpSocket` + `UdpSocketPool` (expect/actual), `RateLimiter`, `WifiManager`. All I/O on `Dispatchers.IO`; UDP is lossy so commands retry; slider changes are debounced (~100ms). On JVM, discovery must broadcast on **all** NICs (Windows multi-adapter), with the NIC enumeration cached.
 - **`protocol/`** — `WizMessageCodec` (JSON encode/decode, pure — well tested), `BulbousProtocol`, and `protocol/core/` (`BulbousDiscovery`, `BulbousBulbControl`, `BulbousProtocolCore`). Response `id` validation prevents UDP cross-talk.
-- **`repository/`** — `BulbRepository` is the state owner (`StateFlow<List<WizBulb>>`) but is deliberately decomposed into collaborators: `DiscoveryCoordinator`, `BulbRefresher`, `BulbCrudOperations`, `GlobalActionExecutor`, `HomeGroupManager`, `HomeAutoSwitcher` (Wi-Fi-based home switching), `GroupVirtualBulb` (pure aggregation). `repository/core/` holds persistence (`BulbStorage` expect/actual + adapter). **`BulbActionsFacade`** is the single place where active-home + `!isHidden` visibility filtering happens — all Android platform surfaces consume it; never re-derive that filter locally.
-- **`viewmodel/`** — `BulbViewModel` delegates to `DiscoveryController` and `HomeGroupController` (plain classes closing over `viewModelScope`, not Koin-managed).
-- **`ui/`** — Compose screens + shared components. Theme is token-driven: `Theme.kt` (amber palette), `ExtendedColors.kt` (`BulbousTheme.colors`), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact`), `Spacing.kt`. Use tokens, not literal colors/radii/dp. Shared controls (`BulbousSwitch`, `BulbousSlider`, `SquircleIconBox`) replace raw Material equivalents. All dialogs go through `OneUiDialog` (real backdrop blur via haze; `App.kt` root is the `hazeSource`, `OneUiDialog` the only `hazeEffect` consumer) — never add a raw `AlertDialog`/`Dialog`.
+- **`repository/`** — `BulbRepository` is the state owner (`StateFlow<List<WizBulb>>`) but is deliberately decomposed into collaborators: `DiscoveryCoordinator`, `BulbRefresher`, `BulbCrudOperations`, `GlobalActionExecutor`, `HomeRoomManager`, `HomeAutoSwitcher` (Wi-Fi-based home switching), `RoomVirtualBulb` (pure aggregation). `repository/core/` holds persistence (`BulbStorage` expect/actual + adapter). **`BulbActionsFacade`** is the single place where active-home + `!isHidden` visibility filtering happens — all Android platform surfaces consume it; never re-derive that filter locally.
+- **`viewmodel/`** — `BulbViewModel` delegates to `DiscoveryController` and `HomeRoomController` (plain classes closing over `viewModelScope`, not Koin-managed).
+- **`ui/`** — Compose screens + shared components. Theme is token-driven: `Theme.kt` (`MaterialExpressiveTheme` + expressive `MotionScheme`, M3 baseline color scheme, `LocalReduceMotion`), `ExtendedColors.kt` (`BulbousTheme.colors`, derived from the active `ColorScheme`), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact`), `Spacing.kt`. Use tokens, not literal colors/radii/dp. Shared controls (`BulbousSwitch`, `BulbousSlider`, `SquircleIconBox`) replace raw Material equivalents. The shell lives in `ui/shell/` (2 tabs Luces|Ajustes + center quick actions, Control/Manage pushed, the one root `ErrorSurface`); `App.kt` hosts the single `DialogHost` every `OneUiDialog` submits to — one dialog at a time, so never add a raw `AlertDialog`/`Dialog`.
 
 **DI**: Koin — `di/AppModule.kt` (common) + `di/PlatformModule.android.kt` / `.jvm.kt`.
 
-**Groups** are virtual bulbs: `WizBulb.isGroup`, MACs prefixed `group_` (`WizBulb.GROUP_MAC_PREFIX`). Use `List<WizBulb>.physical()`/`.groups()` extensions; commands fan out to members in parallel.
+**Rooms** are virtual bulbs: `WizBulb.isRoom`, MACs prefixed `room_` (`WizBulb.ROOM_MAC_PREFIX`). Use `List<WizBulb>.physical()`/`.rooms()` extensions; commands fan out to members in parallel, and a bulb belongs to exactly one Room (settings key `rooms`; groups-era data is upgraded on load by `RoomsMigration`).
 
 **Android surfaces** (`androidMain`): `MainActivity`, Quick Settings tile (`tile/BulbousTileService`), Device Controls (`controls/BulbousControlsService`), Glance widget (`widget/`). All await repository initialization (`awaitReady()`) before acting.
 

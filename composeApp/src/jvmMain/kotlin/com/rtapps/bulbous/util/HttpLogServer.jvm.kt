@@ -51,6 +51,8 @@ actual class HttpLogServer actual constructor() {
                     val clientSocket = try {
                         serverSocket?.accept()
                     } catch (e: SocketException) {
+                        // Socket closed (stop() or a bind loss): leave the accept loop.
+                        AppLogger().w("HttpLogServer", "accept failed: ${e.message}")
                         null
                     } ?: break
 
@@ -80,6 +82,7 @@ actual class HttpLogServer actual constructor() {
                                 if (e is kotlinx.coroutines.CancellationException) throw e
                                 AppLogger().e("HttpLogServer", "Error handling client connection: ${e.message}")
                             } finally {
+                                // Best-effort close: the response was already flushed.
                                 try { clientSocket.close() } catch (e: Exception) {
                                     if (e is kotlinx.coroutines.CancellationException) throw e
                                 }
@@ -101,7 +104,7 @@ actual class HttpLogServer actual constructor() {
             serverSocket?.close()
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            // Ignore
+            // Socket we are disposing anyway; nothing to recover.
         }
         serverSocket = null
     }

@@ -3,6 +3,7 @@ package com.rtapps.bulbous.repository
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.protocol.WizMessageCodec
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
 import com.rtapps.bulbous.protocol.core.WizDiscovery
 import com.rtapps.bulbous.util.CommonErrorHandler
@@ -14,8 +15,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.serialization.json.jsonPrimitive
-import kotlinx.serialization.json.contentOrNull
 
 /**
  * Owns broadcast/subnet bulb discovery ([discoverBulbs], [discoverByMac]) — extracted out of
@@ -34,7 +33,7 @@ class DiscoveryCoordinator(
     private val saveAllBulbs: suspend (List<WizBulb>) -> Result<Unit>,
     private val refreshBulb: suspend (String) -> Result<Unit>
 ) {
-    suspend fun discoverBulbs(forceRefresh: Boolean = false): Result<List<WizBulb>> {
+    suspend fun discoverBulbs(): Result<List<WizBulb>> {
         isScanning.value = true
         val result = try {
             protocolCore.resetRateLimiter()
@@ -44,7 +43,6 @@ class DiscoveryCoordinator(
             } else {
                 mutex.withLock {
                     val discoveredBulbs = discoveredResult.getOrThrow()
-                    if (forceRefresh) bulbs.value = emptyList()
 
                     discoveredBulbs.forEach { bulb ->
                         val onlineBulb = bulb.copy(isOnline = true)
@@ -87,7 +85,7 @@ class DiscoveryCoordinator(
             // Discovery already parsed full getPilot state for every found bulb; the only
             // reason to refresh right after is fetching still-unknown capability data
             // (moduleName). Cap the fan-out so many bulbs don't open unbounded sockets.
-            val needingCapabilities = result.getOrThrow().filter { !it.isGroup && it.moduleName == null }
+            val needingCapabilities = result.getOrThrow().filter { !it.isRoom && it.moduleName == null }
             if (needingCapabilities.isNotEmpty()) {
                 supervisorScope {
                     val semaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY)
@@ -121,7 +119,7 @@ class DiscoveryCoordinator(
             if (pilotResult.isFailure) return Result.failure(pilotResult.exceptionOrNull()!!)
 
             val response = pilotResult.getOrThrow()
-            val mac = response.result?.get("mac")?.jsonPrimitive?.contentOrNull
+            val mac = response.result?.let { WizMessageCodec.extractMac(it) }
                 ?: return Result.failure(WizError.ProtocolError("Bulb at $ip responded but MAC is missing"))
 
             protocolCore.refreshBulb(ip, mac)

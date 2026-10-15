@@ -3,11 +3,24 @@ package com.rtapps.bulbous.viewmodel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rtapps.bulbous.util.AppLogger
+import com.rtapps.bulbous.util.exportLogs
+import com.rtapps.bulbous.util.readBackupFile
+import com.rtapps.bulbous.util.writeBackupFile
+import com.rtapps.bulbous.repository.backup.BACKUP_FILE_NAME
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.AppSettings
+import com.rtapps.bulbous.model.CapturedScene
+import com.rtapps.bulbous.model.Effect
+import com.rtapps.bulbous.model.EffectSpeed
+import com.rtapps.bulbous.model.LightMode
+import com.rtapps.bulbous.model.RunningEffect
+import com.rtapps.bulbous.model.aggregateBulb
+import com.rtapps.bulbous.model.toSceneParams
+import com.rtapps.bulbous.util.currentTimeMillis
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.model.WizError
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
@@ -16,36 +29,43 @@ import kotlinx.coroutines.sync.withPermit
 import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
+/** How long the Control screen keeps showing its "scene saved" confirmation. */
+private const val SCENE_CAPTURE_CONFIRMATION_MS = 1600L
+
 /**
  * ViewModel for managing bulb state and UI interactions. Throttles slider changes to prevent
  * UDP flooding. [repository] is resolved via Koin (single instance per process).
  *
- * Discovery/onboarding and home/group management are delegated to [DiscoveryController]/
- * [HomeGroupController] (plain classes constructed here, not Koin-managed, since they close over
+ * Discovery/onboarding and home/room management are delegated to [DiscoveryController]/
+ * [HomeRoomController] (plain classes constructed here, not Koin-managed, since they close over
  * this ViewModel's [viewModelScope] and error/selection state). Public StateFlows/methods are
- * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageBulbsScreen) are unaffected.
+ * unchanged, so screen call sites (OnboardingScreen/ScanningScreen/ManageScreen) are unaffected.
  */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
+class BulbViewModel(
+    val repository: BulbRepository,
+    private val facade: BulbActionsFacade
+) : ViewModel() {
 
     private val log = AppLogger("BulbViewModel", false)
 
-    // Current active repository.
-    // Using a MutableStateFlow to allow swapping (needed for Android lifecycle)
-    private val _repositoryFlow = MutableStateFlow(repositoryParam)
+    /** Reactive bulbs list, fed by the single process-wide repository instance. */
+    val bulbs: StateFlow<List<WizBulb>> = repository.bulbs
 
-    val repository: BulbRepository get() = _repositoryFlow.value
+    /**
+     * Bulbs hidden in the active home, from the facade's single visibility definition — the
+     * Ajustes "Hidden bulbs" section reads this instead of filtering [bulbs] itself.
+     */
+    val hiddenBulbs: StateFlow<List<WizBulb>> = facade.hiddenEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Reactive bulbs list that follows the active repository
-    val bulbs: StateFlow<List<WizBulb>> = _repositoryFlow
-        .flatMapLatest { it.bulbs }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
-
-    // Filtered bulbs based on active home and visibility
-    val homeFilteredBulbs: StateFlow<List<WizBulb>> = combine(bulbs, repository.settings) { list, settings ->
-        val activeHomeId = settings.activeHomeId
-        list.filter { it.homeId == activeHomeId && !it.isHidden }
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /**
+     * Entities visible in the active home — active-home + `!isHidden` filtering is delegated to
+     * [BulbActionsFacade.visibleEntities], the single definition of that filter; do NOT re-derive
+     * it here or at any call site. Consumed by the Luces surface and the desktop tray.
+     */
+    val homeFilteredBulbs: StateFlow<List<WizBulb>> = facade.visibleEntities()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     private val _isInitializing = MutableStateFlow(true)
     val isInitializing: StateFlow<Boolean> = _isInitializing.asStateFlow()
@@ -66,6 +86,10 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
     private val _lastError = MutableStateFlow<WizError?>(null)
     val lastError: StateFlow<WizError?> = _lastError.asStateFlow()
 
+    // True briefly after a successful Scene capture, so the Control screen can confirm it.
+    private val _sceneCaptured = MutableStateFlow(false)
+    val sceneCaptured: StateFlow<Boolean> = _sceneCaptured.asStateFlow()
+
     // Discovery/onboarding — delegated to DiscoveryController (same public surface below)
     private val discoveryController = DiscoveryController(
         repository = repository,
@@ -75,10 +99,11 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
         onBulbRemoved = { mac -> if (_selectedBulbMac.value == mac) _selectedBulbMac.value = null }
     )
 
-    // Home/group management — delegated to HomeGroupController (same public surface below)
-    private val homeGroupController = HomeGroupController(
+    // Home/room management — delegated to HomeRoomController (same public surface below)
+    private val homeRoomController = HomeRoomController(
         repository = repository,
-        scope = viewModelScope
+        scope = viewModelScope,
+        onError = { _lastError.value = it }
     )
 
     val isDiscovering: StateFlow<Boolean> = discoveryController.isDiscovering
@@ -86,13 +111,17 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
     val currentScanningIp: StateFlow<String?> = discoveryController.currentScanningIp
     val discoveredSetupBulbs: StateFlow<List<WizBulb>> = discoveryController.discoveredSetupBulbs
 
-    // Throttled brightness updates
-    private data class BrightnessUpdate(val mac: String, val dimming: Int)
+    // Throttled brightness updates (scope = one MAC, or every MAC of a Room/multi-selection)
+    private data class BrightnessUpdate(val macs: List<String>, val dimming: Int)
     private val brightnessFlow = MutableSharedFlow<BrightnessUpdate>(extraBufferCapacity = 64)
 
     // Throttled temperature updates
-    private data class TemperatureUpdate(val mac: String, val temp: Int)
+    private data class TemperatureUpdate(val macs: List<String>, val temp: Int)
     private val temperatureFlow = MutableSharedFlow<TemperatureUpdate>(extraBufferCapacity = 64)
+
+    // Throttled color updates (the wheel streams during a drag)
+    private data class ColorUpdate(val macs: List<String>, val r: Int, val g: Int, val b: Int)
+    private val colorFlow = MutableSharedFlow<ColorUpdate>(extraBufferCapacity = 64)
 
     // Global control throttle flows
     private data class GlobalBrightnessUpdate(val dimming: Int)
@@ -132,12 +161,17 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
 
         // Debounce brightness slider changes to ~100ms
         collectThrottled(brightnessFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_brightness_update) { update ->
-            repository.setBrightness(update.mac, update.dimming)
+            repository.setTargetsBrightness(update.macs, update.dimming)
         }
 
         // Debounce temperature slider changes
         collectThrottled(temperatureFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_temperature_update) { update ->
-            repository.setTemperature(update.mac, update.temp)
+            repository.setTargetsTemperature(update.macs, update.temp)
+        }
+
+        // Debounce color changes
+        collectThrottled(colorFlow, WizConstants.SLIDER_THROTTLE_MS, Res.string.error_color_update) { update ->
+            repository.setTargetsColor(update.macs, update.r, update.g, update.b)
         }
 
         // Debounce global brightness changes
@@ -156,10 +190,10 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
                 delay(30000) // 30 seconds
                 if (_isAppInForeground.value) {
                     try {
-                        // Physical, visible bulbs only: refreshing a group fans out to its
+                        // Physical, visible bulbs only: refreshing a room fans out to its
                         // members (already refreshed individually), and hidden bulbs don't
                         // need steady-state polling — both just multiply UDP traffic.
-                        val currentBulbs = bulbs.value.filter { !it.isGroup && !it.isHidden }
+                        val currentBulbs = bulbs.value.filter { !it.isRoom && !it.isHidden }
                         if (currentBulbs.isNotEmpty()) {
                             val refreshSemaphore = Semaphore(WizConstants.SUBNET_SCAN_CONCURRENCY)
                             currentBulbs.forEach { bulb ->
@@ -200,7 +234,7 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
                 try {
                     val result = action(update)
                     if (result.isFailure) {
-                        _lastError.value = result.exceptionOrNull() as? WizError
+                        _lastError.value = controlError(result, errorRes)
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
@@ -212,7 +246,7 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
 
     // ── Discovery Actions (delegated to DiscoveryController — see that class for behavior) ────
 
-    fun discover(forceRefresh: Boolean = false) = discoveryController.discover(forceRefresh)
+    fun discover() = discoveryController.discover()
     fun setupDiscovery() = discoveryController.setupDiscovery()
     fun addBulbToMain(bulb: WizBulb) = discoveryController.addBulbToMain(bulb)
     fun removeBulbFromMain(mac: String) = discoveryController.removeBulbFromMain(mac)
@@ -227,9 +261,10 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
     fun toggleAll(targetState: Boolean? = null) {
         repository.resetRateLimiter()
         viewModelScope.launch {
-            discoveryController.withDiscoveringFlag {
+            val result = discoveryController.withDiscoveringFlag {
                 repository.toggleAll(targetState)
             }
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_toggle_failed)
         }
     }
 
@@ -243,20 +278,6 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
         globalTempFlow.tryEmit(GlobalTempUpdate(temp))
     }
 
-    fun setGlobalScene(sceneId: Int) {
-        repository.resetRateLimiter()
-        viewModelScope.launch {
-            repository.setGlobalScene(sceneId)
-        }
-    }
-
-    fun setGlobalColor(r: Int, g: Int, b: Int) {
-        repository.resetRateLimiter()
-        viewModelScope.launch {
-            repository.setGlobalColor(r, g, b)
-        }
-    }
-
     // ── Per-Bulb Actions ─────────────────────────────────────────────
 
     fun selectBulb(bulb: WizBulb?) {
@@ -267,38 +288,151 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
         viewModelScope.launch {
             val result = repository.toggleBulb(mac)
             if (result.isFailure) {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_toggle_failed)
             }
         }
     }
 
-    fun setBrightness(mac: String, dimming: Int) {
-        brightnessFlow.tryEmit(BrightnessUpdate(mac, dimming))
-    }
+    // ── Scope control (pushed Control screen: Bulb, Room, multi-selection) ──────────────────
 
-    fun setTemperature(mac: String, temp: Int) {
-        temperatureFlow.tryEmit(TemperatureUpdate(mac, temp))
-    }
-
-    fun setColor(mac: String, r: Int, g: Int, b: Int) {
+    /** Flips power for every MAC in [macs] (a Room's or a multi-selection's scope). */
+    fun toggleTargets(macs: List<String>) {
         viewModelScope.launch {
-            repository.setColor(mac, r, g, b)
+            val result = repository.toggleTargets(macs)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_toggle_failed)
         }
     }
 
-    fun setScene(mac: String, sceneId: Int) {
+    fun setBrightness(macs: List<String>, dimming: Int) {
+        brightnessFlow.tryEmit(BrightnessUpdate(macs, dimming))
+    }
+
+    fun setTemperature(macs: List<String>, temp: Int) {
+        temperatureFlow.tryEmit(TemperatureUpdate(macs, temp))
+    }
+
+    fun setColor(macs: List<String>, r: Int, g: Int, b: Int) {
+        colorFlow.tryEmit(ColorUpdate(macs, r, g, b))
+    }
+
+    /** Applies a one-tap light mode (Modo de luz) to every MAC in [macs]. */
+    fun applyLightMode(macs: List<String>, mode: LightMode) {
         viewModelScope.launch {
-            repository.setScene(mac, sceneId)
+            val result = repository.applyParams(macs, mode.params)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_light_mode)
         }
     }
 
+    /**
+     * Captures the current scope's applied protocol parameters as a Scene and persists them.
+     * [sceneCaptured] flips true briefly on success so the screen can confirm it. The Scene's
+     * name comes from the caller's naming dialog; its scope keeps a Room id as one id, so the
+     * Scene follows that Room's membership (see [CapturedScene]).
+     */
+    fun captureScene(macs: List<String>, name: String) {
+        viewModelScope.launch {
+            val entities = bulbs.value.filter { it.mac in macs }
+            if (entities.isEmpty()) {
+                _lastError.value = WizError.BulbError(getString(Res.string.error_capture_scene))
+                return@launch
+            }
+            val scene = CapturedScene(
+                id = "scene_${currentTimeMillis()}",
+                name = name,
+                scopeMacs = entities.map { it.mac },
+                params = entities.aggregateBulb().toSceneParams()
+            )
+            val result = repository.captureScene(scene)
+            if (result.isFailure) {
+                _lastError.value = controlError(result, Res.string.error_capture_scene)
+            } else {
+                _sceneCaptured.value = true
+                delay(SCENE_CAPTURE_CONFIRMATION_MS)
+                _sceneCaptured.value = false
+            }
+        }
+    }
+
+    // Always localizes the frame and keeps the raw exception as the cause (and as the `%s`
+    // detail): passing a WizError through untouched put the English repository/protocol message
+    // straight into the user-visible banner.
+    private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource) =
+        WizError.BulbError(
+            getString(errorRes, result.exceptionOrNull()?.message ?: ""),
+            result.exceptionOrNull()
+        )
+
+    /**
+     * Applies a stored Scene to the scope it was captured from. Goes through
+     * [BulbRepository.applyScene] so a Scene re-uses the exact seam a Modo de luz uses.
+     */
+    fun applyScene(scene: CapturedScene) {
+        viewModelScope.launch {
+            val result = repository.applyScene(scene)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_apply_scene)
+        }
+    }
+
+    fun renameScene(sceneId: String, name: String) {
+        viewModelScope.launch {
+            val result = repository.renameScene(sceneId, name)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_rename_scene)
+        }
+    }
+
+    fun deleteScene(sceneId: String) {
+        viewModelScope.launch {
+            val result = repository.deleteScene(sceneId)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_delete_scene)
+        }
+    }
+
+    // ── Effects (#12) ───────────────────────────────────────────────────────────────────────
+    // The engine itself lives in the repository (survives navigation); the ViewModel only exposes
+    // its state and forwards start/stop/speed.
+
+    /** App-wide Effect currently streaming, or null while idle. */
+    val activeEffect: StateFlow<RunningEffect?> = repository.activeEffect
+
+    /** Starts [effect] on the scope's [macs] (Bulb, Room or multi-selection). */
+    fun startEffect(macs: List<String>, effect: Effect) {
+        viewModelScope.launch {
+            val speed = activeEffect.value?.speed ?: EffectSpeed.DEFAULT
+            val result = repository.startEffect(macs, effect, speed)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_effect_start)
+        }
+    }
+
+    /** Stops the running Effect and reconciles the scope's hardware to the stored state. */
+    fun stopEffect() = repository.stopEffect()
+
+    fun setEffectSpeed(speed: Float) = repository.setEffectSpeed(speed)
+
+    // ── Bulk selection (Luces multi-selection bar, ticket #11) ───────────────────────────────
+
+    /**
+     * Turns every MAC in the selection [on] or off. The bulk bar cannot use [toggleTargets]: a
+     * mixed pick would come back half-flipped. The first failure surfaces as the error.
+     */
+    fun setSelectionPower(macs: List<String>, on: Boolean) {
+        if (macs.isEmpty()) return
+        repository.resetRateLimiter()
+        viewModelScope.launch {
+            val results = macs.distinct().map { mac ->
+                async { if (on) repository.turnOn(mac, null) else repository.turnOff(mac) }
+            }.awaitAll()
+            results.firstOrNull { it.isFailure }?.let { failure ->
+                _lastError.value = controlError(failure, Res.string.error_toggle_failed)
+            }
+        }
+    }
     fun setAlias(mac: String, alias: String) {
         viewModelScope.launch {
             val result = repository.setAlias(mac, alias)
             if (result.isSuccess) {
                 repository.saveBulbs()
             } else {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_rename_bulb)
             }
         }
     }
@@ -309,14 +443,14 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
             if (result.isSuccess) {
                 repository.saveBulbs()
             } else {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_update_bulb)
             }
         }
     }
 
-    fun updateSettings(newSettings: AppSettings) {
+    fun updateSettings(transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
-            repository.updateSettings(newSettings)
+            repository.updateSettings(transform)
         }
     }
 
@@ -337,7 +471,7 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
                     _renamingBulbMac.value = null
                     repository.saveBulbs()
                 } else {
-                    _lastError.value = result.exceptionOrNull() as? WizError
+                    _lastError.value = controlError(result, Res.string.error_rename_bulb)
                 }
             }
         }
@@ -353,7 +487,7 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
             if (result.isSuccess) {
                 repository.saveBulbs()
             } else {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_update_bulb)
             }
         }
     }
@@ -371,7 +505,7 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
             Result.success(AppLogger("LogExport", true).getAllLogsForExport())
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            Result.failure(WizError.UnknownError("Failed to get logs", e))
+            Result.failure(WizError.UnknownError(e.message ?: "", e))
         }
     }
 
@@ -381,36 +515,39 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
         viewModelScope.launch {
             val result = repository.flashBulb(ip)
             if (result.isFailure) {
-                val cause = result.exceptionOrNull()
-                _lastError.value = (cause as? WizError)
-                    ?: WizError.BulbError(getString(Res.string.error_flash_bulb_failed, cause?.message ?: ""), cause)
+                _lastError.value = controlError(result, Res.string.error_flash_bulb_failed)
             }
         }
     }
 
-    // ── Home Management (delegated to HomeGroupController) ────────────
+    // ── Home Management (delegated to HomeRoomController) ────────────
 
-    fun setActiveHome(homeId: String) = homeGroupController.setActiveHome(homeId)
+    fun setActiveHome(homeId: String) = homeRoomController.setActiveHome(homeId)
 
     fun createHome(name: String, bssid: String? = null, ssid: String? = null) =
-        homeGroupController.createHome(name, bssid, ssid)
+        homeRoomController.createHome(name, bssid, ssid)
 
-    fun updateHomeBssid(homeId: String, bssid: String?) = homeGroupController.updateHomeBssid(homeId, bssid)
+    fun updateHomeBssid(homeId: String, bssid: String?) = homeRoomController.updateHomeBssid(homeId, bssid)
 
-    fun updateHomeSsid(homeId: String, ssid: String?) = homeGroupController.updateHomeSsid(homeId, ssid)
+    fun updateHomeSsid(homeId: String, ssid: String?) = homeRoomController.updateHomeSsid(homeId, ssid)
 
-    fun renameHome(homeId: String, newName: String) = homeGroupController.renameHome(homeId, newName)
+    fun renameHome(homeId: String, newName: String) = homeRoomController.renameHome(homeId, newName)
 
-    fun deleteHome(homeId: String) = homeGroupController.deleteHome(homeId)
+    fun deleteHome(homeId: String) = homeRoomController.deleteHome(homeId)
 
-    fun moveBulbToHome(mac: String, homeId: String) = homeGroupController.moveBulbToHome(mac, homeId)
+    fun moveBulbToHome(mac: String, homeId: String) = homeRoomController.moveBulbToHome(mac, homeId)
 
-    fun createGroup(name: String, bulbMacs: List<String>, iconType: BulbIconType = BulbIconType.CEILING) =
-        homeGroupController.createGroup(name, bulbMacs, iconType)
+    fun createRoom(name: String, bulbMacs: List<String>, iconType: BulbIconType = BulbIconType.CEILING) =
+        homeRoomController.createRoom(name, bulbMacs, iconType)
 
-    fun deleteGroup(groupId: String) = homeGroupController.deleteGroup(groupId)
+    fun deleteRoom(roomId: String) = homeRoomController.deleteRoom(roomId)
 
-    fun updateHomeOrder(homeId: String, newOrder: List<String>) = homeGroupController.updateHomeOrder(homeId, newOrder)
+    fun updateRoom(roomId: String, name: String, iconType: BulbIconType, bulbMacs: List<String>) =
+        homeRoomController.updateRoom(roomId, name, iconType, bulbMacs)
+
+    fun setBulbRoom(mac: String, roomId: String?) = homeRoomController.setBulbRoom(mac, roomId)
+
+    fun updateHomeOrder(homeId: String, newOrder: List<String>) = homeRoomController.updateHomeOrder(homeId, newOrder)
 
     fun setGlassmorphismEnabled(enabled: Boolean) = updateSettingsCatching("glassmorphism") {
         it.copy(isGlassmorphismEnabled = enabled)
@@ -421,6 +558,67 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
     }
 
     /**
+     * Ajustes' language selection: [AppSettings.LANGUAGE_SYSTEM] or a BCP 47 tag ("en", "es").
+     * `App` observes the value and re-keys the UI, which is what re-reads every string.
+     */
+    fun setLanguage(language: String) = updateSettingsCatching("language") {
+        it.copy(language = language)
+    }
+
+    /**
+     * Ajustes' "Export logs": hands the log sinks to the platform's own save flow (desktop file
+     * dialog / Android create-document). A read failure surfaces on the root error surface —
+     * never swallowed.
+     */
+    fun exportLogsToFile() {
+        viewModelScope.launch {
+            val result = getLogsForExport()
+            result.onSuccess { exportLogs(it) }
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_logs_export)
+        }
+    }
+
+    /**
+     * Ajustes' "Export backup": writes the versioned backup document to a file the user picks.
+     * Cancelling the picker is not an error; a read or write failure surfaces on the root error
+     * surface — never swallowed.
+     */
+    fun exportBackupToFile() {
+        viewModelScope.launch {
+            val json = repository.exportBackup().getOrElse { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_export)
+                return@launch
+            }
+            writeBackupFile(json, BACKUP_FILE_NAME).onFailure { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_export)
+            }
+        }
+    }
+
+    /**
+     * Ajustes' "Import backup": reads the picked file and merges it into the current setup. A file
+     * the app cannot trust (unknown format version, broken contents) surfaces its reason on the
+     * root error surface and changes nothing.
+     */
+    fun importBackupFromFile() {
+        viewModelScope.launch {
+            val text = readBackupFile().getOrElse { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_import)
+                return@launch
+            } ?: return@launch // picker cancelled
+            repository.importBackup(text).onFailure { cause ->
+                _lastError.value = backupError(cause, Res.string.error_backup_import)
+            }
+        }
+    }
+
+    /** Localized prefix plus the failure's own (English) reason, as the other error paths do. */
+    private suspend fun backupError(
+        cause: Throwable,
+        errorRes: org.jetbrains.compose.resources.StringResource
+    ): WizError = WizError.StorageError(getString(errorRes, cause.message ?: ""), cause)
+
+    /**
      * Applies [transform] to the current settings and persists the result, logging (rather than
      * surfacing via [_lastError]) on failure — matches the pre-extraction behavior of the
      * settings-toggle setters, which are fire-and-forget from the UI's perspective.
@@ -428,7 +626,7 @@ class BulbViewModel(repositoryParam: BulbRepository) : ViewModel() {
     private fun updateSettingsCatching(settingName: String, transform: (AppSettings) -> AppSettings) {
         viewModelScope.launch {
             try {
-                repository.updateSettings(transform(repository.settings.value))
+                repository.updateSettings(transform)
                 log.i("BulbViewModel", "Updated $settingName setting")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e

@@ -6,11 +6,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -30,6 +31,9 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.ui.components.BulbousGradientSlider
@@ -42,14 +46,19 @@ import org.jetbrains.compose.resources.stringResource
 import bulbous.composeapp.generated.resources.Res
 import bulbous.composeapp.generated.resources.close
 import bulbous.composeapp.generated.resources.color
+import bulbous.composeapp.generated.resources.color_swatch_label
 import bulbous.composeapp.generated.resources.color_temperature
 import bulbous.composeapp.generated.resources.cool
 import bulbous.composeapp.generated.resources.more_colors
 import bulbous.composeapp.generated.resources.pick_a_color
 import bulbous.composeapp.generated.resources.warm
 
-/** Perceived-luminance cutoff (0–255) above which a swatch needs a dark check glyph. */
+/** Perceived-luminance cutoff (0-255) above which a swatch needs a dark check glyph. */
 private const val LightSwatchLuminance = 186
+
+/** Spoken swatch name: #RRGGBB reads the same in every locale. */
+private fun swatchHex(r: Int, g: Int, b: Int): String =
+    "#" + listOf(r, g, b).joinToString("") { it.toString(16).uppercase().padStart(2, '0') }
 
 private val PresetColors = listOf(
     Triple(255, 82, 82),
@@ -64,31 +73,36 @@ private val ColorWheelSwatchBrush = Brush.sweepGradient(
     listOf(Color.Red, Color.Yellow, Color.Green, Color.Cyan, Color.Blue, Color.Magenta, Color.Red)
 )
 
+/** Colored-white half of the Color section: the warm-to-cool ramp on the protocol's 100K step. */
 @Composable
-fun TemperatureSection(
+internal fun ColorTemperatureBlock(
     temperature: Int,
-    onTemperatureChange: (Int) -> Unit,
     minTemp: Int,
     maxTemp: Int,
     enabled: Boolean,
+    onTemperatureChange: (Int) -> Unit,
     interactionSource: MutableInteractionSource,
     modifier: Modifier = Modifier
 ) {
-    ControlSectionCard(
-        title = stringResource(Res.string.color_temperature),
-        valueText = "${temperature}K",
-        valueColor = if (enabled) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink3,
-        modifier = modifier
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(Res.string.color_temperature),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${temperature}K",
+                style = MaterialTheme.typography.titleMedium,
+                color = if (enabled) MaterialTheme.colorScheme.primary else BulbousTheme.colors.ink3
+            )
+        }
         BulbousGradientSlider(
             value = temperature.toFloat(),
-            onValueChange = { newValue ->
-                onTemperatureChange(newValue.toInt())
-            },
+            onValueChange = { onTemperatureChange(it.toInt()) },
             valueRange = minTemp.toFloat()..maxTemp.toFloat(),
             enabled = enabled,
             interactionSource = interactionSource,
-            thumbColor = MaterialTheme.colorScheme.primary,
             step = 100f,
             modifier = Modifier.fillMaxWidth()
         )
@@ -110,14 +124,15 @@ fun TemperatureSection(
     }
 }
 
+/** RGB half of the Color section: preset swatches plus the wheel for anything else. */
 @Composable
-fun ColorSection(
+internal fun ColorPresetsBlock(
     red: Int?,
     green: Int?,
     blue: Int?,
-    onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
     enabled: Boolean,
     isGlassmorphismEnabled: Boolean,
+    onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showWheelDialog by remember { mutableStateOf(false) }
@@ -127,96 +142,136 @@ fun ColorSection(
         MaterialTheme.colorScheme.primary
     }
 
-    ControlSectionCard(
-        title = stringResource(Res.string.color),
-        modifier = modifier
-    ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(Res.string.color),
+            style = MaterialTheme.typography.titleSmall
+        )
         Row(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().padding(top = Spacing.XS),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             PresetColors.forEach { (r, g, b) ->
                 val color = Color(r / 255f, g / 255f, b / 255f)
                 val isSelected = red == r && green == g && blue == b
+                val swatchLabel = stringResource(Res.string.color_swatch_label, swatchHex(r, g, b))
+                // 48dp target around the 40dp circle: the visible size stays as designed.
                 Box(
                     modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(if (enabled) color else color.copy(alpha = 0.3f))
-                        .border(
-                            width = if (isSelected) 3.dp else 0.dp,
-                            color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
-                            shape = CircleShape
+                        .size(Spacing.XXL)
+                        .selectable(
+                            selected = isSelected,
+                            enabled = enabled,
+                            role = Role.RadioButton,
+                            onClick = {
+                                haptic.clickFeedback()
+                                onColorSelected(r, g, b)
+                            }
                         )
-                        .clickable(enabled = enabled) {
-                            haptic.clickFeedback()
-                            onColorSelected(r, g, b)
-                        },
+                        .semantics { contentDescription = swatchLabel },
                     contentAlignment = Alignment.Center
                 ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = null,
-                            tint = if (r * 0.299 + g * 0.587 + b * 0.114 > LightSwatchLuminance) Color.Black else Color.White,
-                            modifier = Modifier.size(18.dp)
-                        )
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(if (enabled) color else color.copy(alpha = 0.3f))
+                            .border(
+                                width = if (isSelected) 3.dp else 0.dp,
+                                color = if (isSelected) MaterialTheme.colorScheme.primary else Color.Transparent,
+                                shape = CircleShape
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isSelected) {
+                            Icon(
+                                imageVector = Icons.Default.Check,
+                                contentDescription = null,
+                                tint = if (r * 0.299 + g * 0.587 + b * 0.114 > LightSwatchLuminance) Color.Black else Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
                     }
                 }
             }
             Box(
                 modifier = Modifier
-                    .size(40.dp)
-                    .alpha(if (enabled) 1f else 0.3f)
-                    .clip(CircleShape)
-                    .background(ColorWheelSwatchBrush)
-                    .border(1.dp, BulbousTheme.colors.chipBorder, CircleShape)
+                    .size(Spacing.XXL)
                     .clickable(enabled = enabled) {
                         haptic.clickFeedback()
                         showWheelDialog = true
                     },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = stringResource(Res.string.more_colors),
-                    tint = Color.White,
-                    modifier = Modifier.size(18.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .alpha(if (enabled) 1f else 0.3f)
+                        .clip(CircleShape)
+                        .background(ColorWheelSwatchBrush)
+                        .border(1.dp, BulbousTheme.colors.chipBorder, CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = stringResource(Res.string.more_colors),
+                        tint = Color.White,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
         }
     }
 
     if (showWheelDialog) {
-        OneUiDialog(
-            onDismissRequest = { showWheelDialog = false },
-            title = stringResource(Res.string.pick_a_color),
+        ColorWheelDialog(
+            selectedColor = currentColor,
+            enabled = enabled,
             isGlassmorphismEnabled = isGlassmorphismEnabled,
-            content = {
-                Box(
-                    modifier = Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    ColorWheel(
-                        selectedColor = currentColor,
-                        onColorSelected = onColorSelected,
-                        enabled = enabled
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = { showWheelDialog = false },
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    Text(
-                        text = stringResource(Res.string.close),
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
+            onColorSelected = onColorSelected,
+            onDismiss = { showWheelDialog = false }
         )
     }
+}
+
+/**
+ * The wheel in a dialog: the "anything else" path of the preset swatches, shared with the Luces
+ * bulk bar. Stays open while the color changes (the caller applies live) and is dismissed by the
+ * user or by the dialog's own close action.
+ */
+@Composable
+internal fun ColorWheelDialog(
+    selectedColor: Color,
+    enabled: Boolean,
+    isGlassmorphismEnabled: Boolean,
+    onColorSelected: (r: Int, g: Int, b: Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    OneUiDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(Res.string.pick_a_color),
+        isGlassmorphismEnabled = isGlassmorphismEnabled,
+        content = {
+            Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                ColorWheel(
+                    selectedColor = selectedColor,
+                    onColorSelected = onColorSelected,
+                    enabled = enabled
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onDismiss,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text(
+                    text = stringResource(Res.string.close),
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+        }
+    )
 }

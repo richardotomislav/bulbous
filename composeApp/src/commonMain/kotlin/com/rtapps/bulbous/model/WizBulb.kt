@@ -77,20 +77,23 @@ data class WizBulb(
         } else 6500
 
     /**
-     * Whether this entity is a virtual group bulb rather than a physical device.
-     * Groups are keyed by a synthetic MAC of the form "group_[timestamp]" (see [BulbGroup.id]).
-     * Single source of truth for the "is this a group" check — do not re-derive via
+     * Whether this entity is a Room's virtual bulb rather than a physical device.
+     * Rooms are keyed by a synthetic MAC of the form "room_[timestamp]" (see [Room.id]).
+     * Single source of truth for the "is this a Room" check — do not re-derive via
      * `mac.startsWith(...)` at call sites.
      */
-    val isGroup: Boolean
-        get() = mac.startsWith(GROUP_MAC_PREFIX)
+    val isRoom: Boolean
+        get() = isRoomId(mac)
 
     companion object {
         /**
-         * Prefix used for synthetic group MAC addresses (e.g. "group_1699999999999").
-         * Single definition — group construction and [isGroup] both reference this constant.
+         * Prefix of a Room's synthetic MAC (e.g. "room_1699999999999").
+         * Single definition — Room construction and [isRoomId] both reference this constant.
          */
-        const val GROUP_MAC_PREFIX = "group_"
+        const val ROOM_MAC_PREFIX = "room_"
+
+        /** Whether [mac] is a Room's synthetic id rather than a physical device MAC. */
+        fun isRoomId(mac: String): Boolean = mac.startsWith(ROOM_MAC_PREFIX)
 
         /**
          * Validates a MAC address string.
@@ -119,11 +122,11 @@ data class WizBulb(
     }
 }
 
-/** Physical (non-group) bulbs only. */
-fun List<WizBulb>.physical(): List<WizBulb> = filter { !it.isGroup }
+/** Physical (non-Room) bulbs only. */
+fun List<WizBulb>.physical(): List<WizBulb> = filter { !it.isRoom }
 
-/** Virtual group bulbs only. */
-fun List<WizBulb>.groups(): List<WizBulb> = filter { it.isGroup }
+/** Virtual Room bulbs only. */
+fun List<WizBulb>.rooms(): List<WizBulb> = filter { it.isRoom }
 
 enum class SignalStrength {
     EXCELLENT, GOOD, FAIR, WEAK

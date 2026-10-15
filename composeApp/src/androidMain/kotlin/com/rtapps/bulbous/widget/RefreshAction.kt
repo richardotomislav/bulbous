@@ -27,7 +27,9 @@ class RefreshAction : ActionCallback, KoinComponent {
     ) {
         withContext(Dispatchers.IO) {
             try {
-                repository.discoverBulbs(forceRefresh = true)
+                // Merge discovery: bulbs that miss this broadcast keep their stored name, home
+                // and hidden flag instead of being wiped from the persisted list.
+                repository.discoverBulbs()
                 AppLogger("App", true).i("RefreshAction", "Manual bulb discovery triggered from widget")
             } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e

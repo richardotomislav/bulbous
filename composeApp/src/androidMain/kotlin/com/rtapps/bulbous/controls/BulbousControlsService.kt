@@ -19,6 +19,7 @@ import com.rtapps.bulbous.R
 import com.rtapps.bulbous.model.WizConstants
 import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
+import com.rtapps.bulbous.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -33,8 +34,12 @@ import org.koin.core.component.inject
 import java.util.concurrent.Flow as JFlow
 
 /**
- * ControlsProviderService for exposing WiZ bulbs in the Android 11+ power-menu
- * device controls panel. Each bulb appears as a light with toggle + brightness slider.
+ * ControlsProviderService exposing the active home's bulbs and rooms in the Android 11+ power-menu
+ * device controls panel. Each entity appears as a light with a toggle button plus brightness
+ * slider; the toggle button's action description is what TalkBack reads for the control.
+ *
+ * The visible set comes from [BulbActionsFacade]; the repository is only used for the brightness
+ * writes, which the facade deliberately does not own.
  *
  * API Level: 30+ (ControlsProviderService)
  */
@@ -65,7 +70,7 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
             facade.awaitReady()
             // Emit current bulbs and complete (excluding hidden ones)
             facade.visibleEntitiesNow().forEach { bulb ->
-                val subtitle = if (bulb.isGroup) getString(R.string.controls_bulb_group_subtitle) else bulb.ip
+                val subtitle = if (bulb.isRoom) getString(R.string.controls_bulb_room_subtitle) else bulb.ip
                 emit(Control.StatelessBuilder(bulb.mac, getPendingIntent())
                     .setTitle(bulb.displayName)
                     .setSubtitle(subtitle)
@@ -88,9 +93,9 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                 controlIds.forEach { mac ->
                     val bulb = bulbs.find { it.mac == mac }
                     if (bulb != null) {
-                        val isGroup = bulb.isGroup
-                        val subtitle = if (isGroup) {
-                            if (bulb.state) getString(R.string.controls_group_on_subtitle, bulb.dimming) else getString(R.string.controls_group_off_subtitle)
+                        val isRoom = bulb.isRoom
+                        val subtitle = if (isRoom) {
+                            if (bulb.state) getString(R.string.controls_room_on_subtitle, bulb.dimming) else getString(R.string.controls_room_off_subtitle)
                         } else {
                             if (bulb.state) getString(R.string.controls_bulb_on_subtitle, bulb.dimming) else getString(R.string.bulb_off)
                         }
@@ -102,7 +107,15 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                             .setControlTemplate(
                                 ToggleRangeTemplate(
                                     "toggle_range_${bulb.mac}",
-                                    ControlButton(bulb.state, bulb.state.toString()),
+                                    // The button's action description is the label TalkBack reads
+                                    // ("Turn off"), so it must be text, not the raw boolean.
+                                    ControlButton(
+                                        bulb.state,
+                                        getString(
+                                            if (bulb.state) R.string.controls_action_turn_off
+                                            else R.string.controls_action_turn_on
+                                        )
+                                    ),
                                     RangeTemplate(
                                         "range_${bulb.mac}",
                                         WizConstants.MIN_DIMMING.toFloat(),
@@ -148,6 +161,7 @@ class BulbousControlsService : ControlsProviderService(), KoinComponent {
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
+                AppLogger("Controls").w("BulbousControlsService", "Control action failed: ${e.message}")
                 consumer.accept(ControlAction.RESPONSE_FAIL)
             }
         }

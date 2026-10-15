@@ -106,9 +106,16 @@ class RateLimiter(
     
     companion object {
         /**
+         * Requests-per-second cap of [DEFAULT]. The effects engine's frame cadence is derived
+         * from it (see `EffectsEngine.MIN_FRAME_INTERVAL`) so streaming always keeps headroom on
+         * the per-bulb bucket for the user's own commands.
+         */
+        const val DEFAULT_MAX_REQUESTS_PER_SECOND = 10
+
+        /**
          * Default rate limiter: 10 requests per second per bulb
          */
-        val DEFAULT = RateLimiter(maxRequests = 10, windowDuration = 1000.milliseconds)
+        val DEFAULT = RateLimiter(maxRequests = DEFAULT_MAX_REQUESTS_PER_SECOND, windowDuration = 1000.milliseconds)
         
         /**
          * Strict rate limiter for sensitive operations: 5 requests per second

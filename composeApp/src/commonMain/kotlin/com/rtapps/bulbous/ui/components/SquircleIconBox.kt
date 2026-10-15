@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 
-/** Standard icon-container sizes used across bulb/group/setup cards. */
+/** Standard icon-container sizes used across bulb/room/setup cards. */
 object SquircleIconBoxSize {
     val Small: Dp = 42.dp
     val Medium: Dp = 48.dp
@@ -22,8 +22,8 @@ object SquircleIconBoxSize {
 
 /**
  * Shared squircle-shaped icon container (theme `squircle` token), replacing
- * the ad hoc `CircleShape` icon boxes previously duplicated across BulbCard,
- * BulbListScreen's EmptyState, and ManageBulbsScreen's GroupIconOption.
+ * the ad hoc `CircleShape` icon boxes previously duplicated across entity
+ * cards, the Luces empty state, and ManageScreen's RoomIconOption.
  */
 @Composable
 fun SquircleIconBox(

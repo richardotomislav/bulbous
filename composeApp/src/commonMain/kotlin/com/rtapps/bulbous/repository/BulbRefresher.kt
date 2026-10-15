@@ -13,7 +13,7 @@ import kotlinx.coroutines.sync.withLock
  * Owns the single-bulb refresh path (direct protocol query, falling back to broadcast discovery
  * if the bulb's last-known IP no longer responds) — extracted out of [BulbRepository.refreshBulb],
  * which still exposes the public method (thin delegation for the physical-bulb case; the
- * group-fanout case stays on the repository since it recurses back into `refreshBulb` itself).
+ * room-fanout case stays on the repository since it recurses back into `refreshBulb` itself).
  *
  * Takes the repository's bulb list/mutex directly (rather than duplicating state) plus callbacks
  * for the shared "mutate one bulb by mac" primitive and persistence, so a refresh still flows
@@ -82,8 +82,14 @@ class BulbRefresher(
             result.map { Unit }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            // Network exception: mark bulb as offline
-            try { mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } } } catch (_: Exception) {}
+            // Network exception: best-effort offline mark — the refresh failure below is what the
+            // caller sees, but a mark that fails on its own must not disappear silently.
+            try {
+                mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
+            } catch (markFailure: Exception) {
+                if (markFailure is kotlinx.coroutines.CancellationException) throw markFailure
+                logger.w("BulbRefresher", "Could not mark $mac offline: ${markFailure.message}")
+            }
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRefresher", "refreshBulb", e))
         }
     }

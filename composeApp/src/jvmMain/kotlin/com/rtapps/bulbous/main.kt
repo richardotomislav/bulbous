@@ -14,12 +14,14 @@ import androidx.compose.ui.window.rememberTrayState
 import com.rtapps.bulbous.di.appModule
 import com.rtapps.bulbous.di.initializeApp
 import com.rtapps.bulbous.di.platformModule
+import com.rtapps.bulbous.repository.BulbActionsFacade
 import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.HttpLogServer
 import com.rtapps.bulbous.util.LogConfig
 import com.rtapps.bulbous.util.MemoryLogStorage
 import com.rtapps.bulbous.viewmodel.BulbViewModel
+import com.rtapps.bulbous.viewmodel.ThemeViewModel
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.core.component.KoinComponent
@@ -50,6 +52,7 @@ fun main() {
     application {
         val repository = remember { DesktopApp.get<BulbRepository>() }
         val viewModel = remember { DesktopApp.get<BulbViewModel>() }
+        val themeViewModel = remember { DesktopApp.get<ThemeViewModel>() }
 
         // Shared bootstrap sequence (loadPersistedBulbs -> refreshAllBulbs -> discoverBulbs),
         // matching Android's order exactly — see di/AppModule.kt.
@@ -60,15 +63,17 @@ fun main() {
         // Start local HTTP log server and manage repository lifecycle.
         // The server is unauthenticated and exposes full app logs on the LAN, so it stays
         // off by default; opt in with -DenableLogServer=true.
-        DisposableEffect(Unit) {
-            val server = if (System.getProperty("enableLogServer") == "true") {
+        val logServer = remember {
+            if (System.getProperty("enableLogServer") == "true") {
                 HttpLogServer().also { it.start(8080) }
             } else {
                 AppLogger("App", false).i("Main", "log server disabled (pass -DenableLogServer=true to enable)")
                 null
             }
+        }
+        DisposableEffect(Unit) {
             onDispose {
-                server?.close()
+                logServer?.close()
                 repository.close()
             }
         }
@@ -81,8 +86,16 @@ fun main() {
         // System Tray (always active, uses ApplicationScope receiver)
         BulbousTray(
             viewModel = viewModel,
+            facade = remember { DesktopApp.get<BulbActionsFacade>() },
             trayState = trayState,
-            onShowWindow = { showWindow = true }
+            onShowWindow = { showWindow = true },
+            onExit = {
+                // exitApplication() = exitProcess(0), which never runs onDispose — flush and
+                // close here so the last debounce window is not lost.
+                logServer?.close()
+                repository.close()
+                exitApplication()
+            }
         )
 
         // Main window (can be hidden)
@@ -93,7 +106,7 @@ fun main() {
                 state = WindowState(size = DpSize(420.dp, 720.dp)),
                 icon = painterResource(Res.drawable.app_icon)
             ) {
-                App(viewModel)
+                App(viewModel, themeViewModel)
             }
         }
     }

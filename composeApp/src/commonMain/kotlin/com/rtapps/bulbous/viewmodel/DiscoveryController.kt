@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
@@ -21,7 +22,7 @@ import bulbous.composeapp.generated.resources.*
  * Owns discovery start/stop, setup-flow discovery state (`discoveryLogs`, `currentScanningIp`,
  * `discoveredSetupBulbs`), and onboarding-completion — extracted out of [BulbViewModel], which
  * still exposes the SAME public StateFlows/methods (thin delegation) so screens
- * (OnboardingScreen/ScanningScreen/ManageBulbsScreen) keep calling `viewModel.discover()`,
+ * (OnboardingScreen/ScanningScreen/ManageScreen) keep calling `viewModel.discover()`,
  * `viewModel.discoveryLogs`, etc. unchanged.
  *
  * Takes the owning ViewModel's [scope] (so launched work is cancelled with the ViewModel) plus
@@ -55,24 +56,39 @@ class DiscoveryController(
      * [BulbViewModel.toggleAll] to reuse the same "busy" indicator discovery shows, preserving
      * the pre-extraction behavior where a global toggle-all also toggled `_isDiscovering`.
      */
-    suspend fun withDiscoveringFlag(block: suspend () -> Unit) {
+    suspend fun <T> withDiscoveringFlag(block: suspend () -> T): T {
         _isDiscovering.value = true
         try {
-            block()
+            return block()
         } finally {
             _isDiscovering.value = false
         }
     }
 
-    fun discover(forceRefresh: Boolean = false) {
+    /**
+     * A failure coming back from the repository carries the repository/protocol layer's own
+     * (English) text, so it is only the `%s` detail of a localized frame — the same contract
+     * [BulbViewModel.controlError] uses. Passing the raw `WizError` through put English text
+     * straight into the error banner (e.g. the add-by-IP duplicate-MAC message).
+     */
+    private suspend fun framedError(
+        result: Result<*>,
+        errorRes: StringResource,
+        factory: (String, Throwable?) -> WizError = { message, cause -> WizError.BulbError(message, cause) }
+    ): WizError {
+        val cause = result.exceptionOrNull()
+        return factory(getString(errorRes, cause?.message ?: ""), cause)
+    }
+
+    fun discover() {
         if (_isDiscovering.value) return
         scope.launch {
             _isDiscovering.value = true
             onError(null)
             try {
-                val result = repository.discoverBulbs(forceRefresh = forceRefresh)
+                val result = repository.discoverBulbs()
                 if (result.isFailure) {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.discovery_failed) { m, c -> WizError.DiscoveryError(m, c) })
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -102,7 +118,7 @@ class DiscoveryController(
                     val currentMacs = bulbs.value.map { it.mac }.toSet()
                     _discoveredSetupBulbs.value = found.filter { it.mac !in currentMacs }
                 } else {
-                    onError((result.exceptionOrNull() as? WizError) ?: WizError.UnknownError(result.exceptionOrNull()?.message ?: "Unknown error"))
+                    onError(framedError(result, Res.string.error_setup_discovery_failed) { m, c -> WizError.DiscoveryError(m, c) })
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -125,7 +141,7 @@ class DiscoveryController(
                     // Remove from discovered list
                     _discoveredSetupBulbs.update { it.filter { b -> b.mac != bulb.mac } }
                 } else {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.error_add_bulb_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -145,7 +161,7 @@ class DiscoveryController(
                     repository.saveBulbs()
                     onBulbRemoved(mac)
                 } else {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.error_remove_bulb_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -167,7 +183,7 @@ class DiscoveryController(
                 if (result.isSuccess) {
                     addBulbToMain(result.getOrThrow())
                 } else {
-                    onError(result.exceptionOrNull() as? WizError)
+                    onError(framedError(result, Res.string.error_add_bulb_ip_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -233,12 +249,9 @@ class DiscoveryController(
                 }
                 repository.saveBulbs()
 
-                val currentSettings = repository.settings.value
-                val newSettings = currentSettings.copy(
-                    isOnboardingCompleted = true,
-                    isInOnboarding = false
-                )
-                repository.saveSettings(newSettings)
+                repository.updateSettings {
+                    it.copy(isOnboardingCompleted = true, isInOnboarding = false)
+                }
 
                 // Clear the setup discovery list
                 _discoveredSetupBulbs.value = emptyList()
