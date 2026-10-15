@@ -167,7 +167,7 @@ class ScheduleRunner(
      * to send, both come back false: neither is a failed fire.
      */
     private suspend fun apply(run: DueRun, scenes: List<CapturedScene>): Boolean {
-        val applied = when (val action = run.action) {
+        val result = when (val action = run.action) {
             is ActionRef.Power -> applyPower(run.target, action.on)
 
             is ActionRef.Mode -> {
@@ -180,18 +180,18 @@ class ScheduleRunner(
                 if (scene == null) skipUnresolvable(run) else applyParams(listOf(run.target), scene.params)
             }
         }
-        if (applied.isFailure) {
+        if (result.isFailure) {
             logger.w(
                 "ScheduleRunner",
                 "A fired run did not reach its target",
                 context = mapOf(
                     "rule" to run.id,
                     "target" to run.target,
-                    "error" to applied.exceptionOrNull()?.message.orEmpty()
+                    "error" to result.exceptionOrNull()?.message.orEmpty()
                 )
             )
         }
-        return applied.isFailure
+        return result.isFailure
     }
 
     /**
