@@ -14,6 +14,8 @@ import kotlin.test.fail
  * - Composables: spacing (paddings, arrangements, elevations, Spacer gaps) comes from `Spacing`
  *   tokens, not literal `.dp` values (coding-standards.md).
  * - File size: screens and repository files stay under the cap that keeps them reviewable.
+ * - Text constants: `model`/`repository` hold no sentence under a name that marks it as text
+ *   (ERROR_/MESSAGE_/TEXT_/LABEL_) - that is English UI text waiting for a path to the banner (#35).
  *
  * Known limit: the spacing rule covers spacing positions only - component dimensions (icon and
  * hero sizes, shape radii, layout thresholds) are deliberately out of scope.
@@ -106,6 +108,32 @@ class ResourceLintTest {
             .filter { (_, lines) -> lines > cap }
             .map { (file, lines) -> "${file.relativeTo(moduleDir)}: $lines lines" }
         assertTrue(offenders.isEmpty(), "files over $cap lines - decompose into collaborators:\n${offenders.joinToString("\n")}")
+    }
+
+    @Test
+    fun `model and repository declare no sentence-like text constants`() {
+        // #35: an English sentence in a constant is UI text with a path to the banner. The rule
+        // stays narrow - only names that mark text (ERROR_/MESSAGE_/TEXT_/LABEL_) and only
+        // sentence-shaped values: a log tag ("BulbRepository") is neither, and the English
+        // diagnostics the logs need are thrown, not declared here.
+        val textConstant = Regex("""(?:const\s+)?val\s+((?:ERROR|MESSAGE|TEXT|LABEL)_[A-Z0-9_]*)\s*=\s*"([^"]*)"""")
+        val sentence = Regex("""[A-Z][^"]* [^"]*""")
+        val roots = listOf(
+            "src/commonMain/kotlin/com/rtapps/bulbous/model",
+            "src/commonMain/kotlin/com/rtapps/bulbous/repository",
+        )
+        val offenders = roots
+            .map { File(moduleDir, it) }
+            .flatMap { root -> root.walkTopDown().filter { it.isFile && it.extension == "kt" } }
+            .flatMap { file ->
+                textConstant.findAll(file.readText())
+                    .filter { sentence.matches(it.groupValues[2]) }
+                    .map { "${file.relativeTo(moduleDir)}: ${it.groupValues[1]} = \"${it.groupValues[2]}\"" }
+            }
+        assertTrue(
+            offenders.isEmpty(),
+            "sentences under a text name - user-visible text comes from composeResources:\n${offenders.joinToString("\n")}",
+        )
     }
 
     private fun keysOf(file: File): List<String> =

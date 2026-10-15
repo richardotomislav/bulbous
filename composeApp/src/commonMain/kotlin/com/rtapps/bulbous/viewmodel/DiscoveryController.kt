@@ -39,6 +39,9 @@ class DiscoveryController(
 ) {
     private val log = AppLogger("DiscoveryController", false)
 
+    /** The factory [framedError] builds a discovery failure with (its default is a bulb failure). */
+    private val asDiscoveryError: (String, Throwable?) -> WizError = { m, c -> WizError.DiscoveryError(m, c) }
+
     private val _isDiscovering = MutableStateFlow(false)
     val isDiscovering: StateFlow<Boolean> = _isDiscovering.asStateFlow()
 
@@ -67,17 +70,17 @@ class DiscoveryController(
 
     /**
      * A failure coming back from the repository carries the repository/protocol layer's own
-     * (English) text, so it is only the `%s` detail of a localized frame — the same contract
-     * [BulbViewModel.controlError] uses. Passing the raw `WizError` through put English text
-     * straight into the error banner (e.g. the add-by-IP duplicate-MAC message).
+     * (English) text, so it is logged and replaced by the localized reason for its kind — the
+     * same contract [BulbViewModel.controlError] uses. Passing the raw `WizError` through put
+     * English text straight into the error banner (e.g. the add-by-IP duplicate-MAC message).
      */
     private suspend fun framedError(
-        result: Result<*>,
+        cause: Throwable?,
         errorRes: StringResource,
         factory: (String, Throwable?) -> WizError = { message, cause -> WizError.BulbError(message, cause) }
     ): WizError {
-        val cause = result.exceptionOrNull()
-        return factory(getString(errorRes, cause?.message ?: ""), cause)
+        log.e("DiscoveryController", "Discovery action failed", null, cause)
+        return factory(framedFailureText(errorRes, cause), cause)
     }
 
     fun discover() {
@@ -88,11 +91,11 @@ class DiscoveryController(
             try {
                 val result = repository.discoverBulbs()
                 if (result.isFailure) {
-                    onError(framedError(result, Res.string.discovery_failed) { m, c -> WizError.DiscoveryError(m, c) })
+                    onError(framedError(result.exceptionOrNull(), Res.string.discovery_failed, asDiscoveryError))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                onError(WizError.DiscoveryError(getString(Res.string.discovery_failed, e.message ?: ""), e))
+                onError(framedError(e, Res.string.discovery_failed, asDiscoveryError))
             } finally {
                 _isDiscovering.value = false
             }
@@ -118,11 +121,11 @@ class DiscoveryController(
                     val currentMacs = bulbs.value.map { it.mac }.toSet()
                     _discoveredSetupBulbs.value = found.filter { it.mac !in currentMacs }
                 } else {
-                    onError(framedError(result, Res.string.error_setup_discovery_failed) { m, c -> WizError.DiscoveryError(m, c) })
+                    onError(framedError(result.exceptionOrNull(), Res.string.error_setup_discovery_failed, asDiscoveryError))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                onError(WizError.DiscoveryError(getString(Res.string.error_setup_discovery_failed, e.message ?: ""), e))
+                onError(framedError(e, Res.string.error_setup_discovery_failed, asDiscoveryError))
             } finally {
                 _isDiscovering.value = false
             }
@@ -141,11 +144,11 @@ class DiscoveryController(
                     // Remove from discovered list
                     _discoveredSetupBulbs.update { it.filter { b -> b.mac != bulb.mac } }
                 } else {
-                    onError(framedError(result, Res.string.error_add_bulb_failed))
+                    onError(framedError(result.exceptionOrNull(), Res.string.error_add_bulb_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                onError(WizError.BulbError(getString(Res.string.error_add_bulb_failed, e.message ?: ""), e))
+                onError(framedError(e, Res.string.error_add_bulb_failed))
             }
         }
     }
@@ -161,11 +164,11 @@ class DiscoveryController(
                     repository.saveBulbs()
                     onBulbRemoved(mac)
                 } else {
-                    onError(framedError(result, Res.string.error_remove_bulb_failed))
+                    onError(framedError(result.exceptionOrNull(), Res.string.error_remove_bulb_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                onError(WizError.BulbError(getString(Res.string.error_remove_bulb_failed, e.message ?: ""), e))
+                onError(framedError(e, Res.string.error_remove_bulb_failed))
             }
         }
     }
@@ -183,11 +186,11 @@ class DiscoveryController(
                 if (result.isSuccess) {
                     addBulbToMain(result.getOrThrow())
                 } else {
-                    onError(framedError(result, Res.string.error_add_bulb_ip_failed))
+                    onError(framedError(result.exceptionOrNull(), Res.string.error_add_bulb_ip_failed))
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
-                onError(WizError.BulbError(getString(Res.string.error_add_bulb_ip_failed, e.message ?: ""), e))
+                onError(framedError(e, Res.string.error_add_bulb_ip_failed))
             } finally {
                 _isDiscovering.value = false
             }
@@ -228,7 +231,7 @@ class DiscoveryController(
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 _discoveryLogs.update { it + "Error during scan: ${e.message}" }
-                onError(WizError.DiscoveryError(getString(Res.string.error_deep_scan_failed, e.message ?: ""), e))
+                onError(framedError(e, Res.string.error_deep_scan_failed, asDiscoveryError))
             } finally {
                 _isDiscovering.value = false
                 _currentScanningIp.value = null

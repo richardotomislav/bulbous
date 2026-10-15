@@ -54,17 +54,6 @@ object WizConstants {
     const val DEFAULT_LOCAL_IP = "192.168.1.1"
     const val UDP_BUFFER_SIZE = 4096
     
-    // Error messages
-    const val ERROR_RATE_LIMIT_EXCEEDED = "Rate limit exceeded"
-    const val ERROR_SOCKET_CLOSED = "Socket is closed"
-    const val ERROR_BULB_NOT_FOUND = "Bulb not found"
-    const val ERROR_INVALID_PARAMS = "Invalid parameters"
-    const val ERROR_COMMAND_TIMEOUT = "Command timed out"
-    const val ERROR_COMMAND_FAILED = "Command failed"
-    const val ERROR_PARSE_FAILED = "Failed to parse response"
-    const val ERROR_DISCOVERY_FAILED = "Discovery failed"
-    const val ERROR_OPERATION_FAILED = "Operation failed"
-    
     // Log tags
     const val LOG_TAG_PROTOCOL = "BulbousProtocol"
     const val LOG_TAG_REPOSITORY = "BulbRepository"

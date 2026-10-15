@@ -8,7 +8,6 @@ import com.rtapps.bulbous.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.getString
 import bulbous.composeapp.generated.resources.*
 
 /**
@@ -205,11 +204,13 @@ class HomeRoomController(
     }
 
     /**
-     * Room failures come back carrying the repository's own (English) text, so it is only the
-     * `%s` detail of a localized frame.
+     * Room failures come back carrying the repository's own (English) text, so it is logged and
+     * replaced by the localized reason for its kind.
      */
-    private suspend fun framedError(cause: Throwable?, errorRes: StringResource): WizError =
-        WizError.BulbError(getString(errorRes, cause?.message ?: ""), cause)
+    private suspend fun framedError(cause: Throwable?, errorRes: StringResource): WizError {
+        log.e("HomeRoomController", "Room action failed", null, cause)
+        return WizError.BulbError(framedFailureText(errorRes, cause), cause)
+    }
 
     fun updateHomeOrder(homeId: String, newOrder: List<String>) {
         scope.launch {

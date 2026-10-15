@@ -57,7 +57,7 @@ class BulbousProtocol(
             return Result.failure(CommonErrorHandler.createError(
                 "BulbousProtocol",
                 "sendCommand",
-                WizConstants.ERROR_RATE_LIMIT_EXCEEDED + " for $ip",
+                "Rate limit exceeded for $ip",
                 mapOf("ip" to ip)
             ))
         }
@@ -139,7 +139,7 @@ class BulbousProtocol(
             }
             
             return Result.failure(WizError.NetworkError(
-                WizConstants.ERROR_COMMAND_TIMEOUT + " to $ip after ${WizConstants.MAX_RETRIES} attempts"
+                "Command timed out to $ip after ${WizConstants.MAX_RETRIES} attempts"
             ))
             
         } finally {

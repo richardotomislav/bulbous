@@ -251,7 +251,8 @@ class BulbViewModel(
                     }
                 } catch (e: Exception) {
                     if (e is kotlinx.coroutines.CancellationException) throw e
-                    _lastError.value = WizError.BulbError(getString(errorRes, e.message ?: ""), e)
+                    log.e("BulbViewModel", "Throttled control failed", null, e)
+                    _lastError.value = WizError.BulbError(framedFailureText(errorRes, e), e)
                 }
             }
         }
@@ -377,16 +378,18 @@ class BulbViewModel(
         }
     }
 
-    // Always localizes the frame and keeps the raw exception as the cause (and as the `%s`
-    // detail): passing a WizError through untouched put the English repository/protocol message
-    // straight into the user-visible banner. A refused write keeps its own type instead of the
-    // frame, since the one thing that fixes it is the setting its localized text names.
+    // Always localizes the frame and its reason and keeps the raw exception as the cause only:
+    // passing a WizError through untouched put the English repository/protocol message straight
+    // into the user-visible banner, `%s` detail included (#35). A refused write keeps its own type
+    // instead of the frame, since the one thing that fixes it is the setting its localized text
+    // names.
     private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource): WizError {
         val failure = result.exceptionOrNull()
         return if (failure is WizError.LocalControlRestrictedError) {
             failure
         } else {
-            WizError.BulbError(getString(errorRes, failure?.message ?: ""), failure)
+            log.e("BulbViewModel", "Control action failed", null, failure)
+            WizError.BulbError(framedFailureText(errorRes, failure), failure)
         }
     }
 
@@ -695,11 +698,14 @@ class BulbViewModel(
         }
     }
 
-    /** Localized prefix plus the failure's own (English) reason, as the other error paths do. */
+    /** Localized prefix plus the localized reason for the failure's kind; the raw cause is logged. */
     private suspend fun backupError(
         cause: Throwable,
         errorRes: org.jetbrains.compose.resources.StringResource
-    ): WizError = WizError.StorageError(getString(errorRes, cause.message ?: ""), cause)
+    ): WizError {
+        log.e("BulbViewModel", "Backup operation failed", null, cause)
+        return WizError.StorageError(framedFailureText(errorRes, cause), cause)
+    }
 
     /**
      * Applies [transform] to the current settings and persists the result, logging (rather than
