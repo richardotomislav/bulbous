@@ -180,6 +180,39 @@ class BulbControlOperations(
         }
     }
 
+    /**
+     * Re-activates the manufacturer Rhythm preset of every MAC in [macs] (the Control screen's
+     * scope: one Bulb, one Room, or a multi-selection).
+     */
+    suspend fun reactivateRhythmTargets(macs: List<String>): Result<Unit> =
+        fanOutToTargets(macs, "reactivate rhythm") { reactivateRhythm(it) }
+
+    /**
+     * Re-activates a bulb's own manufacturer Rhythm preset — the one scheduling-like behaviour the
+     * bulb does by itself.
+     *
+     * Deliberately NOT the turn-on path: it writes no dimming, temperature, mode or scene, since the
+     * bulb only resumes the preset for a write that carries none of them (see
+     * [WizBulbControl.reactivateRhythm]). Brightness and temperature stay untouched locally too —
+     * the bulb re-reports preset and level on the responsive poll.
+     */
+    private suspend fun reactivateRhythm(mac: String): Result<Unit> {
+        if (WizBulb.isRoomId(mac)) {
+            return applyToRoomOrBulb(mac, "reactivate rhythm") { memberMac -> reactivateRhythm(memberMac) }
+        }
+        val oldBulb = mutex.withLock { bulbs.value.find { it.mac == mac } }
+            ?: return Result.failure(WizError.BulbError("Bulb $mac not found"))
+
+        return withOptimisticUpdate(mac, { it.copy(state = true) }) {
+            val result = bulbControl.reactivateRhythm(oldBulb.ip)
+            if (result.isFailure) {
+                return@withOptimisticUpdate Result.failure(result.exceptionOrNull() ?: WizError.BulbError("Rhythm re-activation failed"))
+            }
+            scheduleResponsivePoll(mac)
+            Result.success(Unit)
+        }
+    }
+
     // ── Multi-target control ────────────────────────────────────────────────────────────────
     // A pushed Control screen acts on a scope of one or many MACs (Bulb, Room, multi-selection).
     // The per-mac functions above are already Room-aware, so these wrappers stay thin; each target

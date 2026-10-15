@@ -324,6 +324,17 @@ class BulbViewModel(
     }
 
     /**
+     * Re-activates the bulb's own manufacturer Rhythm preset on every MAC in [macs]. Not a light
+     * mode: it is the one command that resumes the preset, so it does not go through [applyLightMode].
+     */
+    fun reactivateRhythm(macs: List<String>) {
+        viewModelScope.launch {
+            val result = repository.reactivateRhythm(macs)
+            if (result.isFailure) _lastError.value = controlError(result, Res.string.error_rhythm)
+        }
+    }
+
+    /**
      * Captures the current scope's applied protocol parameters as a Scene and persists them.
      * [sceneCaptured] flips true briefly on success so the screen can confirm it. The Scene's
      * name comes from the caller's naming dialog; its scope keeps a Room id as one id, so the

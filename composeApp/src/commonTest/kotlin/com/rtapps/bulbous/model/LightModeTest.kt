@@ -75,6 +75,22 @@ class LightModeTest {
     }
 
     @Test
+    fun `a scope whose members disagree on the Rhythm preset reports none, so the chip stays absent`() {
+        val preset = 5
+        val reportsIt = bulb(mac = "AAAAAAAAAAAA").copy(schdPsetId = preset)
+        val reportsAnother = bulb(mac = "BBBBBBBBBBBB").copy(schdPsetId = 7)
+        val reportsNone = bulb(mac = "CCCCCCCCCCCC")
+
+        // A bulb with no preset reports none, the same as a scope that cannot agree on one: the
+        // Control screen only ever asks whether the aggregate carries a preset.
+        assertEquals(null, listOf(reportsNone).aggregateBulb().schdPsetId)
+        assertEquals(preset, listOf(reportsIt).aggregateBulb().schdPsetId)
+        assertEquals(preset, listOf(reportsIt, reportsIt).aggregateBulb().schdPsetId)
+        assertEquals(null, listOf(reportsIt, reportsAnother).aggregateBulb().schdPsetId)
+        assertEquals(null, listOf(reportsIt, reportsNone).aggregateBulb().schdPsetId)
+    }
+
+    @Test
     fun `a selection's temperature window is the union of what its members report`() {
         val selection = listOf(
             bulb(mac = "AAAAAAAAAAAA", temp = 3000).copy(cctRange = listOf(2700, 2700, 6500, 6500)),

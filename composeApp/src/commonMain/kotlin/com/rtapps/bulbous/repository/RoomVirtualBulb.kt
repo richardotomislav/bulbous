@@ -3,6 +3,7 @@ package com.rtapps.bulbous.repository
 import com.rtapps.bulbous.model.Room
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.aggregatedTempRange
+import com.rtapps.bulbous.model.unanimousRhythmPresetId
 
 /**
  * Pure aggregation of a [Room]'s member bulbs into the single virtual [WizBulb] the UI
@@ -48,6 +49,9 @@ fun buildVirtualRoomBulb(room: Room, actualBulbs: List<WizBulb>): WizBulb {
         b = rgbBulb?.b,
         rssi = if (members.isNotEmpty()) members.map { it.rssi }.average().toInt().coerceIn(-100, 0) else -60,
         speed = members.firstOrNull { it.speed != null }?.speed,
+        // Only when every member reports the same one: otherwise the Rhythm chip would promise a
+        // one-tap rhythm for a Room where it would only take on some of the bulbs.
+        schdPsetId = members.unanimousRhythmPresetId(),
         alias = room.name,
         homeId = room.homeId,
         hasRgb = supportsRgb,

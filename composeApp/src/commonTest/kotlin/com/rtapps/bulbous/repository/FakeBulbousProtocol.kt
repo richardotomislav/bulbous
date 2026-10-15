@@ -54,6 +54,13 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
 
     val turnOnCalls: MutableList<Pair<String, Int>> = mutableListOf()
     val turnOffCalls: MutableList<String> = mutableListOf()
+
+    /**
+     * IPs sent the bare Rhythm re-activation. Kept apart from [turnOnCalls] because the whole
+     * point of that command is what it does NOT carry — an assertion on this list alone, with
+     * every other command list empty, is the "no dimming/temp/sceneId/speed" check.
+     */
+    val reactivateRhythmCalls: MutableList<String> = mutableListOf()
     val setBrightnessCalls: MutableList<Pair<String, Int>> = mutableListOf()
     val setTemperatureCalls: MutableList<Triple<String, Int, Int>> = mutableListOf()
     val setColorCalls: MutableList<List<Int>> = mutableListOf()
@@ -106,6 +113,12 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
         turnOffCalls.add(ip)
         if (ip in localControlRefusedForIp) return refusedWrite()
         return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("turnOff failed")) else Result.success(true)
+    }
+
+    override suspend fun reactivateRhythm(ip: String): Result<Boolean> {
+        reactivateRhythmCalls.add(ip)
+        if (ip in localControlRefusedForIp) return refusedWrite()
+        return if (failControlCalls || ip in failControlForIp) Result.failure(WizError.NetworkError("reactivateRhythm failed")) else Result.success(true)
     }
 
     override suspend fun setBrightness(ip: String, dimming: Int): Result<Boolean> {
