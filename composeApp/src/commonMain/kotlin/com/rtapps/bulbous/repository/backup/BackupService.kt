@@ -97,12 +97,15 @@ class BackupService(private val persistence: BulbPersistence) {
          * value happens to equal its default must still be visible (and its absence below a
          * version bump would otherwise read as "dropped key"). Unknown keys are tolerated so a
          * same-version file with extra keys from a newer build stays readable.
+         *
+         * Deliberately NOT lenient: an import must validate (#17), and leniency would accept
+         * documents that are not JSON at all (unquoted keys/strings). Our own exports are plain
+         * strict JSON, so nothing this app writes is affected.
          */
         private val backupJson = Json {
             prettyPrint = true
             encodeDefaults = true
             ignoreUnknownKeys = true
-            isLenient = true
         }
     }
 }

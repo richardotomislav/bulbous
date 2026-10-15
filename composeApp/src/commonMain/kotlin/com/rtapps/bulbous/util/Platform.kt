@@ -2,6 +2,15 @@ package com.rtapps.bulbous.util
 
 interface Platform {
     val name: String
+
+    /**
+     * Whether [writeBackupFile]/[readBackupFile] are actually wired on this platform. Android's
+     * Storage Access Framework flows need an `ActivityResult` launcher registered on the activity
+     * and are not built yet, so Ajustes hides its whole backup section there (see
+     * `SettingsScreen`) instead of offering buttons that can only fail; the `actual`s still
+     * report the gap loudly if called from anywhere else.
+     */
+    val supportsBackupFiles: Boolean
 }
 
 expect fun getPlatform(): Platform

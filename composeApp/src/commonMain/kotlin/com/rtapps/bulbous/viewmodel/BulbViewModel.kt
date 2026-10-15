@@ -278,20 +278,6 @@ class BulbViewModel(
         globalTempFlow.tryEmit(GlobalTempUpdate(temp))
     }
 
-    fun setGlobalScene(sceneId: Int) {
-        repository.resetRateLimiter()
-        viewModelScope.launch {
-            repository.setGlobalScene(sceneId)
-        }
-    }
-
-    fun setGlobalColor(r: Int, g: Int, b: Int) {
-        repository.resetRateLimiter()
-        viewModelScope.launch {
-            repository.setGlobalColor(r, g, b)
-        }
-    }
-
     // ── Per-Bulb Actions ─────────────────────────────────────────────
 
     fun selectBulb(bulb: WizBulb?) {

@@ -132,6 +132,59 @@ class FileBulbStorageTest {
         }
     }
 
+    @Test
+    fun `null bulb fields decode to their defaults instead of quarantining the store`() = runTest {
+        withStorageHome {
+            // Written by a foreign or hand-edited producer: valid JSON, but null where the schema
+            // wants a value. Only ip/mac may drop their entry (see the test below); everything
+            // else must coerce to its default and leave the store readable.
+            storageFile("bulbs.json").writeText(
+                """[{"ip":"192.168.1.10","mac":"AABBCCDDEEFF","alias":null,"dimming":null,"homeId":null,"isHidden":null,"iconType":null}]"""
+            )
+
+            val loaded = FileBulbStorage().loadBulbs()
+
+            assertEquals(1, loaded.size)
+            assertEquals("", loaded.single().alias)
+            assertEquals(100, loaded.single().dimming)
+            assertEquals("default", loaded.single().homeId)
+            assertFalse(loaded.single().isHidden)
+            assertFalse(storageFile("bulbs.json.bak").exists(), "a null field must not quarantine the store")
+        }
+    }
+
+    @Test
+    fun `an entry with a null identity is dropped without quarantining the rest of the store`() = runTest {
+        withStorageHome {
+            // ip/mac have no default to coerce to, so that entry cannot become a bulb — but it
+            // must not take its neighbours down with it either.
+            storageFile("bulbs.json").writeText(
+                """[{"ip":null,"mac":"AABBCCDDEEFF"},{"ip":"192.168.1.11","mac":"112233445566","alias":"Cocina"}]"""
+            )
+
+            val loaded = FileBulbStorage().loadBulbs()
+
+            assertEquals(1, loaded.size)
+            assertEquals("112233445566", loaded.single().mac)
+            assertEquals("Cocina", loaded.single().alias)
+            assertFalse(storageFile("bulbs.json.bak").exists(), "the readable entry must not be quarantined away")
+        }
+    }
+
+    @Test
+    fun `null settings fields decode to their defaults instead of resetting the file`() = runTest {
+        withStorageHome {
+            storageFile("settings.json").writeText(
+                """{"language":null,"isOnboarded":null,"activeHomeId":null,"followSystem":null}"""
+            )
+
+            val loaded = FileBulbStorage().loadSettings()
+
+            assertEquals(AppSettings(), loaded)
+            assertFalse(storageFile("settings.json.bak").exists(), "a null field must not reset the settings")
+        }
+    }
+
     // ── corrupt file quarantine ──────────────────────────────────────
 
     @Test

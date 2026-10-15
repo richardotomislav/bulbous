@@ -2,7 +2,10 @@ package com.rtapps.bulbous.repository.core
 
 import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.model.BulbIconType
+import com.rtapps.bulbous.util.AppLogger
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
 
 /**
  * Platform-agnostic storage for known WiZ bulbs.
@@ -36,6 +39,42 @@ expect class BulbStorage {
      */
     suspend fun saveSettings(settings: com.rtapps.bulbous.model.AppSettings)
 }
+
+/**
+ * The storage decoder. Beyond plain leniency, `coerceInputValues` is what the store's null
+ * tolerance rests on: a JSON `null` on a field that has a default (every field except `ip`/`mac`)
+ * decodes to that default instead of throwing, where a single such field used to make the whole
+ * file unreadable and get it quarantined (ticket #4 / spec story 43).
+ */
+private val storedBulbsJson = Json {
+    ignoreUnknownKeys = true
+    isLenient = true
+    coerceInputValues = true
+}
+
+private val logger = AppLogger("BulbStorage")
+
+/**
+ * Decodes the persisted bulb list entry by entry, so one entry the schema cannot represent — a
+ * null or missing `ip`/`mac`, which have no default to coerce to — is dropped (and logged) instead
+ * of taking every other bulb in the store down with it. Throws only when [text] is not a JSON
+ * array, i.e. when the file as a whole is unreadable; the storages still quarantine that.
+ */
+fun decodeStoredBulbs(text: String): List<StoredBulbData> =
+    storedBulbsJson.parseToJsonElement(text).jsonArray.mapIndexedNotNull { index, entry ->
+        try {
+            storedBulbsJson.decodeFromJsonElement(StoredBulbData.serializer(), entry)
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.e(
+                "BulbStorage",
+                "Dropping an unreadable stored bulb entry",
+                context = mapOf("index" to index),
+                throwable = e
+            )
+            null
+        }
+    }
 
 /**
  * Simple data class for persisting bulb info.

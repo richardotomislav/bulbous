@@ -8,6 +8,9 @@ import java.net.NetworkInterface
 
 class AndroidPlatform : Platform {
     override val name: String = "Android ${Build.VERSION.SDK_INT}"
+
+    /** No SAF launcher is registered, so the Ajustes backup section stays hidden (ticket #17/#18). */
+    override val supportsBackupFiles: Boolean = false
 }
 
 actual fun getPlatform(): Platform = AndroidPlatform()
@@ -43,8 +46,9 @@ actual fun exportLogs(logs: String) {
  * Android gap (ticket #17): the Storage Access Framework flows are asynchronous and need an
  * `ActivityResult` launcher registered on the activity (the log export in `MainActivity` shows the
  * mechanism), and the ticket's backup flow is the desktop one. Backing up on Android is therefore
- * not wired yet — the shared Ajustes section surfaces this failure through the root ErrorSurface,
- * so the entry reports "not supported" instead of silently doing nothing.
+ * not wired yet — `Platform.supportsBackupFiles` is false, so Ajustes hides the whole backup
+ * section instead of showing buttons that could only fail; if these are ever reached anyway, the
+ * shared error surface still reports "not supported" rather than silently doing nothing.
  */
 private fun backupFilesUnsupported(): WizError =
     WizError.StorageError(

@@ -6,7 +6,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.decodeFromString
 import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
@@ -58,8 +57,9 @@ class FileBulbStorage {
     suspend fun loadBulbs(): List<WizBulb> = withContext(Dispatchers.IO) {
         if (!storageFile.exists()) return@withContext emptyList()
         try {
-            val storedBulbs = json.decodeFromString<List<StoredBulbData>>(storageFile.readText())
-            storedBulbs.map { it.toWizBulb() }
+            // Null-tolerant, per-entry (see decodeStoredBulbs): only a file that is not a JSON
+            // array at all is corrupt enough to quarantine.
+            decodeStoredBulbs(storageFile.readText()).map { it.toWizBulb() }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             quarantine(storageFile)

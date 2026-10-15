@@ -7,7 +7,6 @@ import com.rtapps.bulbous.model.WizBulb
 import com.rtapps.bulbous.util.AppLogger
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.decodeFromString
 
 /**
  * Android implementation of BulbStorage using SharedPreferences.
@@ -41,8 +40,9 @@ actual class BulbStorage actual constructor() {
         val prefs = prefs ?: return emptyList()
         val jsonString = prefs.getString(KEY_BULBS, "") ?: return emptyList()
         return try {
-            val storedBulbs = json.decodeFromString<List<StoredBulbData>>(jsonString)
-            storedBulbs.map { it.toWizBulb() }
+            // Same tolerant decode as the desktop store (decodeStoredBulbs): a null field no
+            // longer drops every bulb in the payload.
+            decodeStoredBulbs(jsonString).map { it.toWizBulb() }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             logger.e(

@@ -37,6 +37,7 @@ import com.rtapps.bulbous.ui.components.CollapsingHeaderTitle
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
+import com.rtapps.bulbous.util.getPlatform
 import com.rtapps.bulbous.util.haptic
 import com.rtapps.bulbous.viewmodel.BulbViewModel
 import com.rtapps.bulbous.viewmodel.ThemeViewModel
@@ -54,8 +55,8 @@ private val AppLanguages = listOf(
 private const val AppVersion = "1.0.0"
 
 /**
- * Ajustes: appearance, language, hidden bulbs, local-communication help, backup export/import,
- * log export and about.
+ * Ajustes: appearance, language, hidden bulbs, local-communication help, backup export/import
+ * (desktop only, gated on the platform's own capability flag), log export and about.
  *
  * Every write goes through [BulbViewModel] (i.e. `BulbRepository.updateSettings`), never through
  * a local `settings.copy(...)` — settings changes are serialized on the repository, and a stale
@@ -66,7 +67,7 @@ private const val AppVersion = "1.0.0"
 fun SettingsScreen(
     viewModel: BulbViewModel,
     themeViewModel: ThemeViewModel,
-    bottomContentPadding: Dp = 0.dp
+    bottomContentPadding: Dp = Spacing.None
 ) {
     val settings by viewModel.repository.settings.collectAsState()
     val hiddenBulbs by viewModel.hiddenBulbs.collectAsState()
@@ -215,7 +216,10 @@ fun SettingsScreen(
                         }
                     }
 
-                    item {
+                    // Desktop-only for now: the platform flag is the single source of that
+                    // decision (see Platform.supportsBackupFiles), so Android shows no
+                    // Export/Import buttons that could only fail.
+                    if (getPlatform().supportsBackupFiles) item {
                         SettingsSection(title = stringResource(Res.string.backup)) {
                             SettingsParagraph(stringResource(Res.string.backup_description))
                             RowDivider()

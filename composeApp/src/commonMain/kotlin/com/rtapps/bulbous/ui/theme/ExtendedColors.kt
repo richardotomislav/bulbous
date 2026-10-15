@@ -69,11 +69,12 @@ private val EmittedWarmColor = Color(0xFFFFC107)
 
 /**
  * The color a Bulb or Room is emitting right now: its RGB channels when known, else the
- * temperature ramp, else warm amber — grey while it is off. One definition for both the list
- * cards' gradient bars and the Control hero glow.
+ * temperature ramp, else warm amber — [offColor] while it is off. THE ramp definition: the list
+ * cards' gradient bars call this directly, and the row/hero tints (`bulbTint`) call it with the
+ * theme's neutral status color, so the two can never drift apart.
  */
-fun emittedColor(entity: WizBulb): Color {
-    if (!entity.state) return EmittedOffColor
+fun emittedColor(entity: WizBulb, offColor: Color = EmittedOffColor): Color {
+    if (!entity.state) return offColor
 
     val r = entity.r
     val g = entity.g

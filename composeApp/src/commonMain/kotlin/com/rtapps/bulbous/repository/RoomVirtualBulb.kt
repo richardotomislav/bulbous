@@ -8,9 +8,12 @@ import com.rtapps.bulbous.model.WizBulb
  * treats as one entity (state = any member on, dimming/temp/rssi = average across members,
  * color = first RGB-capable member, etc.) — extracted out of [BulbRepository]'s `bulbs` derived
  * `StateFlow` since it has no dependency on repository state beyond the two lists passed in.
+ *
+ * Hidden members are excluded, like in the Room command fan-out: a hidden bulb must not leak its
+ * state into a Room card (story 13, "never appear in any surface").
  */
 fun buildVirtualRoomBulb(room: Room, actualBulbs: List<WizBulb>): WizBulb {
-    val members = actualBulbs.filter { it.mac in room.bulbMacs }
+    val members = actualBulbs.filter { it.mac in room.bulbMacs && !it.isHidden }
     val isAnyOnline = members.any { it.isOnline }
     val isAnyOn = members.any { it.state }
 

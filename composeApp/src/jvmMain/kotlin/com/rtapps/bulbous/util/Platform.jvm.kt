@@ -9,6 +9,9 @@ import kotlinx.coroutines.withContext
 
 class JVMPlatform: Platform {
     override val name: String = "Java ${System.getProperty("java.version")}"
+
+    /** [writeBackupFile]/[readBackupFile] use the platform's own file dialogs here. */
+    override val supportsBackupFiles: Boolean = true
 }
 
 actual fun getPlatform(): Platform = JVMPlatform()
