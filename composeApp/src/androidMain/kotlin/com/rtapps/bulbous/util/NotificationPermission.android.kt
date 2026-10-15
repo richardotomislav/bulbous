@@ -8,6 +8,7 @@ import com.rtapps.bulbous.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import org.koin.core.context.GlobalContext
 
 /**
  * Android's side of [NotificationPermission]. The dialog itself belongs to [MainActivity] — a
@@ -60,4 +61,4 @@ class AndroidNotificationPermission(private val context: Context) : Notification
 }
 
 actual fun notificationPermission(): NotificationPermission =
-    org.koin.core.context.GlobalContext.get().get<AndroidNotificationPermission>()
+    GlobalContext.get().get<AndroidNotificationPermission>()
