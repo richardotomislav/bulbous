@@ -441,7 +441,7 @@
     <string name="details_capability_dimmable">Dimmable white</string>
     <!-- Joins two Capability facts. Positional so a translator can reorder them. -->
     <string name="details_capability_join">%1$s · %2$s</string>
-    <string name="details_kelvin_range">%1$d-%2$d K</string>
+    <string name="details_kelvin_range">%1$d-%2$d&#160;K</string>
     <string name="details_offline_title">Why it may be offline</string>
     <string name="details_offline_hint">A different Wi-Fi network or subnet, the 5 GHz band (WiZ bulbs only use 2.4 GHz), or the bulb lost power.</string>
     <string name="details_reboot">Reboot bulb</string>

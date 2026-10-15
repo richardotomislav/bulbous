@@ -26,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.SignalStrength
 import com.rtapps.bulbous.model.WizBulb
@@ -231,7 +230,11 @@ private fun capabilityLabel(details: BulbDetails): String {
     } ?: stringResource(Res.string.details_capability_dimmable)
 }
 
-/** One labelled fact. */
+/**
+ * One labelled fact. The value wraps rather than truncates: the Capability row's value is a
+ * sentence carrying a Kelvin window (#32), and cutting it hides the number the row exists for.
+ * The other rows' values are short enough that wrapping leaves them on their one line.
+ */
 @Composable
 private fun DetailRow(label: String, value: String) {
     Row(
@@ -250,8 +253,6 @@ private fun DetailRow(label: String, value: String) {
             style = MaterialTheme.typography.bodyMedium,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .weight(1f)
                 .padding(start = Spacing.SM)
