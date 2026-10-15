@@ -81,17 +81,15 @@ private val AccentColor = themeColor { it.primary }
 /** Below this the widget is too narrow for the count and for full-size rows. */
 private val NarrowWidth = 120.dp
 
-/** Below this the widget is a single row of cells, so rows tighten up. */
-private val ShortHeight = 120.dp
-
 /**
  * Glance-based home screen widget for the active home's bulbs and rooms (visible set from
  * [BulbActionsFacade], in the active home's custom order like the Luces screen).
  *
  * The layout is planned from the size the launcher actually provided ([widgetLayoutPlan]), so it
  * only ever renders whole rows - a half-visible row at the bottom edge was the device-confirmed
- * bug. Every tappable element carries an explicit content description for TalkBack, and the name
- * of every row and tile ellipsizes (Glance's own `Glance.AppWidget.Text` style).
+ * bug - opens no row the entities do not fill, and stretches the cells over the height the rows
+ * leave. Every tappable element carries an explicit content description for TalkBack, and the name
+ * of every cell ellipsizes (Glance's own `Glance.AppWidget.Text` style).
  */
 class BulbousWidget : GlanceAppWidget(), KoinComponent {
 
@@ -168,31 +166,19 @@ private fun BulbousWidgetContent(
     height: Dp
 ) {
     val isNarrow = width < NarrowWidth
-    val isCompact = isNarrow || height < ShortHeight
     val outerPadding = if (isNarrow) Spacing.XXS else Spacing.XS
     val gap = Spacing.XXS
-    val plan = widgetLayoutPlan(width, height, outerPadding, gap)
+    val plan = widgetLayoutPlan(width, height, outerPadding, gap, bulbs.size)
     // Only whole rows: everything past them would be cut off at the widget's edge.
     val shown = bulbs.inUserOrder(customOrder).take(plan.rows * plan.columns)
 
     Column(modifier = GlanceModifier.fillMaxSize().padding(outerPadding)) {
         if (plan.showHeader) {
-            WidgetHeader(context, bulbs, showCount = !isNarrow)
+            // One column is too narrow for the count beside the title: there it goes under it.
+            WidgetHeader(context, bulbs, showCount = !isNarrow, countBelowTitle = plan.columns == 1)
             Spacer(modifier = GlanceModifier.height(gap))
         }
-        if (plan.columns > 1) {
-            TileRows(context, shown, plan.columns)
-        } else {
-            Column(
-                modifier = GlanceModifier.fillMaxSize(),
-                verticalAlignment = CenterVertically
-            ) {
-                shown.forEachIndexed { index, bulb ->
-                    if (index > 0) Spacer(modifier = GlanceModifier.height(gap))
-                    BulbRow(context, bulb, isCompact)
-                }
-            }
-        }
+        CellGrid(context, shown, plan, gap)
     }
 }
 
@@ -214,7 +200,13 @@ private fun List<WizBulb>.inUserOrder(customOrder: List<String>): List<WizBulb> 
     }
 
 @Composable
-private fun WidgetHeader(context: Context, bulbs: List<WizBulb>, showCount: Boolean) {
+private fun WidgetHeader(
+    context: Context,
+    bulbs: List<WizBulb>,
+    showCount: Boolean,
+    countBelowTitle: Boolean
+) {
+    val count = if (showCount) headerCount(context, bulbs) else null
     Row(
         modifier = GlanceModifier
             .fillMaxWidth()
@@ -231,18 +223,28 @@ private fun WidgetHeader(context: Context, bulbs: List<WizBulb>, showCount: Bool
             colorFilter = androidx.glance.ColorFilter.tint(AccentColor)
         )
         Spacer(modifier = GlanceModifier.width(Spacing.XXS))
-        Text(
-            text = context.getString(R.string.app_name),
-            style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        )
-        Spacer(modifier = GlanceModifier.defaultWeight())
-        if (showCount) {
+        Column {
             Text(
-                text = headerCount(context, bulbs),
-                style = TextStyle(color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                text = context.getString(R.string.app_name),
+                style = TextStyle(color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             )
+            // A one-column widget has no room beside the title: the count ran into it on device.
+            if (count != null && countBelowTitle) CountText(count)
+        }
+        if (count != null && !countBelowTitle) {
+            Spacer(modifier = GlanceModifier.defaultWeight())
+            CountText(count)
         }
     }
+}
+
+/** The header's "<on> of <total> on", small and quiet next to or under the title. */
+@Composable
+private fun CountText(count: String) {
+    Text(
+        text = count,
+        style = TextStyle(color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+    )
 }
 
 /**
@@ -259,19 +261,23 @@ private fun headerCount(context: Context, bulbs: List<WizBulb>): String {
     }
 }
 
+/** Whole rows of cells at the planned height; [gap] both between rows and between the columns. */
 @Composable
-private fun TileRows(context: Context, bulbs: List<WizBulb>, columns: Int) {
+private fun CellGrid(context: Context, bulbs: List<WizBulb>, plan: WidgetLayoutPlan, gap: Dp) {
     Column(
         modifier = GlanceModifier.fillMaxSize(),
         verticalAlignment = CenterVertically
     ) {
-        bulbs.chunked(columns).forEach { row ->
+        bulbs.chunked(plan.columns).forEachIndexed { index, row ->
+            if (index > 0) Spacer(modifier = GlanceModifier.height(gap))
             Row(modifier = GlanceModifier.fillMaxWidth()) {
                 row.forEach { bulb ->
-                    Box(modifier = GlanceModifier.defaultWeight()) { BulbTile(context, bulb) }
+                    Box(modifier = GlanceModifier.defaultWeight()) {
+                        EntityCell(context, bulb, plan.cellHeight, plan.compactCells)
+                    }
                 }
-                // Keep a short last row's tiles from stretching across the widget.
-                repeat(columns - row.size) { Spacer(modifier = GlanceModifier.defaultWeight()) }
+                // Keep a short last row's cells from stretching across the widget.
+                repeat(plan.columns - row.size) { Spacer(modifier = GlanceModifier.defaultWeight()) }
             }
         }
     }
@@ -298,55 +304,100 @@ private fun ErrorWidgetContent(context: Context) {
     }
 }
 
+/**
+ * One tappable entity in the shape its cell allows: a short cell is the wide shape (icon left,
+ * name over state, one line each), a cell stretched to the full tile is the tall one (icon over
+ * the centered lines). The whole cell is the tap target, never just the text, and the plan keeps
+ * it at or above the touch-target floor.
+ */
 @Composable
-private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
+private fun EntityCell(context: Context, bulb: WizBulb, height: Dp, compact: Boolean) {
     val isOn = bulb.state && bulb.isOnline
-    val displayName = if (bulb.isRoom && isCompact) {
+    // The state line does not name the room, so the name has to say it is one.
+    val displayName = if (bulb.isRoom) {
         context.getString(R.string.widget_room_suffix, bulb.displayName)
     } else {
         bulb.displayName
     }
-    val stateText = stateLine(context, bulb, markRoom = !isCompact)
+    val stateText = stateLine(context, bulb)
 
-    Row(
+    Box(
         modifier = GlanceModifier
             .fillMaxWidth()
-            .height(RowHeight)
-            .background(if (isOn) CardBgOn else CardBgOff)
-            .cornerRadius(BulbousCompactRadius)
-            .padding(horizontal = if (isCompact) Spacing.XS else Spacing.SM)
+            .height(height)
             .clickable(
                 actionRunCallback<ToggleBulbAction>(
                     actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
                 )
             )
-            .semantics { contentDescription = toggleDescription(context, bulb, displayName, stateText) },
-        verticalAlignment = CenterVertically
+            .semantics { contentDescription = toggleDescription(context, bulb, displayName, stateText) }
+            .padding(Spacing.XXS)
+            .background(if (isOn) CardBgOn else CardBgOff)
+            .cornerRadius(if (compact) BulbousCompactRadius else BulbousLargeRadius),
+        contentAlignment = Alignment.Center
     ) {
-        Image(
-            provider = ImageProvider(if (isOn) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
-            contentDescription = null, // decorative: the row itself carries the accessible label
-            modifier = GlanceModifier.size(if (isCompact) 18.dp else 24.dp),
-            colorFilter = androidx.glance.ColorFilter.tint(if (isOn) AccentColor else TextSecondary)
-        )
+        val icon = ImageProvider(if (isOn) R.drawable.ic_bulb else R.drawable.ic_bulb_outline)
+        val tint = androidx.glance.ColorFilter.tint(if (isOn) AccentColor else TextSecondary)
+        if (compact) {
+            Row(
+                modifier = GlanceModifier.fillMaxWidth().padding(horizontal = Spacing.XS),
+                verticalAlignment = CenterVertically
+            ) {
+                Image(
+                    provider = icon,
+                    contentDescription = null, // decorative: the cell itself carries the label
+                    modifier = GlanceModifier.size(18.dp),
+                    colorFilter = tint
+                )
 
-        Spacer(modifier = GlanceModifier.width(if (isCompact) Spacing.XS else Spacing.SM))
+                Spacer(modifier = GlanceModifier.width(Spacing.XS))
 
-        Column(modifier = GlanceModifier.defaultWeight()) {
-            Text(
-                text = displayName,
-                style = TextStyle(
-                    color = if (bulb.isOnline) TextPrimary else TextSecondary,
-                    fontSize = if (isCompact) 13.sp else 14.sp,
-                    fontWeight = FontWeight.Medium
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = stateText,
-                style = TextStyle(color = TextSecondary, fontSize = 11.sp),
-                maxLines = 1
-            )
+                Column(modifier = GlanceModifier.defaultWeight()) {
+                    Text(
+                        text = displayName,
+                        style = TextStyle(
+                            color = if (bulb.isOnline) TextPrimary else TextSecondary,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = stateText,
+                        style = TextStyle(color = TextSecondary, fontSize = 11.sp),
+                        maxLines = 1
+                    )
+                }
+            }
+        } else {
+            Column(
+                modifier = GlanceModifier.padding(Spacing.XS),
+                horizontalAlignment = CenterHorizontally,
+                verticalAlignment = CenterVertically
+            ) {
+                Image(
+                    provider = icon,
+                    contentDescription = null, // decorative: the cell itself carries the label
+                    modifier = GlanceModifier.size(24.dp),
+                    colorFilter = tint
+                )
+                Spacer(modifier = GlanceModifier.height(Spacing.Tight))
+                Text(
+                    text = displayName,
+                    style = TextStyle(
+                        color = if (bulb.isOnline) TextPrimary else TextSecondary,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        textAlign = TextAlign.Center
+                    ),
+                    maxLines = 1
+                )
+                Text(
+                    text = stateText,
+                    style = TextStyle(color = TextSecondary, fontSize = 10.sp),
+                    maxLines = 1
+                )
+            }
         }
     }
 }
@@ -354,14 +405,10 @@ private fun BulbRow(context: Context, bulb: WizBulb, isCompact: Boolean) {
 /**
  * The state line under a bulb/room name - and what [toggleDescription] repeats, so the spoken
  * state cannot drift from the printed one (the room dimming % it used to announce is never shown).
- *
- * @param markRoom the name does not say "(Room)" itself, so the state line has to.
  */
-private fun stateLine(context: Context, bulb: WizBulb, markRoom: Boolean): String = when {
+private fun stateLine(context: Context, bulb: WizBulb): String = when {
     !bulb.isOnline ->
         context.getString(R.string.bulb_offline)
-    bulb.isRoom && markRoom ->
-        context.getString(if (bulb.state) R.string.widget_room_state_on else R.string.widget_room_state_off)
     bulb.isRoom ->
         context.getString(if (bulb.state) R.string.state_on else R.string.state_off)
     bulb.state ->
@@ -381,57 +428,3 @@ private fun toggleDescription(context: Context, bulb: WizBulb, name: String, sta
         )
     )
 
-@Composable
-private fun BulbTile(context: Context, bulb: WizBulb) {
-    val isOn = bulb.state && bulb.isOnline
-    val displayName = if (bulb.isRoom) {
-        context.getString(R.string.widget_room_suffix, bulb.displayName)
-    } else {
-        bulb.displayName
-    }
-    val stateText = stateLine(context, bulb, markRoom = false)
-
-    Box(
-        modifier = GlanceModifier
-            .height(TileHeight)
-            .padding(Spacing.XXS)
-            .background(if (isOn) CardBgOn else CardBgOff)
-            .cornerRadius(BulbousLargeRadius)
-            .clickable(
-                actionRunCallback<ToggleBulbAction>(
-                    actionParametersOf(ToggleBulbAction.MAC_KEY to bulb.mac)
-                )
-            )
-            .semantics { contentDescription = toggleDescription(context, bulb, displayName, stateText) },
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = GlanceModifier.padding(Spacing.XS),
-            horizontalAlignment = CenterHorizontally,
-            verticalAlignment = CenterVertically
-        ) {
-            Image(
-                provider = ImageProvider(if (isOn) R.drawable.ic_bulb else R.drawable.ic_bulb_outline),
-                contentDescription = null, // decorative: the tile itself carries the accessible label
-                modifier = GlanceModifier.size(24.dp),
-                colorFilter = androidx.glance.ColorFilter.tint(if (isOn) AccentColor else TextSecondary)
-            )
-            Spacer(modifier = GlanceModifier.height(Spacing.Tight))
-            Text(
-                text = displayName,
-                style = TextStyle(
-                    color = if (bulb.isOnline) TextPrimary else TextSecondary,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    textAlign = TextAlign.Center
-                ),
-                maxLines = 1
-            )
-            Text(
-                text = stateText,
-                style = TextStyle(color = TextSecondary, fontSize = 10.sp),
-                maxLines = 1
-            )
-        }
-    }
-}
