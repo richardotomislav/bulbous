@@ -125,7 +125,7 @@ class ScheduleEngine(
         repository.awaitInitialization()
 
         val now = clock()
-        val decision = repository.runScheduledRuns(now, lateFireWindowMillis)
+        val decision = repository.scheduleRunner.run(now, lateFireWindowMillis)
         decided.set(true)
         rearm(now)
         decision.skipped
@@ -135,7 +135,7 @@ class ScheduleEngine(
 
     /** Rebuilds the alarm registry from the persisted rules — the only place alarms are created. */
     private suspend fun rearm(now: Long) {
-        alarms.arm(repository.alarmTargets(now))
+        alarms.arm(repository.scheduleRunner.alarmsAt(now))
     }
 
     /**

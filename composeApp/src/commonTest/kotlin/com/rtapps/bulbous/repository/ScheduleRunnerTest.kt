@@ -41,7 +41,7 @@ class ScheduleRunnerTest {
     fun `a due Light mode run applies the mode through the repository's control path`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Mode(LightMode.RELAX))
         withRepository(schedules = listOf(schedule)) { repository, protocol ->
-            val decision = repository.runScheduledRuns(NOW, zone = UTC)
+            val decision = repository.scheduleRunner.run(NOW, zone = UTC)
 
             assertEquals(1, decision.due.size)
             assertEquals(listOf(BULB_IP to 30), protocol.turnOnCalls)
@@ -59,7 +59,7 @@ class ScheduleRunnerTest {
         )
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Scene("scene_1"))
         withRepository(schedules = listOf(schedule), scenes = listOf(scene)) { repository, protocol ->
-            repository.runScheduledRuns(NOW, zone = UTC)
+            repository.scheduleRunner.run(NOW, zone = UTC)
 
             // The Scene supplies its look, the run supplies what it acts on: only the run's target
             // is commanded, never whatever scope the Scene was captured from.
@@ -73,7 +73,7 @@ class ScheduleRunnerTest {
         withRepository(
             schedules = listOf(scheduleAt(NOW - MINUTE, action = ActionRef.Power(false)))
         ) { repository, protocol ->
-            repository.runScheduledRuns(NOW, zone = UTC)
+            repository.scheduleRunner.run(NOW, zone = UTC)
 
             assertEquals(listOf(BULB_IP), protocol.turnOffCalls)
             assertTrue(protocol.turnOnCalls.isEmpty())
@@ -87,7 +87,7 @@ class ScheduleRunnerTest {
         withRepository(
             schedules = listOf(scheduleAt(NOW - MINUTE, action = ActionRef.Power(true)))
         ) { repository, protocol ->
-            repository.runScheduledRuns(NOW, zone = UTC)
+            repository.scheduleRunner.run(NOW, zone = UTC)
 
             assertEquals(listOf(BULB_IP to BULB_DIMMING), protocol.turnOnCalls)
             assertTrue(protocol.setBrightnessCalls.isEmpty())
@@ -98,7 +98,7 @@ class ScheduleRunnerTest {
     fun `a deleted Scene is skipped, never sent as a fabricated command`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Scene("scene_gone"))
         withRepository(schedules = listOf(schedule)) { repository, protocol ->
-            val decision = repository.runScheduledRuns(NOW, zone = UTC)
+            val decision = repository.scheduleRunner.run(NOW, zone = UTC)
 
             // Decided due (the rule's time came) and then not applied (there is nothing to apply):
             // the difference is what keeps a caller from reporting a run that never happened.
@@ -114,7 +114,7 @@ class ScheduleRunnerTest {
     fun `a Light mode this build no longer has is skipped`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Mode("CANDLELIGHT"))
         withRepository(schedules = listOf(schedule)) { repository, protocol ->
-            repository.runScheduledRuns(NOW, zone = UTC)
+            repository.scheduleRunner.run(NOW, zone = UTC)
 
             assertTrue(protocol.turnOnCalls.isEmpty())
             assertTrue(protocol.setTemperatureCalls.isEmpty())
@@ -142,7 +142,7 @@ class ScheduleRunnerTest {
             bulbs = listOf(bulb(homeId = "other_home")),
             activeHomeId = "default"
         ) { repository, protocol ->
-            val decision = repository.runScheduledRuns(NOW, zone = UTC)
+            val decision = repository.scheduleRunner.run(NOW, zone = UTC)
 
             assertEquals(SkipReason.TARGET_OUTSIDE_HOME, decision.skipped.single().reason)
             assertTrue(decision.due.isEmpty())
@@ -160,7 +160,7 @@ class ScheduleRunnerTest {
         ) { repository, protocol ->
             // The caller's half of the window rule: 0 says "the app was absent", so every
             // occurrence since the last evaluation is reported and none is applied (ADR-0002).
-            val decision = repository.runScheduledRuns(NOW, lateFireWindowMillis = 0, zone = UTC)
+            val decision = repository.scheduleRunner.run(NOW, lateFireWindowMillis = 0, zone = UTC)
 
             assertEquals(SkipReason.MISSED, decision.skipped.single().reason)
             assertTrue(protocol.turnOffCalls.isEmpty())
@@ -176,7 +176,7 @@ class ScheduleRunnerTest {
             schedules = listOf(deferred),
             lastSeenAt = NOW - 6 * MINUTE
         ) { repository, protocol ->
-            val decision = repository.runScheduledRuns(NOW, DEFAULT_LATE_FIRE_WINDOW_MILLIS, UTC)
+            val decision = repository.scheduleRunner.run(NOW, DEFAULT_LATE_FIRE_WINDOW_MILLIS, UTC)
 
             assertEquals(1, decision.due.size)
             assertTrue(decision.skipped.isEmpty())
@@ -191,8 +191,8 @@ class ScheduleRunnerTest {
             schedules = listOf(sleptThrough),
             lastSeenAt = NOW - 3 * HOUR
         ) { repository, _ ->
-            repository.runScheduledRuns(NOW, lateFireWindowMillis = 0, zone = UTC)
-            val second = repository.runScheduledRuns(NOW + MINUTE, lateFireWindowMillis = 0, zone = UTC)
+            repository.scheduleRunner.run(NOW, lateFireWindowMillis = 0, zone = UTC)
+            val second = repository.scheduleRunner.run(NOW + MINUTE, lateFireWindowMillis = 0, zone = UTC)
 
             assertTrue(second.skipped.isEmpty())
             assertEquals(1, repository.skippedScheduleRuns.value.size)
@@ -203,14 +203,14 @@ class ScheduleRunnerTest {
     fun `a due Timer fires and is consumed`() = runTest {
         val timer = Timer("timer_1", fireAt = NOW - MINUTE, target = BULB, action = ActionRef.Power(false))
         withRepository(timers = listOf(timer), lastSeenAt = NOW - 2 * MINUTE) { repository, protocol ->
-            repository.runScheduledRuns(NOW, zone = UTC)
+            repository.scheduleRunner.run(NOW, zone = UTC)
 
             assertEquals(listOf(BULB_IP), protocol.turnOffCalls)
             assertTrue(repository.settings.value.timers.isEmpty())
 
             // One-shot: a second tick must not fire it again.
             protocol.turnOffCalls.clear()
-            repository.runScheduledRuns(NOW + MINUTE, zone = UTC)
+            repository.scheduleRunner.run(NOW + MINUTE, zone = UTC)
             assertTrue(protocol.turnOffCalls.isEmpty())
         }
     }
@@ -219,7 +219,7 @@ class ScheduleRunnerTest {
     fun `an expired Timer is dropped without being reported as missed`() = runTest {
         val timer = Timer("timer_1", fireAt = NOW - 3 * HOUR, target = BULB, action = ActionRef.Power(false))
         withRepository(timers = listOf(timer), lastSeenAt = NOW - 4 * HOUR) { repository, protocol ->
-            val decision = repository.runScheduledRuns(NOW, lateFireWindowMillis = 0, zone = UTC)
+            val decision = repository.scheduleRunner.run(NOW, lateFireWindowMillis = 0, zone = UTC)
 
             assertEquals(SkipReason.EXPIRED, decision.skipped.single().reason)
             assertTrue(protocol.turnOffCalls.isEmpty())
@@ -239,7 +239,7 @@ class ScheduleRunnerTest {
             timers = listOf(futureTimer, elapsedTimer),
             lastSeenAt = NOW
         ) { repository, _ ->
-            val targets = repository.alarmTargets(NOW, UTC)
+            val targets = repository.scheduleRunner.alarmsAt(NOW, UTC)
 
             assertEquals(
                 listOf(later.id to NOW + 30 * MINUTE, futureTimer.id to NOW + HOUR),
@@ -255,7 +255,7 @@ class ScheduleRunnerTest {
             schedules = listOf(schedule),
             rooms = listOf(Room(id = ROOM, name = "Salon", bulbMacs = listOf(BULB)))
         ) { repository, protocol ->
-            repository.runScheduledRuns(NOW, zone = UTC)
+            repository.scheduleRunner.run(NOW, zone = UTC)
 
             assertEquals(listOf(BULB_IP), protocol.turnOffCalls)
         }

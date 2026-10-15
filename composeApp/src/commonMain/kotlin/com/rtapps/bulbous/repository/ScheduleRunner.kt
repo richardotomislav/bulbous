@@ -32,7 +32,8 @@ data class AlarmTarget(val id: String, val at: Long)
  * The engine's half of the scheduling seam (#26): what [evaluateSchedules] decided, applied through
  * the repository's own action path, with the clock bookkeeping a caller must not get wrong.
  * Deliberately free of Android: the alarm plumbing and the notifications are a thin adapter over
- * this class, and every decision it takes is testable with the repository's existing fakes.
+ * this class, and every decision it takes is testable with the repository's existing fakes. The one
+ * instance lives on [BulbRepository.scheduleRunner].
  *
  * The persisted rules are the only source of truth. [run] re-decides every run from them on every
  * tick and [alarmsAt] re-derives the alarms from them, so a rule that was edited, disabled or
