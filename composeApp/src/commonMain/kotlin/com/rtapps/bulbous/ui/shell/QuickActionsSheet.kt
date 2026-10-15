@@ -2,6 +2,7 @@ package com.rtapps.bulbous.ui.shell
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -32,22 +33,28 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
+import androidx.compose.ui.input.nestedscroll.NestedScrollSource
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.dismiss
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.CapturedScene
 import com.rtapps.bulbous.ui.components.EntityCard
@@ -62,20 +69,22 @@ import bulbous.composeapp.generated.resources.all_on
 import bulbous.composeapp.generated.resources.close
 import bulbous.composeapp.generated.resources.quick_actions
 import bulbous.composeapp.generated.resources.saved_actions
-import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 
 /** Cap for the saved-Scenes list so a long list scrolls instead of outgrowing the sheet. */
 private val SavedListMaxHeight = 320.dp
 
 /**
- * How far the sheet has to follow a drag before the drag counts as a dismissal.
+ * How far the sheet's own drag has to pull it down before the drag counts as a dismissal.
  *
- * Material3 settles a drag by its own rule: a positional threshold of a fixed 56.dp
- * (`BottomSheetDefaults.PositionalThreshold`, internal on this material3 line — neither
- * `SheetState`'s threshold constructor nor `rememberSheetState` is public) or a 125.dp/s velocity.
- * A short deliberate slide never reaches either, so the sheet springs back with no feedback and
- * reads as "it cannot be closed". This is the lower threshold, applied from the drag itself.
+ * Material3 settles a drag by its own rule — a fixed 56.dp positional threshold or a 125.dp/s
+ * velocity (`BottomSheetDefaults`, internal on this material3 line: neither `SheetState`'s
+ * threshold constructor nor `rememberSheetState` is public) — and on device its draggable never
+ * leaves the resting offset for a slow, deliberate slide, so a short swipe springs back with no
+ * feedback at all. This is the lower threshold, applied to the drag itself;
+ * `detectVerticalDragGestures` only reports movement past the touch slop, so this is reached by a
+ * deliberate drag of roughly 40.dp.
  */
 private val DismissDragDistance = 32.dp
 
@@ -90,13 +99,16 @@ private val DismissDragDistance = 32.dp
  * an exact-width constraint throws inside `ModalBottomSheet` on this material3 line; plain
  * buttons and rows keep the sheet off that path.
  *
- * Dismissal (#22): the sheet surface is stretched to the whole screen — transparent, with the
- * visible sheet drawn by the surface further down — so a drag that starts on the scrim drags the
- * sheet too, instead of dying on material3's scrim (which only listens for taps). The drag then
- * dismisses past [DismissDragDistance], well under material3's own unreachable-on-this-line 56.dp
- * positional threshold, so a short deliberate slide closes the sheet with the sheet visibly
- * following the finger. The scrim tap, back and the dismiss-after-action paths are untouched;
- * nested scrolling is untouched too (the drag over the list still hands off to the sheet).
+ * Dismissal (#22): the sheet container drags itself. Its own vertical drag moves the sheet with
+ * the finger and dismisses it once the drag has pulled it past [DismissDragDistance], instead of
+ * waiting for material3's `anchoredDraggable` to settle — the device report showed that draggable
+ * never even leaving its resting offset for a slow slide, which is why nothing that watched the
+ * sheet's offset could fire. The container is the whole screen (transparent, with the visible
+ * sheet drawn by the `Surface` further down) so a drag that starts on the scrim drags it too:
+ * material3's scrim only listens for taps. The saved-Scenes list keeps its own scroll — it
+ * consumes the drag while it can scroll and hands the rest off through nested scroll, where this
+ * container picks it up under the same threshold. Scrim tap, back and the dismiss-after-action
+ * paths of the buttons and Scene rows are untouched.
  */
 @Suppress("DEPRECATION") // rememberBottomSheetState (the replacement) is absent on desktop CMP
 @OptIn(ExperimentalMaterial3Api::class)
@@ -115,21 +127,66 @@ fun QuickActionsSheet(
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val dismissLabel = stringResource(Res.string.close)
     val currentOnDismiss by rememberUpdatedState(onDismiss)
+    val scope = rememberCoroutineScope()
 
-    // The drag state itself is internal to material3; `requireOffset` is its only public view, so
-    // the dismissal threshold is applied to a snapshotFlow of it. NaN until the first layout.
     val dismissDragPx = with(LocalDensity.current) { DismissDragDistance.toPx() }
     val drag = remember(dismissDragPx) { DragDismissTracker(dismissDragPx) }
-    LaunchedEffect(sheetState, drag) {
-        snapshotFlow { runCatching { sheetState.requireOffset() }.getOrNull() }
-            .filterNotNull()
-            .collect { offset ->
-                if (drag.accepts(offset)) {
-                    sheetState.hide()
-                    currentOnDismiss()
+    val dragOffset = remember { mutableFloatStateOf(0f) }
+
+    // Every drag source funnels through here: the container's own drag, and the saved-Scenes
+    // list's leftover scroll. One tracker for both, so a finger is only ever counted once.
+    val applyDrag: (Float) -> Unit = { deltaY ->
+        val dismissNow = drag.dragBy(deltaY)
+        dragOffset.floatValue = drag.offsetPx
+        if (dismissNow) {
+            // The exit material3's own drag and scrim tap use, so the sheet is seen leaving the
+            // screen instead of vanishing from under the finger.
+            scope.launch { sheetState.hide() }.invokeOnCompletion { currentOnDismiss() }
+        }
+    }
+    // Finger up under the threshold: the sheet goes back to its resting place.
+    val dropDrag: () -> Unit = {
+        drag.release()
+        dragOffset.floatValue = drag.offsetPx
+    }
+
+    val sheetDrag = Modifier
+        .graphicsLayer { translationY = dragOffset.floatValue }
+        .pointerInput(Unit) {
+            // Losing to the saved-Scenes list is the point: it is deeper in the tree, so it
+            // consumes the gesture whenever it can scroll and this only sees the rest.
+            detectVerticalDragGestures(
+                onDragEnd = dropDrag,
+                onDragCancel = dropDrag,
+                onVerticalDrag = { _, dragAmount -> applyDrag(dragAmount) }
+            )
+        }
+        .nestedScroll(
+            remember {
+                object : NestedScrollConnection {
+                    override fun onPostScroll(
+                        consumed: Offset,
+                        available: Offset,
+                        source: NestedScrollSource
+                    ): Offset {
+                        // The saved-Scenes list scrolled as far as it could: the rest of the drag
+                        // is the sheet's. Consumed here, so material3's own settle rule cannot
+                        // read the same movement.
+                        if (source != NestedScrollSource.UserInput || available.y <= 0f) {
+                            return Offset.Zero
+                        }
+                        applyDrag(available.y)
+                        return Offset(0f, available.y)
+                    }
+
+                    // End of the list's gesture: same settle as the container's own drag.
+                    override suspend fun onPreFling(available: Velocity): Velocity {
+                        dropDrag()
+                        return Velocity.Zero
+                    }
                 }
             }
-    }
+        )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -143,98 +200,100 @@ fun QuickActionsSheet(
         // screen bottom behind the navigation bar.
         contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                // The scrim's tap-to-dismiss lands here now that this surface covers it.
-                .pointerInput(Unit) { detectTapGestures { currentOnDismiss() } }
-        )
-        Surface(
-            shape = BottomSheetDefaults.ExpandedShape,
-            color = BottomSheetDefaults.ContainerColor
-        ) {
-            Column(
+        Column(modifier = Modifier.fillMaxWidth().then(sheetDrag)) {
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .windowInsetsPadding(BottomSheetDefaults.modalWindowInsets)
+                    .weight(1f)
+                    // The scrim's tap-to-dismiss lands here now that this surface covers it.
+                    .pointerInput(Unit) { detectTapGestures { currentOnDismiss() } }
+            )
+            Surface(
+                shape = BottomSheetDefaults.ExpandedShape,
+                color = BottomSheetDefaults.ContainerColor
             ) {
-                // material3's own drag handle: it carries the 22.dp vertical padding and the
-                // localized "drag handle" description, and tapping it dismisses as before.
-                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    BottomSheetDefaults.DragHandle(
-                        modifier = Modifier
-                            .clickable(onClick = currentOnDismiss)
-                            .semantics {
-                                dismiss(dismissLabel) {
-                                    currentOnDismiss()
-                                    true
-                                }
-                            }
-                    )
-                }
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = Spacing.LG)
-                        .padding(bottom = Spacing.XL),
-                    verticalArrangement = Arrangement.spacedBy(Spacing.SM)
+                        .windowInsetsPadding(BottomSheetDefaults.modalWindowInsets)
                 ) {
-                    Text(
-                        text = stringResource(Res.string.quick_actions),
-                        style = MaterialTheme.typography.titleLarge
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.SM)
-                    ) {
-                        PowerAllButton(
-                            label = stringResource(Res.string.all_on),
-                            onClick = { viewModel.toggleAll(true) },
-                            onDismiss = onDismiss
-                        )
-                        PowerAllButton(
-                            label = stringResource(Res.string.all_off),
-                            onClick = { viewModel.toggleAll(false) },
-                            onDismiss = onDismiss
+                    // material3's own drag handle: it carries the 22.dp vertical padding and the
+                    // localized "drag handle" description, and tapping it dismisses as before.
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        BottomSheetDefaults.DragHandle(
+                            modifier = Modifier
+                                .clickable(onClick = currentOnDismiss)
+                                .semantics {
+                                    dismiss(dismissLabel) {
+                                        currentOnDismiss()
+                                        true
+                                    }
+                                }
                         )
                     }
-
-                    if (scenes.isNotEmpty()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = Spacing.LG)
+                            .padding(bottom = Spacing.XL),
+                        verticalArrangement = Arrangement.spacedBy(Spacing.SM)
+                    ) {
                         Text(
-                            text = stringResource(Res.string.saved_actions),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = Spacing.XS)
+                            text = stringResource(Res.string.quick_actions),
+                            style = MaterialTheme.typography.titleLarge
                         )
-                        Card(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = BulbousShapes.card,
-                            colors = CardDefaults.cardColors(
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer
-                            )
+                            horizontalArrangement = Arrangement.spacedBy(Spacing.SM)
                         ) {
-                            Column(
-                                modifier = Modifier
-                                    .heightIn(max = SavedListMaxHeight)
-                                    .verticalScroll(rememberScrollState())
-                                    .padding(vertical = Spacing.XS)
+                            PowerAllButton(
+                                label = stringResource(Res.string.all_on),
+                                onClick = { viewModel.toggleAll(true) },
+                                onDismiss = onDismiss
+                            )
+                            PowerAllButton(
+                                label = stringResource(Res.string.all_off),
+                                onClick = { viewModel.toggleAll(false) },
+                                onDismiss = onDismiss
+                            )
+                        }
+
+                        if (scenes.isNotEmpty()) {
+                            Text(
+                                text = stringResource(Res.string.saved_actions),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = Spacing.XS)
+                            )
+                            Card(
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = BulbousShapes.card,
+                                colors = CardDefaults.cardColors(
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer
+                                )
                             ) {
-                                scenes.forEachIndexed { index, scene ->
-                                    SavedSceneRow(
-                                        scene = scene,
-                                        scopeLabel = sceneScopeLabel(scene, bulbs),
-                                        onApply = {
-                                            haptic.clickFeedback()
-                                            viewModel.applyScene(scene)
-                                            onDismiss()
-                                        }
-                                    )
-                                    if (index < scenes.size - 1) {
-                                        HorizontalDivider(
-                                            modifier = Modifier.padding(horizontal = Spacing.MD),
-                                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                Column(
+                                    modifier = Modifier
+                                        .heightIn(max = SavedListMaxHeight)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(vertical = Spacing.XS)
+                                ) {
+                                    scenes.forEachIndexed { index, scene ->
+                                        SavedSceneRow(
+                                            scene = scene,
+                                            scopeLabel = sceneScopeLabel(scene, bulbs),
+                                            onApply = {
+                                                haptic.clickFeedback()
+                                                viewModel.applyScene(scene)
+                                                onDismiss()
+                                            }
                                         )
+                                        if (index < scenes.size - 1) {
+                                            HorizontalDivider(
+                                                modifier = Modifier.padding(horizontal = Spacing.MD),
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -249,20 +308,34 @@ fun QuickActionsSheet(
 /**
  * Dismissal bookkeeping for a drag on the quick-actions sheet.
  *
- * The offset it is fed is absolute and 0 only at the top anchor, so the tracker learns the sheet's
- * resting offset from the values it sees (the sheet animates from the hidden anchor when it opens)
- * and reports the first offset [thresholdPx] below it. Reporting once per tracker keeps a single
- * drag from dismissing twice; the tracker is recreated per sheet.
+ * The sheet is moved by the drag itself (see `QuickActionsSheet`), so the tracker works in the
+ * drag's own units: every delta moves the sheet by that much, never above its resting position,
+ * and the drag counts as a dismissal the first time it has pulled the sheet past [thresholdPx].
+ * Upward movement puts the sheet back, so only what the finger has actually dragged down counts.
+ * One tracker belongs to one sheet, which a dismissal removes, so a dismissal never repeats.
  */
 internal class DragDismissTracker(private val thresholdPx: Float) {
-    private var rest = Float.MAX_VALUE
+    /** How far the sheet has followed the drag; clamped at its resting position. */
+    var offsetPx = 0f
+        private set
     private var fired = false
 
-    fun accepts(offset: Float): Boolean {
-        if (offset < rest) rest = offset
-        if (fired || offset - rest < thresholdPx) return false
+    /**
+     * Feeds one drag delta and reports whether the sheet should leave: true once, on the delta
+     * that takes the drag past [thresholdPx].
+     */
+    fun dragBy(deltaY: Float): Boolean {
+        offsetPx = (offsetPx + deltaY).coerceAtLeast(0f)
+        if (fired || offsetPx < thresholdPx) return false
         fired = true
         return true
+    }
+
+    /** Finger up without a dismissal: the sheet returns to its resting place. */
+    fun release() {
+        // After a dismissal there is nothing to return to: the sheet is leaving the screen with
+        // the drag still on it, so its offset stays where the finger left it.
+        if (!fired) offsetPx = 0f
     }
 }
 
