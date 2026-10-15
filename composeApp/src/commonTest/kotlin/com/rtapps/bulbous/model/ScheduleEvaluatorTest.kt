@@ -24,7 +24,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a Schedule is due on a day in its day set and silent on the others`() {
+    fun `Schedule is due on a day in its day set and silent on the others`() {
         // 23:30 local on Thursdays. Wednesday 2026-10-14 23:30 local = 22:30Z.
         val thursdays = schedule(hour = 23, minute = 30, days = setOf(THURSDAY))
 
@@ -47,7 +47,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a run that already happened while the app was awake is neither due nor missed`() {
+    fun `run that already happened while the app was awake is neither due nor missed`() {
         // Daily 23:30 local; the app was awake at 23:35 local and is evaluating again at 23:59.
         val seen = utc(2026, 10, 15, 22, 35)
         val result = evaluate(
@@ -105,7 +105,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a run inside the grace window is applied while an older one is reported missed`() {
+    fun `run inside the grace window is applied while an older one is reported missed`() {
         // Both rules were due inside the window (since): one five minutes ago, one half an hour ago.
         val now = utc(2026, 10, 15, 22, 30)
         val result = evaluate(
@@ -123,7 +123,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a target outside the active Home is skipped rather than fired`() {
+    fun `target outside the active Home is skipped rather than fired`() {
         val thursdayRun = utc(2026, 10, 15, 22, 30)
         val rule = schedule(hour = 23, minute = 30, days = setOf(THURSDAY))
 
@@ -152,7 +152,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a Room target in the active Home is due, and an unknown target is not`() {
+    fun `Room target in the active Home is due, and an unknown target is not`() {
         val thursdayRun = utc(2026, 10, 15, 22, 30)
         val result = evaluate(
             schedules = listOf(
@@ -170,7 +170,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a disabled Schedule is never due and never reported`() {
+    fun `disabled Schedule is never due and never reported`() {
         val thursdayRun = utc(2026, 10, 15, 22, 30)
         val result = evaluate(
             schedules = listOf(
@@ -186,7 +186,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a Schedule with no day that can match never runs`() {
+    fun `Schedule with no day that can match never runs`() {
         val result = evaluate(
             schedules = listOf(schedule(hour = 23, minute = 30, days = setOf(8, 0))),
             now = utc(2026, 10, 15, 21, 45),
@@ -199,7 +199,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `an expired Timer is expired and never reported as missed`() {
+    fun `expired Timer is expired and never reported as missed`() {
         val now = utc(2026, 10, 15, 21, 0)
         val expired = Timer("expired", fireAt = now - 2 * HOUR, target = BULB, action = OFF)
         val result = evaluate(timers = listOf(expired), now = now, since = now - 3 * HOUR)
@@ -212,7 +212,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a Timer inside the grace window fires and a future one waits`() {
+    fun `Timer inside the grace window fires and a future one waits`() {
         val now = utc(2026, 10, 15, 21, 0)
         val due = Timer("due", fireAt = now - 2 * MINUTE, target = ROOM, action = ActionRef.Mode(LightMode.RELAX))
         val waiting = Timer("waiting", fireAt = now + 5 * MINUTE, target = BULB, action = OFF)
@@ -226,7 +226,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a Timer whose target left the active Home is skipped, not fired`() {
+    fun `Timer whose target left the active Home is skipped, not fired`() {
         val now = utc(2026, 10, 15, 21, 0)
         val timer = Timer("t1", fireAt = now - MINUTE, target = BULB, action = OFF)
 
@@ -242,7 +242,7 @@ class ScheduleEvaluatorTest {
     }
 
     @Test
-    fun `a rule with no days has no next run while a disabled one carries no expectation`() {
+    fun `rule with no days has no next run while a disabled one carries no expectation`() {
         val result = evaluate(
             schedules = listOf(
                 schedule(id = "no-days", hour = 8, minute = 0, days = emptySet()),

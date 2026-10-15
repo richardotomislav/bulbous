@@ -50,7 +50,7 @@ class LightModeTest {
     }
 
     @Test
-    fun `a selection aggregates to one entity whose parameters reproduce the scope`() {
+    fun `selection aggregates to one entity whose parameters reproduce the scope`() {
         val selection = listOf(
             // The first member carries no color (temperature-only white), so the aggregate has to
             // take the RGB channels from the first member that actually has them.
@@ -68,14 +68,14 @@ class LightModeTest {
     }
 
     @Test
-    fun `a single target aggregates to itself so one screen serves every scope`() {
+    fun `single target aggregates to itself so one screen serves every scope`() {
         val only = bulb(mac = "AAAAAAAAAAAA", dimming = 42)
 
         assertEquals(only, listOf(only).aggregateBulb())
     }
 
     @Test
-    fun `a scope whose members disagree on the Rhythm preset reports none, so the chip stays absent`() {
+    fun `scope whose members disagree on the Rhythm preset reports none, so the chip stays absent`() {
         val preset = 5
         val reportsIt = bulb(mac = "AAAAAAAAAAAA").copy(schdPsetId = preset)
         val reportsAnother = bulb(mac = "BBBBBBBBBBBB").copy(schdPsetId = 7)
@@ -91,7 +91,7 @@ class LightModeTest {
     }
 
     @Test
-    fun `a selection's temperature window is what all its members can reach, not their union`() {
+    fun `selection's temperature window is what all its members can reach, not their union`() {
         val selection = listOf(
             bulb(mac = "AAAAAAAAAAAA", temp = 3000).copy(cctRange = listOf(2700, 2700, 6500, 6500)),
             bulb(mac = "BBBBBBBBBBBB", temp = 4000).copy(cctRange = listOf(2200, 2700, 6500, 6500))
@@ -101,7 +101,7 @@ class LightModeTest {
     }
 
     @Test
-    fun `a home whose bulbs all report the same window keeps that whole window`() {
+    fun `home whose bulbs all report the same window keeps that whole window`() {
         val selection = listOf(
             bulb(mac = "AAAAAAAAAAAA", temp = 3000).copy(cctRange = listOf(2700, 2700, 6500, 6500)),
             bulb(mac = "BBBBBBBBBBBB", temp = 4000).copy(cctRange = listOf(2700, 2700, 6500, 6500))
@@ -111,7 +111,7 @@ class LightModeTest {
     }
 
     @Test
-    fun `a selection whose members share no Kelvin falls back to the union`() {
+    fun `selection whose members share no Kelvin falls back to the union`() {
         val selection = listOf(
             bulb(mac = "AAAAAAAAAAAA", temp = 2700).copy(cctRange = listOf(2200, 2400, 2700, 2700)),
             bulb(mac = "BBBBBBBBBBBB", temp = 4000).copy(cctRange = listOf(4000, 5000, 6500, 6500))
@@ -121,7 +121,7 @@ class LightModeTest {
     }
 
     @Test
-    fun `a selection whose members report no window keeps the protocol's full one`() {
+    fun `selection whose members report no window keeps the protocol's full one`() {
         val selection = listOf(bulb(mac = "AAAAAAAAAAAA", temp = 3000), bulb(mac = "BBBBBBBBBBBB", temp = 4000))
 
         assertEquals(WizConstants.MIN_TEMP..WizConstants.MAX_TEMP, selection.aggregateBulb().capability.tempRange)

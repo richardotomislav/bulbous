@@ -64,8 +64,6 @@ object WizConstants {
     const val ERROR_PARSE_FAILED = "Failed to parse response"
     const val ERROR_DISCOVERY_FAILED = "Discovery failed"
     const val ERROR_OPERATION_FAILED = "Operation failed"
-    /** Shown (and localized) when a validated write is refused with -32602 — see docs/wiz-protocol.md. */
-    const val ERROR_ALLOW_ALL_CONTROLS = "The bulb refused the command: in the WiZ app, set Settings > Security > Allow local to \"Allow all controls\""
     
     // Log tags
     const val LOG_TAG_PROTOCOL = "BulbousProtocol"

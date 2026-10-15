@@ -45,6 +45,7 @@ import com.rtapps.bulbous.model.Schedule
 import com.rtapps.bulbous.model.ScheduleRow
 import com.rtapps.bulbous.model.SkippedRun
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.displayNameOf
 import com.rtapps.bulbous.model.scheduleRows
 import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.EntityCard
@@ -105,7 +106,7 @@ fun SchedulesScreen(
     onNewSchedule: () -> Unit,
     onEditSchedule: (Schedule) -> Unit
 ) {
-    val settings by viewModel.repository.settings.collectAsState()
+    val settings by viewModel.settings.collectAsState()
     val bulbs by viewModel.bulbs.collectAsState()
     val missedRuns by viewModel.missedRuns.collectAsState()
 
@@ -121,7 +122,7 @@ fun SchedulesScreen(
             title = stringResource(Res.string.delete_schedule),
             message = stringResource(
                 Res.string.schedule_delete_confirm,
-                targetLabelOf(schedule.target, bulbs)
+                bulbs.displayNameOf(schedule.target)
             ),
             confirmText = stringResource(Res.string.delete),
             isGlassmorphismEnabled = settings.isGlassmorphismEnabled,
@@ -300,7 +301,7 @@ private fun MissedRunRow(
         },
         title = {
             Text(
-                text = targetLabelOf(run.target, bulbs),
+                text = bulbs.displayNameOf(run.target),
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -340,7 +341,7 @@ private fun ScheduleRowCard(
         },
         title = {
             Text(
-                text = targetLabelOf(schedule.target, bulbs),
+                text = bulbs.displayNameOf(schedule.target),
                 style = MaterialTheme.typography.bodyLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -398,10 +399,6 @@ private fun rowSubtitle(
         else -> stringResource(Res.string.schedule_no_days)
     }
 }
-
-/** The name of what a Schedule targets, falling back to the stored id when it is gone. */
-private fun targetLabelOf(target: String, bulbs: List<WizBulb>): String =
-    bulbs.firstOrNull { it.mac == target }?.displayName ?: target
 
 /** The platform rule of ADR-0002 in one place, for every Schedules entry point. */
 internal fun scheduleSurfaceAvailable(): Boolean = getPlatform().supportsSchedules

@@ -134,6 +134,13 @@ data class WizBulb(
 /** Physical (non-Room) bulbs only. */
 fun List<WizBulb>.physical(): List<WizBulb> = filter { !it.isRoom }
 
+/**
+ * The name a person recognizes for [target] — a Bulb MAC or a Room id — or the id itself when no
+ * such entity is known. One definition for every surface that names a Schedule's target.
+ */
+fun List<WizBulb>.displayNameOf(target: String): String =
+    firstOrNull { it.mac == target }?.displayName ?: target
+
 /** Virtual Room bulbs only. */
 fun List<WizBulb>.rooms(): List<WizBulb> = filter { it.isRoom }
 

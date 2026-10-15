@@ -9,6 +9,7 @@ import android.content.Intent
 import android.text.format.DateFormat
 import com.rtapps.bulbous.MainActivity
 import com.rtapps.bulbous.R
+import com.rtapps.bulbous.model.MILLIS_PER_MINUTE
 import com.rtapps.bulbous.repository.OFFLINE_NOTICE_DELAY_MILLIS
 import java.util.Date
 
@@ -86,6 +87,5 @@ class BulbousNotifications(private val context: Context) {
 
     private companion object {
         const val CHANNEL_ID = "bulbous_notices"
-        const val MILLIS_PER_MINUTE = 60_000L
     }
 }

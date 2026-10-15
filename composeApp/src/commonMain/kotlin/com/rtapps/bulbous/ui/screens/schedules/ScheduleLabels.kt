@@ -21,6 +21,7 @@ import bulbous.composeapp.generated.resources.schedule_flag_mode_gone
 import bulbous.composeapp.generated.resources.schedule_flag_scene_gone
 import bulbous.composeapp.generated.resources.schedule_flag_target_gone
 import bulbous.composeapp.generated.resources.schedule_flag_target_other_home
+import bulbous.composeapp.generated.resources.schedule_stamp
 import bulbous.composeapp.generated.resources.turn_off
 import bulbous.composeapp.generated.resources.turn_on
 
@@ -50,7 +51,11 @@ internal fun clockOf(hour: Int, minute: Int): String =
 @Composable
 internal fun stampOf(epochMillis: Long): String {
     val stamp = localStampOf(epochMillis)
-    return "${stringResource(isoDayRes(stamp.isoDayOfWeek))} ${clockOf(stamp.hour, stamp.minute)}"
+    return stringResource(
+        Res.string.schedule_stamp,
+        stringResource(isoDayRes(stamp.isoDayOfWeek)),
+        clockOf(stamp.hour, stamp.minute)
+    )
 }
 
 /**

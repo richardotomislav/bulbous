@@ -3,7 +3,7 @@ package com.rtapps.bulbous.model
 /**
  * Represents errors that can occur during WiZ bulb operations.
  */
-sealed class WizError(message: String, cause: Throwable? = null) : Throwable(message, cause) {
+sealed class WizError(message: String? = null, cause: Throwable? = null) : Throwable(message, cause) {
     /**
      * Network-related errors (timeouts, connection issues, etc.)
      */
@@ -20,9 +20,13 @@ sealed class WizError(message: String, cause: Throwable? = null) : Throwable(mes
      * On current firmware that is the WiZ app's local-communication scope being narrower than
      * "Allow all controls" (Settings, Security, Allow local), not a parameter bug — the write was
      * clamped into the bulb's own reported range before it was sent (docs/wiz-protocol.md).
+     *
+     * Carries no message of its own: the user-visible sentence is the localized
+     * `error_local_control_restricted` resource, picked by this type where the error is shown
+     * (`ui/shell/ErrorSurface`) — the model never holds English UI text (coding-standards: UI Strings).
      */
     class LocalControlRestrictedError(
-        message: String = WizConstants.ERROR_ALLOW_ALL_CONTROLS,
+        message: String? = null,
         cause: Throwable? = null
     ) : WizError(message, cause)
     

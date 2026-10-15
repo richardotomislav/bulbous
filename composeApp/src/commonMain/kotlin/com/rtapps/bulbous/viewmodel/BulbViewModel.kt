@@ -58,6 +58,14 @@ class BulbViewModel(
     val bulbs: StateFlow<List<WizBulb>> = repository.bulbs
 
     /**
+     * The settings aggregate, for the screens whose projection reads it as a whole (the
+     * Programaciones list derives its rows from `schedules`, `rooms` and `activeHomeId` at once).
+     * Exposed here so `ui/screens` stays presentation-only and never reaches into the repository
+     * (system-architecture.md).
+     */
+    val settings: StateFlow<AppSettings> = repository.settings
+
+    /**
      * Bulbs hidden in the active home, from the facade's single visibility definition — the
      * Ajustes "Hidden bulbs" section reads this instead of filtering [bulbs] itself.
      */
@@ -371,12 +379,12 @@ class BulbViewModel(
 
     // Always localizes the frame and keeps the raw exception as the cause (and as the `%s`
     // detail): passing a WizError through untouched put the English repository/protocol message
-    // straight into the user-visible banner. A refused write gets its own message instead of the
-    // frame, since the one thing that fixes it is the setting it names.
+    // straight into the user-visible banner. A refused write keeps its own type instead of the
+    // frame, since the one thing that fixes it is the setting its localized text names.
     private suspend fun controlError(result: Result<*>, errorRes: org.jetbrains.compose.resources.StringResource): WizError {
         val failure = result.exceptionOrNull()
         return if (failure is WizError.LocalControlRestrictedError) {
-            WizError.LocalControlRestrictedError(getString(Res.string.error_local_control_restricted), failure)
+            failure
         } else {
             WizError.BulbError(getString(errorRes, failure?.message ?: ""), failure)
         }

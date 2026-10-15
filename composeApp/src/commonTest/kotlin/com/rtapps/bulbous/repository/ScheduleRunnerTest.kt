@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 class ScheduleRunnerTest {
 
     @Test
-    fun `a due Light mode run applies the mode through the repository's control path`() = runTest {
+    fun `due Light mode run applies the mode through the repository's control path`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Mode(LightMode.RELAX))
         withRepository(schedules = listOf(schedule)) { repository, protocol ->
             val decision = repository.scheduleRunner.run(NOW, zone = UTC)
@@ -50,7 +50,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a due Scene run applies the stored Scene to the run's own target`() = runTest {
+    fun `due Scene run applies the stored Scene to the run's own target`() = runTest {
         val scene = CapturedScene(
             id = "scene_1",
             name = "Lectura",
@@ -69,7 +69,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a Power run switches off without touching brightness or colour`() = runTest {
+    fun `Power run switches off without touching brightness or colour`() = runTest {
         withRepository(
             schedules = listOf(scheduleAt(NOW - MINUTE, action = ActionRef.Power(false)))
         ) { repository, protocol ->
@@ -83,7 +83,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a Power run switches on at the brightness the bulb already had`() = runTest {
+    fun `Power run switches on at the brightness the bulb already had`() = runTest {
         withRepository(
             schedules = listOf(scheduleAt(NOW - MINUTE, action = ActionRef.Power(true)))
         ) { repository, protocol ->
@@ -95,7 +95,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a deleted Scene is skipped, never sent as a fabricated command`() = runTest {
+    fun `deleted Scene is skipped, never sent as a fabricated command`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Scene("scene_gone"))
         withRepository(schedules = listOf(schedule)) { repository, protocol ->
             val decision = repository.scheduleRunner.run(NOW, zone = UTC)
@@ -111,7 +111,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a Light mode this build no longer has is skipped`() = runTest {
+    fun `Light mode this build no longer has is skipped`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Mode("CANDLELIGHT"))
         withRepository(schedules = listOf(schedule)) { repository, protocol ->
             repository.scheduleRunner.run(NOW, zone = UTC)
@@ -135,7 +135,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a target outside the active Home is recorded as skipped, not fired`() = runTest {
+    fun `target outside the active Home is recorded as skipped, not fired`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Power(false))
         withRepository(
             schedules = listOf(schedule),
@@ -152,7 +152,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a cold start reports the run it slept through and fires nothing late`() = runTest {
+    fun `cold start reports the run it slept through and fires nothing late`() = runTest {
         val sleptThrough = scheduleAt(NOW - 2 * HOUR, action = ActionRef.Power(false))
         withRepository(
             schedules = listOf(sleptThrough),
@@ -170,7 +170,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `an alarm the OS deferred under Doze still applies its run`() = runTest {
+    fun `alarm the OS deferred under Doze still applies its run`() = runTest {
         val deferred = scheduleAt(NOW - 5 * MINUTE, action = ActionRef.Power(false))
         withRepository(
             schedules = listOf(deferred),
@@ -200,7 +200,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a due Timer fires and is consumed`() = runTest {
+    fun `due Timer fires and is consumed`() = runTest {
         val timer = Timer("timer_1", fireAt = NOW - MINUTE, target = BULB, action = ActionRef.Power(false))
         withRepository(timers = listOf(timer), lastSeenAt = NOW - 2 * MINUTE) { repository, protocol ->
             repository.scheduleRunner.run(NOW, zone = UTC)
@@ -216,7 +216,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `an expired Timer is dropped without being reported as missed`() = runTest {
+    fun `expired Timer is dropped without being reported as missed`() = runTest {
         val timer = Timer("timer_1", fireAt = NOW - 3 * HOUR, target = BULB, action = ActionRef.Power(false))
         withRepository(timers = listOf(timer), lastSeenAt = NOW - 4 * HOUR) { repository, protocol ->
             val decision = repository.scheduleRunner.run(NOW, lateFireWindowMillis = 0, zone = UTC)
@@ -228,7 +228,28 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `an alarm is armed for every Schedule's next run and every Timer still to come`() = runTest {
+    fun `out-of-Home Timer is consumed once and never re-skipped`() = runTest {
+        val timer = Timer("timer_1", fireAt = NOW - MINUTE, target = OTHER_BULB, action = ActionRef.Power(false))
+        withRepository(
+            timers = listOf(timer),
+            bulbs = listOf(bulb(), bulb(mac = OTHER_BULB, homeId = "other_home")),
+            lastSeenAt = NOW - 2 * MINUTE
+        ) { repository, protocol ->
+            val first = repository.scheduleRunner.run(NOW, zone = UTC)
+            val second = repository.scheduleRunner.run(NOW + MINUTE, zone = UTC)
+
+            assertEquals(SkipReason.TARGET_OUTSIDE_HOME, first.skipped.single().reason)
+            // Consumed, not parked: a one-shot out of reach is stale state, so the next tick must
+            // neither fire it nor append the same occurrence to the report a second time.
+            assertTrue(second.skipped.isEmpty())
+            assertTrue(repository.settings.value.timers.isEmpty())
+            assertTrue(protocol.turnOffCalls.isEmpty())
+            assertEquals(listOf(timer.id to timer.fireAt), repository.skippedScheduleRuns.value.map { it.id to it.at })
+        }
+    }
+
+    @Test
+    fun `alarm is armed for every Schedule's next run and every Timer still to come`() = runTest {
         val later = scheduleAt(NOW + 30 * MINUTE, action = ActionRef.Power(false))
         val disabled = scheduleAt(NOW + 30 * MINUTE, action = ActionRef.Power(false), enabled = false)
         val futureTimer = Timer("timer_future", fireAt = NOW + HOUR, target = BULB, action = ActionRef.Power(false))
@@ -249,7 +270,7 @@ class ScheduleRunnerTest {
     }
 
     @Test
-    fun `a Room target fires for its members`() = runTest {
+    fun `Room target fires for its members`() = runTest {
         val schedule = scheduleAt(NOW - MINUTE, action = ActionRef.Power(false), target = ROOM)
         withRepository(
             schedules = listOf(schedule),
@@ -339,20 +360,13 @@ class ScheduleRunnerTest {
 
     /** Hour and minute of [instant] on the pinned UTC clock. */
     private fun wallClock(instant: Long): Pair<Int, Int> {
-        val minutesOfDay = floorMod(instant, MILLIS_PER_DAY) / MINUTE
+        val minutesOfDay = instant.mod(MILLIS_PER_DAY) / MINUTE
         return (minutesOfDay / 60).toInt() to (minutesOfDay % 60).toInt()
     }
 
     /** ISO-8601 weekday of [instant] on the pinned UTC clock; 1970-01-01 was a Thursday. */
     private fun isoDayOfWeek(instant: Long): Int =
-        ((floorDiv(instant, MILLIS_PER_DAY) + 3) % 7 + 1).toInt()
-
-    private fun floorDiv(value: Long, divisor: Long): Long {
-        val quotient = value / divisor
-        return if (value % divisor != 0L && (value xor divisor) < 0) quotient - 1 else quotient
-    }
-
-    private fun floorMod(value: Long, divisor: Long): Long = value - floorDiv(value, divisor) * divisor
+        ((instant.floorDiv(MILLIS_PER_DAY) + 3) % 7 + 1).toInt()
 
     private companion object {
         /** On a whole local minute, so a Schedule's wall clock and its instant line up exactly. */

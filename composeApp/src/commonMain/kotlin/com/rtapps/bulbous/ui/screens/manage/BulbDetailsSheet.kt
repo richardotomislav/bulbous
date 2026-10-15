@@ -44,6 +44,8 @@ import bulbous.composeapp.generated.resources.bulb_offline
 import bulbous.composeapp.generated.resources.cancel
 import bulbous.composeapp.generated.resources.details_capability
 import bulbous.composeapp.generated.resources.details_capability_color
+import bulbous.composeapp.generated.resources.details_capability_dimmable
+import bulbous.composeapp.generated.resources.details_capability_join
 import bulbous.composeapp.generated.resources.details_capability_white
 import bulbous.composeapp.generated.resources.details_firmware
 import bulbous.composeapp.generated.resources.details_ip
@@ -186,12 +188,7 @@ private fun DetailsCard(bulb: WizBulb, details: BulbDetails?) {
         stringResource(Res.string.details_signal_value, rssi, stringResource(bulb.signalStrength.labelRes))
     } ?: unknown
 
-    val capability = mutableListOf<String>()
-    if (details?.supportsColor == true) capability += stringResource(Res.string.details_capability_color)
-    if (details?.supportsTemperature == true) capability += stringResource(Res.string.details_capability_white)
-    details?.temperatureRange?.let { range ->
-        capability += stringResource(Res.string.details_kelvin_range, range.first, range.last)
-    }
+    val capability = details?.let { capabilityLabel(it) } ?: unknown
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -208,10 +205,30 @@ private fun DetailsCard(bulb: WizBulb, details: BulbDetails?) {
             DetailRow(stringResource(Res.string.details_last_seen), lastSeenLabel(details?.lastSeenAtMillis))
             DetailRow(
                 stringResource(Res.string.details_capability),
-                capability.ifEmpty { listOf(unknown) }.joinToString(" · ")
+                capability
             )
         }
     }
+}
+
+/**
+ * What the bulb can do, in the app's own words: Color, Tunable white and the Kelvin window it
+ * reaches, joined by a translatable resource so a translator can reorder them. A bulb that
+ * reported neither channel is a dimmable-white one, not an unknown: [BulbCapability] resolves a
+ * bulb that reported nothing optimistically, so an empty row here is a real DW-class report.
+ */
+@Composable
+private fun capabilityLabel(details: BulbDetails): String {
+    val parts = buildList {
+        if (details.supportsColor) add(stringResource(Res.string.details_capability_color))
+        if (details.supportsTemperature) add(stringResource(Res.string.details_capability_white))
+        details.temperatureRange?.let {
+            add(stringResource(Res.string.details_kelvin_range, it.first, it.last))
+        }
+    }
+    return parts.reduceOrNull { joined, part ->
+        stringResource(Res.string.details_capability_join, joined, part)
+    } ?: stringResource(Res.string.details_capability_dimmable)
 }
 
 /** One labelled fact. */

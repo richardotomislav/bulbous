@@ -200,7 +200,7 @@ class FileBulbStorageTest {
     }
 
     @Test
-    fun `an action naming a mode this build dropped decodes as unknown, not as a broken file`() = runTest {
+    fun `action naming a mode this build dropped decodes as unknown, not as a broken file`() = runTest {
         withStorageHome {
             // What a future build's settings file looks like to this one: the mode is gone, the
             // rest of the settings must survive it (same reasoning as the `language` field).

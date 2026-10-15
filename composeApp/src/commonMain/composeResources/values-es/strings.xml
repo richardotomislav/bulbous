@@ -371,7 +371,7 @@
 
     <!-- Schedules and timers (#25, ADR-0002: app-side rules, Android only) -->
     <string name="schedules">Programaciones</string>
-    <string name="schedules_description">Reglas que encienden o apagan una bombilla o sala a los días y horas que elijas.</string>
+    <string name="schedules_description">Reglas que encienden o apagan una bombilla o sala, o que aplican un modo de luz o una escena, a los días y horas que elijas.</string>
     <string name="schedule_open">Abrir</string>
     <string name="schedule_new">Nueva programación</string>
     <string name="no_schedules">Todavía no hay programaciones.</string>
@@ -380,11 +380,13 @@
     <string name="schedule_days">Días</string>
     <string name="schedule_time">Hora</string>
     <string name="schedule_action">Acción</string>
-    <string name="schedule_needs_phone">Una programación solo se ejecuta con la app abierta en este teléfono. Si el teléfono está apagado o la app cerrada, la ejecución se pierde y no se recupera.</string>
+    <string name="schedule_needs_phone">Una programación se ejecuta mientras el teléfono esté encendido, incluso con la app cerrada. Se pierde si el teléfono está apagado o si se ha forzado el cierre de la app; la próxima vez que abras la app se avisa de las ejecuciones perdidas, que nunca se recuperan.</string>
     <string name="schedule_no_targets">Todavía no hay bombillas ni salas en este hogar.</string>
     <string name="schedule_delete_confirm">¿Eliminar "%1$s"? La programación dejará de ejecutarse.</string>
     <string name="delete_schedule">Eliminar programación</string>
     <string name="schedule_row_subtitle">%1$s · %2$s</string>
+    <!-- A run's stamp: the day, then its wall clock. Positional so a translator can reorder. -->
+    <string name="schedule_stamp">%1$s %2$s</string>
     <string name="schedule_row_disabled">%1$s · %2$s — desactivada</string>
     <string name="schedule_no_days">Sin días elegidos: no se ejecuta</string>
     <string name="schedule_flag_scene_gone">La escena ya no existe: no se ejecuta</string>
@@ -437,6 +439,9 @@
     <string name="details_capability">Capacidad</string>
     <string name="details_capability_color">Color</string>
     <string name="details_capability_white">Blanco regulable</string>
+    <string name="details_capability_dimmable">Blanco regulable sin temperatura</string>
+    <!-- Joins two Capability facts. Positional so a translator can reorder them. -->
+    <string name="details_capability_join">%1$s · %2$s</string>
     <string name="details_kelvin_range">%1$d-%2$d K</string>
     <string name="details_offline_title">Por qué puede estar sin conexión</string>
     <string name="details_offline_hint">Otra red o subred Wi-Fi, la banda de 5 GHz (las bombillas WiZ solo usan 2,4 GHz) o que la bombilla se quedara sin corriente.</string>

@@ -1,6 +1,7 @@
 package com.rtapps.bulbous.viewmodel
 
 import com.rtapps.bulbous.model.ActionRef
+import com.rtapps.bulbous.model.MILLIS_PER_MINUTE
 import com.rtapps.bulbous.model.Schedule
 import com.rtapps.bulbous.model.Timer
 import com.rtapps.bulbous.model.WizError
@@ -15,7 +16,6 @@ import bulbous.composeapp.generated.resources.*
 
 private const val SCHEDULE_ID_PREFIX = "schedule_"
 private const val TIMER_ID_PREFIX = "timer_"
-private const val MILLIS_PER_MINUTE = 60_000L
 
 /** Preset "turn off in N minutes" values the Control screen offers beside the custom field. */
 val TIMER_PRESET_MINUTES: List<Int> = listOf(5, 15, 30, 60)

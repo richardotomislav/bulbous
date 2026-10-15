@@ -11,7 +11,7 @@ import kotlin.test.assertTrue
 class DragDismissTrackerTest {
 
     @Test
-    fun `a short drag leaves the sheet open`() {
+    fun `short drag leaves the sheet open`() {
         val drag = DragDismissTracker(thresholdPx = 84f)
 
         assertFalse(drag.accepts(0f), "resting offset is not a dismissal")
@@ -20,7 +20,7 @@ class DragDismissTrackerTest {
     }
 
     @Test
-    fun `a drag past the threshold dismisses once`() {
+    fun `drag past the threshold dismisses once`() {
         val drag = DragDismissTracker(thresholdPx = 84f)
         drag.accepts(0f)
 

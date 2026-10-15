@@ -356,7 +356,7 @@
 
     <!-- Schedules and timers (#25, ADR-0002: app-side rules, Android only) -->
     <string name="schedules">Schedules</string>
-    <string name="schedules_description">Rules that turn a Bulb or Room on or off at the days and times you pick.</string>
+    <string name="schedules_description">Rules that turn a Bulb or Room on or off, or apply a Light mode or a Scene, at the days and times you pick.</string>
     <string name="schedule_open">Open</string>
     <string name="schedule_new">New schedule</string>
     <string name="no_schedules">No schedules yet.</string>
@@ -365,11 +365,13 @@
     <string name="schedule_days">Days</string>
     <string name="schedule_time">Time</string>
     <string name="schedule_action">Action</string>
-    <string name="schedule_needs_phone">A schedule runs only while the app is open on this phone. If the phone is off or the app is closed, the run is missed and never caught up.</string>
+    <string name="schedule_needs_phone">A schedule runs while this phone is on, even with the app closed. It is missed if the phone is off or the app was force-stopped; a missed run is reported the next time you open the app and is never caught up.</string>
     <string name="schedule_no_targets">No bulbs or rooms in this home yet.</string>
     <string name="schedule_delete_confirm">Delete "%1$s"? The schedule stops running.</string>
     <string name="delete_schedule">Delete schedule</string>
     <string name="schedule_row_subtitle">%1$s · %2$s</string>
+    <!-- A run's stamp: the day, then its wall clock. Positional so a translator can reorder. -->
+    <string name="schedule_stamp">%1$s %2$s</string>
     <string name="schedule_row_disabled">%1$s · %2$s — off</string>
     <string name="schedule_no_days">No days selected — not running</string>
     <string name="schedule_flag_scene_gone">The Scene is gone — not running</string>
@@ -422,6 +424,9 @@
     <string name="details_capability">Capability</string>
     <string name="details_capability_color">Color</string>
     <string name="details_capability_white">Tunable white</string>
+    <string name="details_capability_dimmable">Dimmable white</string>
+    <!-- Joins two Capability facts. Positional so a translator can reorder them. -->
+    <string name="details_capability_join">%1$s · %2$s</string>
     <string name="details_kelvin_range">%1$d-%2$d K</string>
     <string name="details_offline_title">Why it may be offline</string>
     <string name="details_offline_hint">A different Wi-Fi network or subnet, the 5 GHz band (WiZ bulbs only use 2.4 GHz), or the bulb lost power.</string>
