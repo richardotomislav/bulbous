@@ -19,6 +19,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.unit.Dp
 import com.rtapps.bulbous.model.BulbIconType
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -38,6 +39,7 @@ import bulbous.composeapp.generated.resources.icon_floor
 import bulbous.composeapp.generated.resources.icon_standard
 import bulbous.composeapp.generated.resources.icon_strip
 import bulbous.composeapp.generated.resources.icon_wall
+import bulbous.composeapp.generated.resources.my_home
 import bulbous.composeapp.generated.resources.rgb_values
 import bulbous.composeapp.generated.resources.scene_dim_to_warm
 import bulbous.composeapp.generated.resources.scene_night_light
@@ -126,6 +128,17 @@ fun bulbIconLabel(iconType: BulbIconType): String = stringResource(
         BulbIconType.STRIP -> Res.string.icon_strip
     }
 )
+
+/**
+ * Label for a Home: the default Home is persisted with a fixed placeholder name, so an untouched
+ * one is shown with the app-language string instead (a rename replaces it with the user's text),
+ * and a blank name falls back to the same string.
+ */
+@Composable
+fun homeLabel(home: WizHome): String {
+    val untouchedDefault = home.id == WizHome.DEFAULT.id && home.name == WizHome.DEFAULT.name
+    return home.name.takeIf { it.isNotBlank() && !untouchedDefault } ?: stringResource(Res.string.my_home)
+}
 
 /**
  * Leading status visual for a bulb/Room row: the fixture icon in a squircle, wrapped in a glow

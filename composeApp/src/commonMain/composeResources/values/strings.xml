@@ -283,6 +283,10 @@
     <string name="error_deep_scan_failed">Deep scan failed: %s</string>
     <string name="error_backup_export">Could not export the backup: %s</string>
     <string name="error_logs_export">Could not export the logs: %s</string>
+    <string name="error_create_room">Could not create the room: %s</string>
+    <string name="error_update_room">Could not update the room: %s</string>
+    <string name="error_set_bulb_room">Could not assign the room: %s</string>
+    <string name="error_delete_room">Could not delete the room: %s</string>
     <string name="error_backup_import">Could not restore the backup: %s</string>
     <string name="tray_tooltip_format">%1$s — %2$d bulbs and rooms</string>
     <string name="tray_bulb_status_on">%1$s - On, %2$s</string>
@@ -309,7 +313,7 @@
     <string name="save_scene">Save scene</string>
     <string name="rename_scene">Rename Scene</string>
     <string name="delete_scene">Delete Scene</string>
-    <string name="delete_scene_confirm">Delete \"%1$s\"?</string>
+    <string name="delete_scene_confirm">Delete "%1$s"?</string>
     <string name="scene_scope_missing">No lights</string>
     <string name="scene_scope_more">%1$s +%2$d</string>
     <string name="reorder_bulbs">Reorder Bulbs</string>

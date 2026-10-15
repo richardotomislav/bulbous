@@ -67,6 +67,7 @@ import com.rtapps.bulbous.ui.components.SceneNameDialog
 import com.rtapps.bulbous.ui.components.SquircleIconBox
 import com.rtapps.bulbous.ui.components.bulbIconLabel
 import com.rtapps.bulbous.ui.components.bulbIconPainter
+import com.rtapps.bulbous.ui.components.homeLabel
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
@@ -173,7 +174,7 @@ fun ManageDialogs(
     dialogs.editingHome?.let { home ->
         HomeDialog(
             title = stringResource(Res.string.rename_home),
-            initialName = home.name,
+            initialName = homeLabel(home),
             initialBssid = home.bssid ?: "",
             initialSsid = home.ssid ?: "",
             isGlassmorphismEnabled = isGlassmorphismEnabled,
@@ -299,7 +300,7 @@ fun ManageDialogs(
                             ) {
                                 Icon(Icons.Default.Home, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                                 Spacer(modifier = Modifier.width(Spacing.SM))
-                                Text(home.name, style = MaterialTheme.typography.bodyLarge)
+                                Text(homeLabel(home), style = MaterialTheme.typography.bodyLarge)
                             }
                         }
                     }

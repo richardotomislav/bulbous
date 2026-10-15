@@ -71,6 +71,7 @@ import com.rtapps.bulbous.ui.components.LiveBrightnessBar
 import com.rtapps.bulbous.ui.components.SquircleIconBox
 import com.rtapps.bulbous.ui.components.bulbTint
 import com.rtapps.bulbous.ui.components.getModeDescription
+import com.rtapps.bulbous.ui.components.homeLabel
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.BulbousTheme
 import com.rtapps.bulbous.ui.theme.Spacing
@@ -134,7 +135,7 @@ fun LucesScreen(
     val activeHome = remember(settings.homes, settings.activeHomeId) {
         settings.homes.find { it.id == settings.activeHomeId }
     }
-    val homeName = activeHome?.name?.takeIf { it.isNotBlank() } ?: stringResource(Res.string.my_home)
+    val homeName = activeHome?.let { homeLabel(it) } ?: stringResource(Res.string.my_home)
     val customOrder = activeHome?.customOrder ?: emptyList()
 
     val ordered = remember(entities, customOrder) {
@@ -345,7 +346,7 @@ private fun LucesHeader(
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = home.name,
+                                text = homeLabel(home),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )

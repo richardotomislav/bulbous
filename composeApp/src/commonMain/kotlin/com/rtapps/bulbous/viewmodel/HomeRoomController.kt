@@ -7,6 +7,9 @@ import com.rtapps.bulbous.repository.BulbRepository
 import com.rtapps.bulbous.util.AppLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
+import org.jetbrains.compose.resources.StringResource
+import org.jetbrains.compose.resources.getString
+import bulbous.composeapp.generated.resources.*
 
 /**
  * Owns home CRUD, active-home switching, and (virtual) room CRUD — extracted out of
@@ -151,7 +154,7 @@ class HomeRoomController(
         scope.launch {
             try {
                 val result = repository.createRoom(name, bulbMacs, iconType)
-                if (result.isFailure) onError(result.exceptionOrNull().asWizError("Failed to create room"))
+                if (result.isFailure) onError(framedError(result.exceptionOrNull(), Res.string.error_create_room))
                 else log.i("HomeRoomController", "Created room $name with ${bulbMacs.size} bulbs")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -165,7 +168,7 @@ class HomeRoomController(
         scope.launch {
             try {
                 val result = repository.updateRoom(roomId, name, iconType, bulbMacs)
-                if (result.isFailure) onError(result.exceptionOrNull().asWizError("Failed to update room"))
+                if (result.isFailure) onError(framedError(result.exceptionOrNull(), Res.string.error_update_room))
                 else log.i("HomeRoomController", "Updated room $roomId to '$name' with ${bulbMacs.size} bulbs")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -179,7 +182,7 @@ class HomeRoomController(
         scope.launch {
             try {
                 val result = repository.setBulbRoom(mac, roomId)
-                if (result.isFailure) onError(result.exceptionOrNull().asWizError("Failed to set bulb room"))
+                if (result.isFailure) onError(framedError(result.exceptionOrNull(), Res.string.error_set_bulb_room))
                 else log.i("HomeRoomController", "Set bulb $mac room to: ${roomId ?: "none"}")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -192,7 +195,7 @@ class HomeRoomController(
         scope.launch {
             try {
                 val result = repository.deleteRoom(roomId)
-                if (result.isFailure) onError(result.exceptionOrNull().asWizError("Failed to delete room"))
+                if (result.isFailure) onError(framedError(result.exceptionOrNull(), Res.string.error_delete_room))
                 else log.i("HomeRoomController", "Deleted room $roomId")
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
@@ -201,9 +204,12 @@ class HomeRoomController(
         }
     }
 
-    /** Room errors already carry a [WizError]; wrap anything else so `_lastError` stays typed. */
-    private fun Throwable?.asWizError(fallbackMessage: String): WizError =
-        this as? WizError ?: WizError.UnknownError(fallbackMessage, this)
+    /**
+     * Room failures come back carrying the repository's own (English) text, so it is only the
+     * `%s` detail of a localized frame.
+     */
+    private suspend fun framedError(cause: Throwable?, errorRes: StringResource): WizError =
+        WizError.BulbError(getString(errorRes, cause?.message ?: ""), cause)
 
     fun updateHomeOrder(homeId: String, newOrder: List<String>) {
         scope.launch {

@@ -245,7 +245,7 @@
     <string name="save_scene">Guardar escena</string>
     <string name="rename_scene">Renombrar escena</string>
     <string name="delete_scene">Eliminar escena</string>
-    <string name="delete_scene_confirm">¿Eliminar \"%1$s\"?</string>
+    <string name="delete_scene_confirm">¿Eliminar "%1$s"?</string>
     <string name="scene_scope_missing">Sin luces</string>
     <string name="scene_scope_more">%1$s +%2$d</string>
 
@@ -295,6 +295,10 @@
     <string name="error_deep_scan_failed">Error en análisis profundo: %s</string>
     <string name="error_backup_export">No se pudo exportar la copia: %s</string>
     <string name="error_logs_export">No se pudieron exportar los registros: %s</string>
+    <string name="error_create_room">No se pudo crear la sala: %s</string>
+    <string name="error_update_room">No se pudo actualizar la sala: %s</string>
+    <string name="error_set_bulb_room">No se pudo asignar la sala: %s</string>
+    <string name="error_delete_room">No se pudo eliminar la sala: %s</string>
     <string name="error_backup_import">No se pudo restaurar la copia: %s</string>
     <string name="error_global_brightness_update">Error al actualizar brillo global: %s</string>
     <string name="error_global_temperature_update">Error al actualizar temperatura global: %s</string>

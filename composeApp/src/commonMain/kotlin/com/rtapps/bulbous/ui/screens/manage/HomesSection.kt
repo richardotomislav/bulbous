@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.rtapps.bulbous.model.WizHome
 import com.rtapps.bulbous.ui.components.BulbousSwitch
 import com.rtapps.bulbous.ui.components.EntityCard
+import com.rtapps.bulbous.ui.components.homeLabel
 import com.rtapps.bulbous.ui.theme.BulbousShapes
 import com.rtapps.bulbous.ui.theme.Spacing
 import com.rtapps.bulbous.util.haptic
@@ -184,7 +185,7 @@ private fun HomeRow(
         },
         title = {
             Text(
-                text = home.name,
+                text = homeLabel(home),
                 style = MaterialTheme.typography.titleSmall,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,

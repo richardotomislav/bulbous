@@ -485,7 +485,7 @@ class BulbViewModel(
                     _renamingBulbMac.value = null
                     repository.saveBulbs()
                 } else {
-                    _lastError.value = result.exceptionOrNull() as? WizError
+                    _lastError.value = controlError(result, Res.string.error_rename_bulb)
                 }
             }
         }
@@ -501,7 +501,7 @@ class BulbViewModel(
             if (result.isSuccess) {
                 repository.saveBulbs()
             } else {
-                _lastError.value = result.exceptionOrNull() as? WizError
+                _lastError.value = controlError(result, Res.string.error_update_bulb)
             }
         }
     }
