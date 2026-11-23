@@ -18,27 +18,30 @@ class AndroidPlatform : Platform {
 
 actual fun getPlatform(): Platform = AndroidPlatform()
 
-actual fun getLocalIpAddress(): String? {
+actual fun getLocalIpAddress(): String? = getLocalIpAddresses().firstOrNull()
+
+actual fun getLocalIpAddresses(): List<String> {
+    val addresses = mutableListOf<String>()
     try {
-        val interfaces = NetworkInterface.getNetworkInterfaces()
-        if (interfaces != null) {
-            for (networkInterface in interfaces) {
-                if (networkInterface.isLoopback || !networkInterface.isUp) continue
-                val addresses = networkInterface.inetAddresses
-                while (addresses.hasMoreElements()) {
-                    val address = addresses.nextElement()
-                    val hostAddress = address.hostAddress
-                    if (hostAddress != null && hostAddress.contains('.') && !hostAddress.startsWith("127.")) {
-                        return hostAddress
-                    }
+        val interfaces = NetworkInterface.getNetworkInterfaces() ?: return addresses
+        for (networkInterface in interfaces) {
+            if (networkInterface.isLoopback || !networkInterface.isUp) continue
+            val interfaceAddresses = networkInterface.inetAddresses
+            while (interfaceAddresses.hasMoreElements()) {
+                val hostAddress = interfaceAddresses.nextElement().hostAddress ?: continue
+                // IPv4 only: WiZ speaks only IPv4 (docs/wiz-protocol.md), and a "a.b.c.d" check
+                // keeps IPv6 scoped addresses (fe80::...) out of the list.
+                if (hostAddress.count { it == '.' } == 3 && !hostAddress.startsWith("127.")) {
+                    addresses.add(hostAddress)
                 }
             }
         }
     } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
-        // Ignore - permissions might not be available
+        if (e is kotlinx.coroutines.CancellationException) throw e
+        // Best-effort: no addresses means "this phone's network is unknown", which callers treat
+        // as "cannot judge the bulbs", never as an outage.
     }
-    return null
+    return addresses
 }
 
 actual fun exportLogs(logs: String) {

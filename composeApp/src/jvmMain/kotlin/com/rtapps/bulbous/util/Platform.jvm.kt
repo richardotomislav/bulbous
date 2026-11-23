@@ -19,35 +19,35 @@ class JVMPlatform: Platform {
 
 actual fun getPlatform(): Platform = JVMPlatform()
 
-actual fun getLocalIpAddress(): String? {
+actual fun getLocalIpAddress(): String? = getLocalIpAddresses().firstOrNull()
+
+actual fun getLocalIpAddresses(): List<String> {
+    val addresses = mutableListOf<String>()
     try {
-        val interfaces = NetworkInterface.getNetworkInterfaces()
-        if (interfaces != null) {
-            for (networkInterface in interfaces) {
-                if (networkInterface.isLoopback || !networkInterface.isUp) continue
-                
-                val name = networkInterface.name.lowercase()
-                val displayName = networkInterface.displayName.lowercase()
-                if (name.contains("vbox") || name.contains("virtual") || name.contains("wsl") || name.contains("vpn") ||
-                    displayName.contains("vbox") || displayName.contains("virtual") || displayName.contains("wsl") || displayName.contains("vpn")) {
-                    continue
-                }
-                
-                val addresses = networkInterface.inetAddresses
-                while (addresses.hasMoreElements()) {
-                    val address = addresses.nextElement()
-                    val hostAddress = address.hostAddress
-                    if (hostAddress != null && hostAddress.contains('.') && !hostAddress.startsWith("127.")) {
-                        return hostAddress
-                    }
+        val interfaces = NetworkInterface.getNetworkInterfaces() ?: return addresses
+        for (networkInterface in interfaces) {
+            if (networkInterface.isLoopback || !networkInterface.isUp) continue
+
+            val name = networkInterface.name.lowercase()
+            val displayName = networkInterface.displayName.lowercase()
+            if (name.contains("vbox") || name.contains("virtual") || name.contains("wsl") || name.contains("vpn") ||
+                displayName.contains("vbox") || displayName.contains("virtual") || displayName.contains("wsl") || displayName.contains("vpn")) {
+                continue
+            }
+
+            val interfaceAddresses = networkInterface.inetAddresses
+            while (interfaceAddresses.hasMoreElements()) {
+                val hostAddress = interfaceAddresses.nextElement().hostAddress ?: continue
+                if (hostAddress.count { it == '.' } == 3 && !hostAddress.startsWith("127.")) {
+                    addresses.add(hostAddress)
                 }
             }
         }
     } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+        if (e is kotlinx.coroutines.CancellationException) throw e
         // NIC enumeration is best-effort: callers fall back to the default local IP.
     }
-    return null
+    return addresses
 }
 
 actual fun exportLogs(logs: String) {

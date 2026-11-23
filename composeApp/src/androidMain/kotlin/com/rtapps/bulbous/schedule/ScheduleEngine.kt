@@ -149,6 +149,10 @@ class ScheduleEngine(
      * refresh economics already assume; a Bulb that stops answering is what flips it to offline,
      * and the watch above takes it from there.
      *
+     * Only a real miss counts (`BulbReachability`): a refresh whose request never reached the wire
+     * — Android 17 refuses a background local-network send with `EPERM` — leaves the Bulb's state
+     * alone, so this loop cannot manufacture a notice out of the app's own blocked access.
+     *
      * `shortcut:` the loop lives with this process and stops when the system freezes or kills it, so
      * an idle app can miss the transition until it runs again. Upgrade to a WorkManager job (or a
      * foreground service) if a notice has to arrive while the app is fully frozen.

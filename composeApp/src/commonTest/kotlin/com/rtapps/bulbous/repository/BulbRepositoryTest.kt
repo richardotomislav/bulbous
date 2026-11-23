@@ -73,7 +73,10 @@ class BulbRepositoryTest {
             bulbControl = protocol,
             discovery = protocol,
             persistence = persistence,
-            repositoryScope = repositoryScope
+            repositoryScope = repositoryScope,
+            // The test bulbs live on 192.168.1.x; pinning the phone's own network keeps the
+            // reachability gate from reading the machine's real interfaces.
+            localAddresses = { listOf("192.168.1.5") }
         )
         // Let the eager `stateIn` collector (and other init-block launches) reach their first
         // suspension point before the test body starts asserting against `repository.bulbs`.

@@ -138,7 +138,7 @@ class BulbousProtocol(
                 currentDelay = (currentDelay.toDouble() * WizConstants.BACKOFF_MULTIPLIER).toLong().coerceAtMost(WizConstants.MAX_RETRY_DELAY_MS)
             }
             
-            return Result.failure(WizError.NetworkError(
+            return Result.failure(WizError.NoAnswerError(
                 "Command timed out to $ip after ${WizConstants.MAX_RETRIES} attempts"
             ))
             
@@ -200,10 +200,10 @@ class BulbousProtocol(
                         remainingTime = WizConstants.SCAN_TIMEOUT_MS - elapsed
                     }
                 } else {
-                    return Result.failure(WizError.NetworkError("No response from $ip"))
+                    return Result.failure(WizError.NoAnswerError("No response from $ip"))
                 }
             }
-            Result.failure(WizError.NetworkError("Command timed out waiting for response from $ip"))
+            Result.failure(WizError.NoAnswerError("Command timed out waiting for response from $ip"))
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             logger.w("Protocol", "Single-shot failed", mapOf("method" to method, "ip" to ip, "error" to (e.message ?: "Unknown")))

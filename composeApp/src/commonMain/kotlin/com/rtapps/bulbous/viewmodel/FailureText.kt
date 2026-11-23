@@ -32,6 +32,7 @@ internal fun reasonResourceOf(failure: Throwable?): StringResource =
 private val WizError.reasonResource: StringResource
     get() = when (this) {
         is WizError.NetworkError -> Res.string.error_reason_network
+        is WizError.NoAnswerError -> Res.string.error_reason_network
         is WizError.ProtocolError -> Res.string.error_reason_refused
         is WizError.LocalControlRestrictedError -> Res.string.error_reason_refused
         is WizError.BulbError -> Res.string.error_reason_command

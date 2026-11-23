@@ -5,6 +5,7 @@ import com.rtapps.bulbous.model.WizError
 import com.rtapps.bulbous.protocol.core.BulbousProtocolCore
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.CommonErrorHandler
+import com.rtapps.bulbous.util.getLocalIpAddresses
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -18,13 +19,20 @@ import kotlinx.coroutines.sync.withLock
  * Takes the repository's bulb list/mutex directly (rather than duplicating state) plus callbacks
  * for the shared "mutate one bulb by mac" primitive and persistence, so a refresh still flows
  * through the SAME source of truth the repository's `bulbs` StateFlow derives from.
+ *
+ * A failed read only marks the bulb offline when it is evidence about the bulb — see
+ * [BulbReachability]. A read the app itself could not perform (blocked send, wrong network)
+ * leaves the last known state alone, because the offline notice (#26) reads that state as "this
+ * bulb needs attention".
  */
 class BulbRefresher(
     private val bulbs: MutableStateFlow<List<WizBulb>>,
     private val mutex: Mutex,
     private val protocolCore: BulbousProtocolCore,
     private val saveAllBulbs: suspend (List<WizBulb>) -> Result<Unit>,
-    private val updateBulbInternal: suspend (String, (WizBulb) -> WizBulb) -> Result<Unit>
+    private val updateBulbInternal: suspend (String, (WizBulb) -> WizBulb) -> Result<Unit>,
+    /** This phone's own LAN addresses — see [BulbReachability]; injectable for tests. */
+    private val localAddresses: () -> List<String> = ::getLocalIpAddresses
 ) {
     private val logger = AppLogger("BulbRefresher")
 
@@ -43,16 +51,26 @@ class BulbRefresher(
                 fetchCapabilities = oldBulb.moduleName == null || oldBulb.cctRange == null
             )
 
-            // If direct refresh fails, try broadcast discovery as fallback
+            // If direct refresh fails, try broadcast discovery as fallback — but only when the
+            // failure is evidence about the bulb: a block the app caused cannot be fixed by
+            // asking louder, and the broadcast fallback costs a ten-second discovery window on
+            // every cycle it runs in.
+            var evidence = false
             if (result.isFailure) {
-                logger.w("BulbRefresher", "Direct refresh failed for $mac at ${oldBulb.ip}: ${result.exceptionOrNull()?.message}")
-                val discoveryResult = protocolCore.discoverByMac(mac)
-                if (discoveryResult.isSuccess) {
-                    val discoveredBulb = discoveryResult.getOrThrow()
-                    logger.i("BulbRefresher", "Found bulb $mac via discovery fallback at ${discoveredBulb.ip}")
-                    result = Result.success(discoveredBulb)
+                val failure = result.exceptionOrNull()
+                evidence = BulbReachability.isOutageEvidence(oldBulb.ip, failure, localAddresses())
+                logger.w("BulbRefresher", "Direct refresh failed for $mac at ${oldBulb.ip}: ${failure?.message}")
+                if (evidence) {
+                    val discoveryResult = protocolCore.discoverByMac(mac)
+                    if (discoveryResult.isSuccess) {
+                        val discoveredBulb = discoveryResult.getOrThrow()
+                        logger.i("BulbRefresher", "Found bulb $mac via discovery fallback at ${discoveredBulb.ip}")
+                        result = Result.success(discoveredBulb)
+                    } else {
+                        logger.w("BulbRefresher", "Discovery fallback also failed for $mac: ${discoveryResult.exceptionOrNull()?.message}")
+                    }
                 } else {
-                    logger.w("BulbRefresher", "Discovery fallback also failed for $mac: ${discoveryResult.exceptionOrNull()?.message}")
+                    logger.i("BulbRefresher", "Not judging $mac's reachability: the read never reached this bulb's network")
                 }
             }
 
@@ -73,23 +91,16 @@ class BulbRefresher(
                         }
                     }
                 }
-            } else {
-                // Network failure: mark bulb as offline (skip if already offline — no churn)
-                if (oldBulb.isOnline) {
-                    mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
-                }
+            } else if (oldBulb.isOnline && evidence) {
+                // The bulb was asked, on its own network, and answered nothing: it is offline.
+                // (Skip if already offline — no churn.)
+                mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
             }
             result.map { Unit }
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
-            // Network exception: best-effort offline mark — the refresh failure below is what the
-            // caller sees, but a mark that fails on its own must not disappear silently.
-            try {
-                mutex.withLock { updateBulbInternal(mac) { it.copy(isOnline = false) } }
-            } catch (markFailure: Exception) {
-                if (markFailure is kotlinx.coroutines.CancellationException) throw markFailure
-                logger.w("BulbRefresher", "Could not mark $mac offline: ${markFailure.message}")
-            }
+            // An unexpected throw is not an outage either: the bulb was never judged, so its last
+            // known state stands. The caller still sees the failure.
             Result.failure(CommonErrorHandler.handleUnknownError("BulbRefresher", "refreshBulb", e))
         }
     }

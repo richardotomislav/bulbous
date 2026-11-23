@@ -28,6 +28,10 @@ class FailureTextTest {
             reasonResourceOf(WizError.NetworkError("Failed to send command")),
         )
         assertEquals(
+            Res.string.error_reason_network,
+            reasonResourceOf(WizError.NoAnswerError("Command timed out to 192.168.1.10")),
+        )
+        assertEquals(
             Res.string.error_reason_refused,
             reasonResourceOf(WizError.ProtocolError("Invalid response from bulb")),
         )

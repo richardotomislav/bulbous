@@ -8,6 +8,15 @@ sealed class WizError(message: String? = null, cause: Throwable? = null) : Throw
      * Network-related errors (timeouts, connection issues, etc.)
      */
     class NetworkError(message: String, cause: Throwable? = null) : WizError(message, cause)
+
+    /**
+     * The request was put on the wire and the bulb answered nothing: the one failure that is
+     * evidence the bulb itself is unreachable. Every other failure leaves that unknown — a send the
+     * OS refused (Android 17 answers `EPERM` to a background local-network send), no route to the
+     * address, a rate limit, or an answer that failed to parse. See
+     * [com.rtapps.bulbous.repository.BulbReachability].
+     */
+    class NoAnswerError(message: String, cause: Throwable? = null) : WizError(message, cause)
     
     /**
      * Protocol errors (invalid responses, parsing issues, etc.). [code] carries the bulb's own

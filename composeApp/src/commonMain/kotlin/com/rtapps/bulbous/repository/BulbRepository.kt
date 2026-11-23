@@ -23,6 +23,7 @@ import com.rtapps.bulbous.repository.core.BulbStateManager
 import com.rtapps.bulbous.util.CommonErrorHandler
 import com.rtapps.bulbous.util.AppLogger
 import com.rtapps.bulbous.util.currentTimeMillis
+import com.rtapps.bulbous.util.getLocalIpAddresses
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancel
@@ -46,7 +47,13 @@ class BulbRepository(
     private val bulbControl: WizBulbControl,
     private val discovery: WizDiscovery,
     private val persistence: BulbPersistence?,
-    private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob())
+    private val repositoryScope: CoroutineScope = CoroutineScope(Dispatchers.IO + kotlinx.coroutines.SupervisorJob()),
+    /**
+     * This phone's own LAN addresses, read at the moment a read fails: they are what tells a real
+     * bulb outage apart from the app's own inability to ask (see [BulbReachability]). Injectable
+     * so tests pin the network instead of reading the machine's.
+     */
+    private val localAddresses: () -> List<String> = ::getLocalIpAddresses
 ) : BulbStateManager {
     private val logger = AppLogger("BulbRepository")
     private val mutex = Mutex()
@@ -100,7 +107,8 @@ class BulbRepository(
         mutex = mutex,
         protocolCore = protocolCore,
         saveAllBulbs = { saveAllBulbs(it) },
-        updateBulbInternal = { mac, update -> updateBulbInternal(mac, update) }
+        updateBulbInternal = { mac, update -> updateBulbInternal(mac, update) },
+        localAddresses = localAddresses
     )
     private val effectsEngine = EffectsEngine(
         scope = repositoryScope,

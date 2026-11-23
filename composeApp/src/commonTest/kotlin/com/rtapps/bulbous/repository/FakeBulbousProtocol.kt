@@ -44,6 +44,14 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     /** Bulbs keyed by mac to return from [refreshBulb]; if absent, refresh fails. */
     val refreshableByMac: MutableMap<String, WizBulb> = mutableMapOf()
 
+    /**
+     * The failure [refreshBulb] returns for a mac with no [refreshableByMac] entry. Defaults to a
+     * refused/malformed answer (the bulb was reached); tests script
+     * [com.rtapps.bulbous.model.WizError.NoAnswerError] to stand for a bulb that stopped
+     * answering, and a send failure to stand for the app's own blocked network access.
+     */
+    var refreshFailure: Throwable = WizError.ProtocolError("refresh failed")
+
     /** Records (mac, fetchCapabilities) per [refreshBulb] call for capability-skip assertions. */
     val refreshCapabilityRequests: MutableList<Pair<String, Boolean>> = mutableListOf()
 
@@ -93,7 +101,7 @@ class FakeBulbousProtocol : BulbousProtocolCore, WizBulbControl, WizDiscovery {
     override suspend fun refreshBulb(ip: String, mac: String, fetchCapabilities: Boolean): Result<WizBulb> {
         refreshCapabilityRequests.add(mac to fetchCapabilities)
         return refreshableByMac[mac]?.let { Result.success(it) }
-            ?: Result.failure(WizError.ProtocolError("refresh failed for $mac"))
+            ?: Result.failure(refreshFailure)
     }
 
     override suspend fun getPilot(ip: String): Result<WizResponse> = Result.failure(WizError.NetworkError("not implemented in fake"))

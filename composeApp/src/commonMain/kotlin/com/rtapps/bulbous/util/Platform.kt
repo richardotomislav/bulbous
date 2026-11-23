@@ -30,6 +30,14 @@ expect fun getPlatform(): Platform
 expect fun getLocalIpAddress(): String?
 
 /**
+ * Every IPv4 address this device currently holds, one per active interface — its own networks,
+ * which bulb reachability is judged against ([com.rtapps.bulbous.repository.BulbReachability]).
+ * Empty when the device is offline; a phone with Wi-Fi and mobile data up reports both, and a
+ * bulb counts as reachable-network only when it matches one of them.
+ */
+expect fun getLocalIpAddresses(): List<String>
+
+/**
  * Export logs to a file chosen by the user.
  */
 expect fun exportLogs(logs: String)

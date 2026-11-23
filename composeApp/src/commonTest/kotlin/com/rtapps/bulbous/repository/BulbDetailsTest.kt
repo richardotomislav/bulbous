@@ -2,6 +2,7 @@ package com.rtapps.bulbous.repository
 
 import com.rtapps.bulbous.model.AppSettings
 import com.rtapps.bulbous.model.WizBulb
+import com.rtapps.bulbous.model.WizError
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
@@ -54,7 +55,10 @@ class BulbDetailsTest {
             bulbControl = protocol,
             discovery = protocol,
             persistence = persistence,
-            repositoryScope = repositoryScope
+            repositoryScope = repositoryScope,
+            // The test bulbs live on 192.168.1.x; pinning the phone's own network keeps the
+            // reachability gate from reading the machine's real interfaces.
+            localAddresses = { listOf("192.168.1.5") }
         )
         runCurrent()
         return Fixture(repository, protocol, persistence, repositoryScope)
@@ -201,8 +205,11 @@ class BulbDetailsTest {
         val seenAt = fixture.repository.bulbDetails(mac).getOrThrow().lastSeenAtMillis
         assertNotNull(seenAt)
 
-        // The next refresh fails: the bulb drops off, and that is the moment the map is persisted.
+        // The next refresh fails with nothing answering: the bulb drops off, and that is the
+        // moment the map is persisted. (A failure the app itself caused — a blocked send, a
+        // different network — deliberately leaves the bulb's state alone: see BulbReachability.)
         fixture.protocol.refreshableByMac.remove(mac)
+        fixture.protocol.refreshFailure = WizError.NoAnswerError("Command timed out to $ip")
         fixture.repository.refreshBulb(mac)
         runCurrent()
 
