@@ -1,162 +1,226 @@
-# AGENTS.md — Bulbous: WiZ Bulb Controller (Kotlin/Compose Multiplatform)
+# AGENTS.md - Bulbous (WiZ bulb controller)
 
-> **REQUIREMENT**: Before reading this document, YOU MUST read [TODO.md](./TODO.md) — it tracks the active work. Update it at every phase boundary: before a build starts, when it lands, and when a decision is recorded.
+Single source of truth for anyone working on this repo: architecture, invariants,
+standards, tests, tracker and build. Every other document is reference material
+under `docs/` (index at the end).
 
-> **Purpose**: architecture, invariants, and platform integration for anyone working on this project. Wire-level protocol details live in [docs/wiz-protocol.md](./docs/wiz-protocol.md); past regressions in [docs/lessons.md](./docs/lessons.md). Build-environment specifics (WSL/Gradle/JDK quirks) live in [CLAUDE.md](./CLAUDE.md); repo-wide policies live in `.specs-fire/standards/constitution.md`.
-
-> **IMPORTANT — Git**: Commit directly to `main` with imperative subject lines (e.g. "Fix background service startup"). No dev/master split, no PR gate. A single change goes straight to `main`; a multi-ticket build runs on an integration branch from per-ticket worktrees and merges to `main` once its tickets land (see `skill://bulbous-worktree-parallel-build`). Validate locally (`:composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest`) before committing. Do not push unless asked.
-
-> **IMPORTANT — Environment**: Development happens from **WSL against the Windows toolchain**. Run Gradle via `cmd.exe /c "set JAVA_HOME=<path>&& gradlew.bat <tasks> --console=plain"` (WSL's JDK 25 is newer than this Gradle line supports). `gradlew` is pinned LF + executable via `.gitattributes` for Linux/CI. See CLAUDE.md for JDK paths and the desktop-packaging jpackage gotcha.
-
-> **IMPORTANT — No emojis**: NEVER use emojis anywhere in the codebase. This includes UI text, comments, documentation, commit messages, or any other files.
+> **Read [TODO.md](./TODO.md) first** - it holds the active work. Update it at phase
+> boundaries: before a build starts, when it lands, when a decision is recorded.
 
 ---
 
-## 1. Project Overview
+## 0. Ground rules
 
-**Bulbous** (package `com.rtapps.bulbous`) is a **multi-bulb WiZ smart-light controller** targeting **Android** and **Windows (Desktop/JVM)** via **Kotlin Compose Multiplatform (CMP)**. The app controls WiZ bulbs over the **local LAN** using a reverse-engineered **UDP + JSON** protocol — no cloud dependency.
-
-### 1.1 Target Platforms
-
-| Platform | UI Framework | Platform-Specific Features |
-|----------|-------------|---------------------------|
-| Android  | Compose (Jetpack) | Quick Settings tile, Device Controls, Glance home-screen widget |
-| Windows  | Compose Desktop (JVM) | System tray icon with per-bulb context menu, notifications |
-
-### 1.2 Core Features
-
-- **Multi-bulb support** — discover and control N bulbs simultaneously, keyed by MAC.
-- **Homes and Rooms** — bulbs belong to homes (auto-switched by Wi-Fi network via `HomeAutoSwitcher`); Rooms are virtual bulbs that fan commands out to members in parallel.
-- **Shared logic** — WiZ protocol, discovery, state management, and all screens live in `commonMain`.
-- **Android integrations** — Quick Settings `TileService`, `ControlsProviderService`, Glance `AppWidget`.
-- **Windows integration** — Compose Desktop `Tray` with per-bulb toggle menu items; window hides to tray on close.
-- **Resilient networking** — UDP retries, rate limiting, broadcast on all NICs (Windows multi-adapter fix), `Dispatchers.IO` enforcement, optimistic updates with rollback.
+- **Git**: commit directly to `main`, imperative subject line ("Fix background service
+  startup"), no Conventional Commits prefix, no body paragraphs. No PR gate. **Commit
+  only when asked, push never unless asked.**
+- **Gate before every commit**: `:composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest`.
+- **No emojis anywhere** - not in code, UI text, comments, docs, commit messages.
+- **No hardcoded user-visible text**: Compose Resources, EN + ES in sync (see 8.3).
+- **Never silently rename persisted keys** (SharedPreferences keys, JSON storage schema) -
+  breaking storage changes need an explicit migration note.
+- **Debug/diagnostic servers** (`HttpLogServer`) stay gated behind debug builds or an
+  explicit settings toggle.
+- Usually **no Android device is attached** - flag on-device verification as pending,
+  never skip it silently.
 
 ---
 
-## 2. Technology Stack
+## 1. Project
 
-Two Gradle modules: `:composeApp` (the KMP app) and `:baselineprofile` (androidx.baselineprofile test module for startup-profile generation; needs a device/emulator).
+**Bulbous** (`com.rtapps.bulbous`) is a multi-bulb WiZ smart-light controller for
+**Android** and **Windows desktop**, built with Kotlin Compose Multiplatform. Bulbs are
+controlled over the local LAN through a reverse-engineered **UDP + JSON** protocol - no
+cloud, no authentication (by protocol design, not a bug). WiZ has no auth anywhere; the
+app therefore adds none.
 
-### 2.1 Versions (see `gradle/libs.versions.toml` for the authoritative list)
+| Platform | UI | Platform surfaces |
+|---|---|---|
+| Android | Jetpack Compose | Quick Settings tile, Device Controls, Glance home-screen widget |
+| Windows | Compose Desktop (JVM) | Tray icon with per-bulb menu |
+
+Core features: multi-bulb control keyed by MAC; **Homes** (network locations, auto-switched
+by Wi-Fi) and **Rooms** (virtual bulbs fanning commands out to members); shared
+protocol/discovery/state/UI in `commonMain`; resilient networking (retries, rate limiting,
+all-NIC broadcast, optimistic updates with rollback). Vocabulary: [docs/GLOSSARY.md](./docs/GLOSSARY.md).
+
+---
+
+## 2. Stack
+
+Two Gradle modules: `:composeApp` (the KMP app) and `:baselineprofile` (startup-profile
+generator; needs a device/emulator).
 
 | Component | Version |
-|-----------|---------|
+|---|---|
 | Kotlin | 2.4.21 |
 | AGP | 8.13.2 |
-| Gradle (wrapper) | 9.5.1 |
+| Gradle | 9.5.1 |
 | Compose Multiplatform | 1.11.1 |
 | material3 (M3 Expressive) | 1.11.0-alpha07 |
 | AndroidX lifecycle (JetBrains) | 2.10.0 |
 | kotlinx-coroutines | 1.11.0 (+ `-jdk9` for Controls `Flow.asPublisher`) |
 | kotlinx-serialization-json | 1.11.0 |
-| Koin (DI) | 4.2.2 |
-| Glance (widgets) | 1.2.0 |
+| Koin | 4.2.2 |
+| Glance | 1.2.0 |
 | haze (backdrop blur) | 1.7.2 |
 | Android SDK | min 26 / target 36 / compile 36 |
 
-Ceilings (upgraded 2026-10-14, ticket #3): the 2026 Compose family (CMP 1.12+/material3 1.5+/lifecycle 2.11/haze 2) declares `minAndroidGradlePluginVersion=9.1` and `minCompileSdk=37` in its AAR metadata; AGP 9 in turn drops KMP compatibility with `com.android.application` in a single module (the Android entry point must move to its own module). AGP 8.13.2 + Gradle 9.5.1 is therefore the newest toolchain this module layout supports. Gradle 9.6+ is blocked too: it removed the `InternalProblems` API AGP 8.x still uses.
+Authoritative list: `gradle/libs.versions.toml`.
 
-Known trap, re-tested on material3 1.11.0-alpha07 (and 1.12.0-alpha03): an overflowing `ButtonGroup` whose measure receives an exact-width constraint (`Modifier.fillMaxWidth()`) still throws `IllegalArgumentException: maxWidth must be >= than minWidth` inside `ModalBottomSheet` (`ButtonGroupMeasurePolicy.measure`: it copies a narrower `maxWidth` onto constraints whose `minWidth` equals the sheet width). Keep the group wrap-content (no `fillMaxWidth`) — a `fillMaxWidth` parent Box is fine, the group itself must not be exact-width. Guard (ticket #15): bottom sheets ship without `ButtonGroup` at all — the center quick-actions sheet (`ui/shell/QuickActionsSheet.kt`) uses plain buttons and rows, so no sheet path reaches the crash; revisit only once an upgraded library line is re-tested against it.
+**Ceilings (upgraded 2026-10-14, ticket #3)**: the 2026 Compose family (CMP 1.12+ /
+material3 1.5+ / lifecycle 2.11 / haze 2) declares `minAndroidGradlePluginVersion=9.1`
+and `minCompileSdk=37`; AGP 9 in turn drops KMP compatibility with
+`com.android.application` in a single module, so AGP 8.13.2 + Gradle 9.5.1 is the newest
+toolchain this module layout supports. Gradle 9.6+ is blocked too (it removed the
+`InternalProblems` API AGP 8.x uses).
 
-Release builds: R8 minification + resource shrinking on Android (`composeApp/proguard-rules.pro` — kotlinx.serialization and Glance keep rules, Log.v/d stripping); ProGuard-optimized (unobfuscated) desktop release with a jlink-trimmed JRE (`desktop-proguard-rules.pro`).
+**Known trap**, re-tested on material3 1.11.0-alpha07 and 1.12.0-alpha03: an overflowing
+`ButtonGroup` measured with an exact-width constraint (`Modifier.fillMaxWidth()`) throws
+`IllegalArgumentException: maxWidth must be >= than minWidth` inside `ModalBottomSheet`
+(`ButtonGroupMeasurePolicy.measure`). Guard (ticket #15): bottom sheets ship without
+`ButtonGroup` at all - the quick-actions sheet uses plain buttons and rows. Revisit only
+once an upgraded library line is re-tested against it.
 
-### 2.2 expect/actual Pattern
+Release builds: R8 + resource shrinking on Android (`composeApp/proguard-rules.pro`);
+ProGuard-optimized desktop release with a jlink-trimmed JRE.
 
-Platform splits use `expect`/`actual` with suffixed files (`Foo.kt` in `commonMain`, `Foo.android.kt` / `Foo.jvm.kt` in the platform source sets). Current expect/actual boundaries:
+### 2.1 expect/actual
 
-- `network/UdpSocket`, `network/UdpSocketPool` — `java.net.DatagramSocket` on both platforms; JVM adds all-NIC broadcast (`UdpSocketPool.jvm.kt`).
-- `network/WifiManager` — SSID/BSSID access for home auto-switching.
-- `repository/core/BulbStorage` — SharedPreferences on Android; `FileBulbStorage` (JSON file, JVM-only by location, not an `actual`) on desktop.
-- `util/`: `AppLogger`, `HapticFeedback`, `Platform`, `TimeUtils`, `HttpLogServer`, `AppBackHandler`.
-
-`-Xexpect-actual-classes` is enabled on both targets.
-
----
-
-## 3. WiZ Protocol — Invariants + Reference Pointer
-
-**Protocol reference** — [docs/wiz-protocol.md](./docs/wiz-protocol.md): transport, message format, method tables, `setPilot` parameters, scene IDs, discovery mechanics, error codes. Read it before changing anything under `protocol/`, adding or renaming a command parameter, or touching discovery.
-
-### 3.1 Networking Rules (enforced in code — keep them intact)
-
-- **Retries**: UDP is lossy. Commands retry with intervals until a response is received.
-- **Rate limiting**: `network/RateLimiter` guards command floods; the rate-limit check runs BEFORE encode/socket work in `sendCommand`.
-- **Throttling**: Slider changes (brightness, color) are debounced (~100ms); responsive post-control polls are debounced per-MAC.
-- **Threading**: ALL network I/O runs on `Dispatchers.IO`, never the main thread. Android throws `NetworkOnMainThreadException` otherwise.
-- **Timeout**: Wait max 2–5 seconds for a response before declaring the bulb unreachable.
-- **Refresh economics**: periodic refresh polls only physical, non-hidden bulbs (1 `getPilot` per bulb steady-state; `getSystemConfig` only when capabilities are missing). No-op refreshes skip emission and persistence.
+Platform splits use `expect`/`actual` with suffixed files: `Foo.kt` in `commonMain`,
+`Foo.android.kt` / `Foo.jvm.kt` in the platform source sets. `-Xexpect-actual-classes` is on
+for both targets. Current boundaries: `network/UdpSocket`, `network/UdpSocketPool` (JVM adds
+all-NIC broadcast), `network/WifiManager`, `repository/core/BulbStorage` (SharedPreferences
+on Android; `FileBulbStorage` is JVM-only by location, not an `actual`), and in `util/`:
+`AppLogger`, `HapticFeedback`, `Platform`, `TimeUtils`, `HttpLogServer`, `AppBackHandler`.
 
 ---
 
-## 4. Shared Architecture (commonMain)
+## 3. WiZ protocol - invariants
 
-All paths below are relative to `composeApp/src/commonMain/kotlin/com/rtapps/bulbous/`.
+Wire reference (transport, message format, method tables, `setPilot` params, scene IDs,
+discovery mechanics, error codes): [docs/wiz-protocol.md](./docs/wiz-protocol.md). Read it
+before touching `protocol/`, renaming a command parameter, or changing discovery. Port
+38899 (commands) / 38900 (heartbeat).
 
-### 4.1 Data Models (`model/`)
+Networking rules enforced in code - keep them intact:
 
-- `WizBulb.kt` — the central entity, `@Immutable` with all-`val` fields (the repository is fully copy-on-write). Key fields beyond bulb state: `alias`, `homeId`, `isHidden`, `isRoom`. Rooms are virtual bulbs whose MAC starts with `WizBulb.ROOM_MAC_PREFIX` (`"room_"`); use the `List<WizBulb>.physical()` / `.rooms()` extensions instead of string checks.
-- `WizMessages.kt` — request/response DTOs (kotlinx.serialization).
-- `WizHome.kt`, `Room.kt`, `AppSettings.kt`, `WizError.kt`, `BulbousConstants.kt` (named constants — no magic numbers).
+- **Retries**: UDP is lossy; commands retry with intervals until a response arrives.
+- **Rate limiting**: `network/RateLimiter` guards command floods; the check runs BEFORE
+  encode/socket work in `sendCommand`.
+- **Throttling**: slider changes are debounced (~100ms); responsive post-control polls are
+  debounced per-MAC.
+- **Threading**: ALL network I/O on `Dispatchers.IO`. Android throws
+  `NetworkOnMainThreadException` otherwise.
+- **Timeout**: 2-5s before declaring a bulb unreachable.
+- **Refresh economics**: periodic refresh polls only physical, non-hidden bulbs (1
+  `getPilot` per bulb steady-state; `getSystemConfig` only when capabilities are missing).
+  No-op refreshes skip emission and persistence.
+- **Reachability is evidence, not inference**: a failed read marks a bulb offline only when
+  it is evidence about the bulb - an unanswered request (`WizError.NoAnswerError`) on a
+  network this phone shares with the bulb (`BulbReachability`). A send the OS refused
+  (Android 17 answers `EPERM` to a background local-network send), no route, or a phone on
+  mobile data/another Wi-Fi leaves the last known state alone. Unknown is not offline: the
+  offline notice reads that state as "needs attention", so a fabricated mark becomes a false
+  "Bulb not responding" for every bulb.
 
-### 4.2 Protocol Layer (`protocol/`)
+---
 
-- `WizMessageCodec.kt` — pure JSON encode/decode, the most heavily unit-tested unit.
-- `BulbousProtocol.kt` — public protocol facade.
-- `protocol/core/` — `BulbousDiscovery` (broadcast + subnet scan), `BulbousBulbControl` (setPilot/getPilot per bulb), `BulbousProtocolCore` (send/receive with id validation).
+## 4. Architecture (`commonMain`)
 
-### 4.3 State Management (`repository/`)
+Paths relative to `composeApp/src/commonMain/kotlin/com/rtapps/bulbous/`.
 
-`BulbRepository` owns `StateFlow<List<WizBulb>>` but is deliberately decomposed; do not grow it back into a god class. Collaborators:
+### 4.1 Models (`model/`)
+`WizBulb.kt` - the central entity, `@Immutable`, all-`val` (the repository is
+copy-on-write): `alias`, `homeId`, `isHidden`, `isRoom`. Rooms are virtual bulbs whose MAC
+starts with `WizBulb.ROOM_MAC_PREFIX` (`"room_"`); use `List<WizBulb>.physical()` /
+`.rooms()` instead of string checks. Also `WizMessages.kt` (DTOs), `WizHome.kt`, `Room.kt`,
+`AppSettings.kt`, `WizError.kt`, `BulbousConstants.kt` (named constants - no magic numbers).
 
-| Class | Responsibility |
-|-------|---------------|
+### 4.2 Protocol (`protocol/`)
+`WizMessageCodec.kt` (pure JSON encode/decode, the most heavily tested unit),
+`BulbousProtocol.kt` (public facade), and `protocol/core/`: `BulbousDiscovery` (broadcast +
+subnet scan), `BulbousBulbControl` (setPilot/getPilot), `BulbousProtocolCore` (send/receive
+with id validation - response id mismatch is discarded, it prevents UDP cross-talk).
+
+### 4.3 State (`repository/`)
+`BulbRepository` owns `StateFlow<List<WizBulb>>` but is deliberately decomposed; do not grow
+it back into a god class.
+
+| Collaborator | Responsibility |
+|---|---|
 | `DiscoveryCoordinator` | discover + refresh-by-IP |
 | `BulbRefresher` | single-bulb refresh with discovery fallback |
 | `BulbCrudOperations` | add/update/remove/clear |
 | `GlobalActionExecutor` | toggleAll / setGlobal* fanout |
 | `HomeRoomManager` | home/Room CRUD |
-| `HomeAutoSwitcher` | Wi-Fi (BSSID/SSID) home switching loop with backoff |
+| `HomeAutoSwitcher` | Wi-Fi (BSSID/SSID) home switching with backoff |
 | `RoomVirtualBulb` | pure Room-state aggregation |
-| `BulbActionsFacade` | THE single place for active-home + `!isHidden` visibility filtering; all Android platform surfaces consume it (`awaitReady`, `visibleEntities`, `toggleEntity`, `toggleAllVisible`) |
+| `BulbActionsFacade` | THE single place for active-home + `!isHidden` filtering |
 
-Patterns to preserve: optimistic updates with exact-snapshot rollback (`withOptimisticUpdate`), single-lock state mutation (`BulbStateManager`), `applyToRoomOrBulb` fanout helper, repository-owned 300ms responsive poll after control actions (ViewModel must NOT schedule its own refreshes).
+Patterns to preserve: optimistic updates with exact-snapshot rollback
+(`withOptimisticUpdate`), single-lock state mutation (`BulbStateManager`),
+`applyToRoomOrBulb` fanout helper, and a repository-owned 300ms responsive poll after
+control actions (the ViewModel must NOT schedule its own refreshes).
 
-`repository/core/` — `BulbPersistence`, `BulbStateManager`, `BulbStorage` (expect), `BulbStoragePersistenceAdapter`, `RoomsMigration` (the settings read path: accepts the groups-era `"groups"` key and `group_`-prefixed Room ids, upgrades them on load — the only place legacy vocabulary may appear). **Never silently rename persisted keys** (SharedPreferences keys, JSON schema) — breaking storage changes need an explicit migration note.
+`repository/core/`: `BulbPersistence`, `BulbStateManager`, `BulbStorage` (expect),
+`BulbStoragePersistenceAdapter`, `RoomsMigration` (the settings read path: accepts the
+groups-era `"groups"` key and `group_`-prefixed Room ids and upgrades them on load - the
+only place legacy vocabulary may appear).
 
 ### 4.4 ViewModel (`viewmodel/`)
-
-`BulbViewModel` is a thin delegation layer over `DiscoveryController` and `HomeRoomController` (plain classes constructed inline — not Koin-managed, since they close over `viewModelScope`). `ThemeViewModel` handles theme state.
+`BulbViewModel` is a thin delegation layer over `DiscoveryController` and
+`HomeRoomController` (plain classes built inline - not Koin-managed, they close over
+`viewModelScope`). `ThemeViewModel` handles theme state.
 
 ### 4.5 DI (`di/`)
-
-Koin. `AppModule.kt` in common, `PlatformModule.android.kt` / `PlatformModule.jvm.kt` per platform. There is ONE `BulbRepository` singleton; never construct repositories ad hoc.
+Koin: `AppModule.kt` in common, `PlatformModule.android.kt` / `PlatformModule.jvm.kt` per
+platform. ONE `BulbRepository` singleton - never construct repositories ad hoc.
 
 ### 4.6 UI (`ui/`)
+Design system v2 - Material 3 Expressive (canonical decision:
+[docs/adr/0001](./docs/adr/0001-m3-expressive-design-system.md); the One UI 8.5 "Calm+Glow"
+spec in `docs/design/` is historical).
 
-Design system v2 — Material 3 Expressive (canonical decision in `docs/adr/0001-m3-expressive-design-system.md`; the One UI 8.5 / "Calm+Glow" spec in `docs/design/` is historical):
-
-- `ui/theme/` — `Theme.kt` (`MaterialExpressiveTheme` with the expressive `MotionScheme`, M3 baseline color scheme, app typeface on the M3E type scale, `LocalReduceMotion`), `ExtendedColors.kt` (`BulbousTheme.colors`: ink2/ink3/chip/glow/statusOnline/..., derived from the active `ColorScheme`), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact` + squircle), `Spacing.kt`. Use tokens, never literal colors/radii/spacing.
-- `ui/shell/` — the app shell: `AppShell.kt` (2 tabs Luces | Ajustes + center quick-actions button, Control/Manage as pushed routes, bottom bar leaves the screen while a pushed route shows), `QuickActionsSheet.kt` (the center sheet: whole-home on/off + saved Scenes), `ShellNav.kt` (route/tab state), `ErrorSurface.kt` (the one root-level error banner, in the layout flow so it never covers actions).
-- `ui/components/` — shared controls replace raw Material equivalents: `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`, `SquircleIconBox`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via `drawWithCache` — keep it that way, it was the worst UI hotspot).
-- **Dialogs**: everything goes through `OneUiDialog` (real backdrop blur via haze; `App.kt` root is the `hazeSource` and the only `hazeEffect` consumer), which submits itself to the app's single `DialogHost` (`ui/components/DialogHost.kt`, rendered once from `App.kt`) — one dialog at a time, a second request replaces the first. Never add a raw `AlertDialog`/`Dialog`.
-- `ui/screens/` — `LucesScreen`, `BulbControlScreen` (+ `control/` sections), `ManageScreen` (+ `manage/` sections, sections keyed on the route's `ManageSection`), `SettingsScreen`, `OnboardingScreen`, `ScanningScreen`.
-- Strings are localized (EN + ES) in `composeResources/values(-es)/strings.xml`; keep both in sync.
+- `ui/theme/` - `Theme.kt` (`MaterialExpressiveTheme`, expressive `MotionScheme`, M3
+  baseline scheme, app typeface, `LocalReduceMotion`), `ExtendedColors.kt`
+  (`BulbousTheme.colors`: ink2/ink3/chip/glow/statusOnline/statusOffline, derived from the
+  active `ColorScheme`), `Shapes.kt` (`BulbousShapes.card/dialog/pill/compact` + squircle),
+  `Spacing.kt`. Use tokens, never literal colors/radii/spacing.
+- `ui/shell/` - `AppShell.kt` (2 tabs Luces | Ajustes + center quick-actions button;
+  Control/Manage are pushed routes and the bottom bar leaves the screen while one shows),
+  `QuickActionsSheet.kt`, `ShellNav.kt`, `ErrorSurface.kt` (the one root-level error banner,
+  in the layout flow so it never covers actions).
+- `ui/components/` - shared controls that replace raw Material equivalents:
+  `BulbousSwitch`, `BulbousSlider`/`BulbousGradientSlider`/`BrightnessSliderControl`,
+  `SquircleIconBox`, `SceneTileGrid`, `ColorWheel` (rasterized once per size via
+  `drawWithCache` - keep it that way, it was the worst UI hotspot), `ScreenHeader` (the one
+  header for pushed screens, back button + title + optional trailing action).
+- **Dialogs**: everything goes through `OneUiDialog` (real backdrop blur via haze; `App.kt`
+  is the `hazeSource` and the only `hazeEffect` consumer), which submits itself to the
+  app's single `DialogHost` (`ui/components/DialogHost.kt`, rendered once from `App.kt`) -
+  one dialog at a time, a second request replaces the first. Never add a raw
+  `AlertDialog`/`Dialog`.
+- `ui/screens/` - `LucesScreen`, `BulbControlScreen` (+ `control/`), `ManageScreen` (+
+  `manage/`), `SettingsScreen`, `OnboardingScreen`, `ScanningScreen`.
+- Strings: localized EN + ES in `composeResources/values(-es)/strings.xml`.
 
 ---
 
-## 5. Android Platform Integration (androidMain)
+## 5. Android surfaces (`androidMain`)
 
-Package `com.rtapps.bulbous`; all surfaces resolve dependencies via Koin and await repository readiness (`BulbActionsFacade.awaitReady()`) before acting — never read `bulbs.value` before initialization completes.
+All surfaces resolve dependencies via Koin and await repository readiness
+(`BulbActionsFacade.awaitReady()`) before acting - never read `bulbs.value` before
+initialization completes.
 
 | Surface | Class | Notes |
-|---------|-------|-------|
-| Quick Settings tile | `tile/BulbousTileService` | Multi-bulb dialog (localized strings), toggle-all support |
-| Device Controls (API 30+) | `controls/BulbousControlsService` | `ToggleTemplate`/`RangeTemplate`; uses kotlinx-coroutines-jdk9 `Flow.asPublisher()` collected on the service scope (do NOT hand-roll Flow→Publisher adapters — the old one leaked scopes) |
-| Home-screen widget | `widget/BulbousWidget` (Glance) + `BulbousWidgetReceiver`, `ToggleBulbAction`, `RefreshAction`, `WidgetUpdater` | Repository subscription is gated on `hasWidgets()` with `onEnabled`/`onDisabled` lifecycle |
-| App entry | `BulbousApplication` (Koin init, logger `appContext`), `MainActivity` (held via `WeakReference`, never a static strong ref) |
+|---|---|---|
+| Quick Settings tile | `tile/BulbousTileService` | Multi-bulb dialog (localized), toggle-all |
+| Device Controls (API 30+) | `controls/BulbousControlsService` | `ToggleTemplate`/`RangeTemplate`; uses kotlinx-coroutines-jdk9 `Flow.asPublisher()` collected on the service scope - do NOT hand-roll Flow to Publisher adapters |
+| Home-screen widget | `widget/BulbousWidget` (Glance) + `BulbousWidgetReceiver`, `ToggleBulbAction`, `RefreshAction`, `WidgetUpdater` | Repository subscription gated on `hasWidgets()` via `onEnabled`/`onDisabled` |
+| App entry | `BulbousApplication` (Koin init, logger `appContext`), `MainActivity` (held via `WeakReference`, never a static strong ref) | |
 
-**Permissions** (manifest — keep minimal):
+**Permissions** (keep minimal):
 
 ```xml
 <uses-permission android:name="android.permission.INTERNET" />
@@ -164,92 +228,222 @@ Package `com.rtapps.bulbous`; all surfaces resolve dependencies via Koin and awa
 <uses-permission android:name="android.permission.VIBRATE" />
 ```
 
-`CHANGE_WIFI_MULTICAST_STATE` was deliberately removed (no MulticastLock exists) — do not re-add without one.
+`CHANGE_WIFI_MULTICAST_STATE` was deliberately removed (no MulticastLock exists) - do not
+re-add it without one.
 
-Visibility rule: platform surfaces must NOT re-derive `bulbs.filter { it.homeId == activeHomeId && !it.isHidden }` locally — that filter lives only in `BulbActionsFacade`.
-
----
-
-## 6. Windows/Desktop Platform Integration (jvmMain)
-
-- `main.kt` — entry point (`com.rtapps.bulbous.MainKt`), Koin init, HiDPI setup (`sun.java2d.dpiaware=true` for Windows multi-monitor scaling), loads persisted bulbs on launch.
-- `BulbousTray.kt` — system tray with per-bulb toggle menu (`TrayBulbEntry` projection + `distinctUntilChanged` so the menu only rebuilds on real changes). Window close hides to tray; Exit quits.
-- `FileBulbStorage.kt` — JSON persistence in the user's app-data directory; all I/O on `Dispatchers.IO` (first-frame jank fix — keep it off the main thread).
-- **Packaging**: `packagePortableRelease` (portable ZIP), `packageMsi`. Needs a full JDK with jpackage — Android Studio JBR lacks it; see CLAUDE.md. The trimmed JRE modules (`java.instrument`, `jdk.unsupported`) come from `:composeApp:suggestRuntimeModules` — re-run it after adding dependencies that touch new JDK modules.
+**Visibility rule**: platform surfaces must NOT re-derive
+`bulbs.filter { it.homeId == activeHomeId && !it.isHidden }` locally - that filter lives only
+in `BulbActionsFacade`.
 
 ---
 
-## 7. Lessons from Previous Implementations
+## 6. Desktop (`jvmMain`)
 
-**Regressions reference** — [docs/lessons.md](./docs/lessons.md): every regression this project already
-paid for (discovery, threading, cross-talk, leaks, jank, stale surfaces, `%s` frames) with its root
-cause and the fix that holds it. Read it before reworking discovery, networking, persistence or the
-platform surfaces, and add a row when a new regression is fixed.
+- `main.kt` - entry point (`com.rtapps.bulbous.MainKt`), Koin init, HiDPI setup
+  (`sun.java2d.dpiaware=true` for multi-monitor scaling), loads persisted bulbs on launch.
+- `BulbousTray.kt` - tray with per-bulb toggle menu (`TrayBulbEntry` projection +
+  `distinctUntilChanged` so the menu rebuilds only on real change). Window close hides to
+  tray; Exit quits (and must run `repository.close()`).
+- `FileBulbStorage.kt` - JSON persistence in the user app-data directory, all I/O on
+  `Dispatchers.IO` (first-frame jank fix - keep it off the main thread).
+- **Packaging**: `packagePortableRelease` (ZIP), `packageMsi`. Needs a full JDK with
+  jpackage - Android Studio JBR lacks it (see 11). The trimmed JRE modules come from
+  `:composeApp:suggestRuntimeModules` - re-run it after adding dependencies that touch new
+  JDK modules.
 
 ---
 
-## 8. Build & Run
+## 7. Lessons
 
-Run via `cmd.exe` from WSL (see CLAUDE.md for JAVA_HOME specifics):
+[docs/lessons.md](./docs/lessons.md) - every regression this project already paid for
+(discovery, threading, cross-talk, leaks, jank, stale surfaces, `%s` frames) with root cause
+and the fix that holds it. Read it before reworking discovery, networking, persistence or a
+platform surface, and add a row when a new regression is fixed.
+
+---
+
+## 8. Coding standards
+
+### 8.1 Naming and files
+- Root package `com.rtapps.bulbous`, mirrored per source set.
+- Domain types use the **Bulbous** prefix (`BulbousProtocol`, `BulbousTileService`), not the
+  legacy `Wiz` prefix - the rename is deliberate; do not reintroduce `Wiz*` names. Existing
+  `Wiz*` names (`WizBulb`, `WizMessageCodec`, `WizError`, `WizHome`) are the model layer and
+  stay as they are.
+- Class names match file names (`BulbRepository` in `BulbRepository.kt`): PascalCase
+  classes/composables, camelCase functions/properties, `SCREAMING_SNAKE_CASE` top-level
+  `const val`.
+- Platform file suffixes: `.android.kt` / `.jvm.kt`. Never mix platform logic into a
+  common-suffixed file.
+
+### 8.2 Theming and UI values
+Never hardcode user-visible strings, colors, shapes, or spacing dp in a composable. Strings
+go through `Res.string.<key>`; colors through `MaterialTheme.colorScheme.*` or
+`BulbousTheme.colors`; shapes through `BulbousShapes`; spacing through `Spacing`. A new
+visual constant is added to the theme first, then referenced - no one-off inline values.
+Component anatomy dimensions (icon sizes, borders) stay literal.
+
+### 8.3 Strings
+Every key exists in **both** `composeResources/values/strings.xml` and
+`values-es/strings.xml` (and both `androidMain/res/values(-es)/strings.xml` sets). A key on
+one side only is a bug. Placeholders use `stringResource(Res.string.foo, arg)` - never
+manual concatenation, never bare `%s`/`%d` (CMP substitutes only positional placeholders;
+`ResourceLintTest` fails the build on that).
+
+### 8.4 Errors
+`Result<T>` for anything that can fail (network, storage, parsing); no unchecked exceptions
+across repository -> viewmodel -> UI. Every `catch` in a `suspend` function MUST rethrow
+`CancellationException` before handling others - swallowing it breaks structured concurrency
+and leaks scopes. Optimistic updates carry a rollback path through one shared helper, never
+copy-pasted per call site. Failures that reach the UI go through `FailureText` to a localized
+reason.
+
+### 8.5 Logging
+`AppLogger` (expect/actual) - never `println`/`System.out`. Log protocol send/receive
+failures, discovery timeouts, repository state-transition errors and uncaught service
+callback exceptions. Never log full UDP payloads at info level in release, nor persisted
+content that resembles user data.
+
+### 8.6 Anti-patterns
+
+- More than one `BulbRepository` in the process (duplicates polling loops and persistence).
+- String-prefix type checks (`mac.startsWith("group_")`) - use `isRoom`/`physical()`/`rooms()`.
+- Copy-pasted fanout or optimistic-update logic - extract a collaborator.
+- God classes: when a file balloons (repository/viewmodel/screen files have hit 800-1600
+  lines), decompose into `core/` collaborators. `ResourceLintTest` fails source files over
+  700 lines under `ui/screens` and `repository`.
+- Global static singletons (`Application.instance.repository`) - Koin only.
+
+---
+
+## 9. Testing
+
+`kotlin-test` in `composeApp/src/commonTest`, executed through `jvmTest` (the primary local
+gate; CI runs the same tasks). No coverage tool; coverage is judged by whether the critical
+paths have direct cases. Fakes are hand-written (`FakeBulbousProtocol`, `FakeBulbPersistence`)
+- no mocking framework, keep `commonTest` dependency-free.
+
+Test names are backtick-quoted sentences:
+`` `toggleBulb rolls back optimistic state on network failure`() ``.
+
+Critical paths that must have cases: protocol message construction (`setPilot`, `getPilot`,
+`registration`, `pulse`) and response parsing (malformed/partial JSON, WiZ error codes
+-32700..-32603); repository state transitions (discovery merge, toggle, optimistic rollback,
+Room fanout, refresh merge preserving `isHidden`); persistence round-trip against a fake
+`BulbStorage`; the lint guards in `jvmTest` (`ResourceLintTest`: string parity, placeholders,
+spacing tokens, file size; contrast tokens assert AA in both schemes).
+
+Live integration without hardware: `go run tools/mock-wiz/main.go` (UDP 38899, `-n N` bulbs,
+echoes the request id so the cross-talk guard accepts replies).
 
 ```bash
-# Validation gate — run before every commit
+# single class
+gradlew.bat :composeApp:jvmTest --tests "com.rtapps.bulbous.repository.BulbRepositoryTest"
+```
+
+---
+
+## 10. Issue tracker
+
+GitHub Issues via the `gh` CLI is the tracker of record - no work items are filed anywhere
+else.
+
+- Create: `gh issue create --title "..." --body "..."` (heredoc for multi-line).
+- Read: `gh issue view <n> --comments`; list with `--json number,title,body,labels,comments`.
+- Comment / label / close: `gh issue comment|edit --add-label|close`.
+- Dependencies: GitHub native issue dependencies (`gh api ... /issues/<child>/dependencies/blocked_by`
+  with the blocker's database id) are the canonical blocking representation; blockers all
+  closed means unblocked.
+
+**Triage labels**: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`,
+`wontfix`.
+
+---
+
+## 11. Build and run (WSL against the Windows toolchain)
+
+The repo lives on `/mnt/c`; WSL's own JDK 25 is newer than this Gradle line supports, so run
+Gradle through `cmd.exe`:
+
+```bash
+cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat <tasks> --console=plain"
+```
+
+- No space before `&&`; avoid escaped inner quotes (cmd mangles them into task names).
+- `gradlew` is committed LF + executable via `.gitattributes` (Linux/CI runs it directly);
+  `gradlew.bat` stays CRLF.
+- **Android builds**: Android Studio JBR (path above).
+- **Desktop packaging** (`createReleaseDistributable`, `packageMsi`, `suggestRuntimeModules`)
+  needs jpackage, which JBR lacks: use the full JDK at
+  `%USERPROFILE%\.gradle\jdks\eclipse_adoptium-21-amd64-windows.2`. The daemon and
+  configuration cache pin the JVM - run `gradlew --stop` first, add
+  `--no-configuration-cache` if the wrong JDK persists.
+- R8/lint emit "error occurred when parsing kotlin metadata" warnings (R8 8.13.19 knows
+  Kotlin 2.3, the build uses 2.4.21) - noise on minified release builds; judge by the result.
+
+```bash
+# gate (before every commit)
 gradlew.bat :composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest
 
 # Android
 gradlew.bat :composeApp:assembleDebug
-gradlew.bat :composeApp:assembleRelease      # R8 minified
+gradlew.bat :composeApp:assembleRelease          # R8 minified + shrinking
 
 # Desktop
-gradlew.bat :composeApp:run
+gradlew.bat :composeApp:run                      # or :composeApp:compileKotlinJvm for a compile check
 gradlew.bat :composeApp:packagePortableRelease
+gradlew.bat :composeApp:packageMsi               # needs the full JDK
 
-# Mock bulb (end-to-end UDP testing without hardware)
+# Compose compiler reports (opt-in) -> build/compose_reports
+gradlew.bat :composeApp:compileDebugKotlin -PcomposeReports
+
+# Mock bulb (UDP 38899), then run the app; it logs "Found bulbs | count=N"
 go run tools/mock-wiz/main.go
 ```
 
-Tests: `kotlin-test` in `commonTest`, run through `jvmTest`. Standards (naming, required coverage paths) in `.specs-fire/standards/testing-standards.md`. Usually no Android device is attached — flag on-device verification steps as pending rather than skipping them silently.
-
 ---
 
-## 9. File & Module Layout (actual)
+## 12. Layout
 
 ```
 composeApp/src/
 ├── commonMain/kotlin/com/rtapps/bulbous/
-│   ├── App.kt                       # Root composable, hazeSource, navigation
-│   ├── di/AppModule.kt              # Koin module (single BulbRepository)
+│   ├── App.kt                       # root composable, hazeSource, navigation, DialogHost
+│   ├── di/                          # Koin module (single BulbRepository)
 │   ├── model/                       # WizBulb, WizHome, Room, AppSettings, WizMessages, constants
-│   ├── network/                     # UdpSocket/UdpSocketPool (expect), RateLimiter, WifiManager (expect)
-│   ├── protocol/                    # BulbousProtocol, WizMessageCodec, core/ (discovery, control, protocol core)
-│   ├── repository/                  # BulbRepository + collaborators, BulbActionsFacade, core/ (persistence, storage)
-│   ├── ui/
-│   │   ├── components/              # BulbousSwitch/Slider, OneUiDialog, ColorWheel, BulbCard, ...
-│   │   ├── screens/                 # Luces, BulbControl (+control/), Manage (+manage/), Settings, Onboarding, Scanning
-│   │   └── theme/                   # Theme, ExtendedColors, Shapes, Spacing
-│   ├── util/                        # AppLogger (expect), HttpLogServer (expect, debug-gated), haptics, error handling
-│   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeRoomController, ThemeViewModel
-├── commonMain/composeResources/     # Shared strings (values + values-es), drawables, fonts
-├── commonTest/kotlin/com/rtapps/bulbous/
-│   ├── protocol/                    # WizMessageCodecTest
-│   ├── repository/                  # BulbRepositoryTest, BulbActionsFacadeTest, HomeAutoSwitcherTest, fakes
-│   └── util/                        # MemoryLogStorageTest
-├── jvmTest/kotlin/com/rtapps/bulbous/
-│   ├── lint/                        # ResourceLintTest (strings parity/placeholders, spacing tokens, file size)
-│   └── repository/                  # storage + backup round-trip tests (real files)
-├── androidMain/kotlin/com/rtapps/bulbous/
-│   ├── BulbousApplication.kt, MainActivity.kt
-│   ├── controls/, tile/, widget/    # Platform surfaces (section 5)
-│   ├── di/, network/, repository/core/, util/   # actual implementations
-│   └── res/                         # values + values-es strings, icons, widget XML
-└── jvmMain/kotlin/com/rtapps/bulbous/
-    ├── main.kt, BulbousTray.kt
-    └── di/, network/, repository/core/, util/   # actual implementations
+│   ├── network/                     # UdpSocket/UdpSocketPool (expect), RateLimiter, WifiManager
+│   ├── protocol/                    # BulbousProtocol, WizMessageCodec, core/
+│   ├── repository/                  # BulbRepository + collaborators, BulbActionsFacade, core/
+│   ├── ui/                          # components/, screens/ (+control/, manage/), shell/, theme/
+│   ├── util/                        # AppLogger, HttpLogServer, haptics, error handling
+│   └── viewmodel/                   # BulbViewModel, DiscoveryController, HomeRoomController
+├── commonMain/composeResources/     # shared strings (values + values-es), drawables, fonts
+├── commonTest/kotlin/com/rtapps/bulbous/    # protocol/, repository/, viewmodel/, util/ + fakes
+├── jvmTest/kotlin/com/rtapps/bulbous/       # lint/ (ResourceLintTest), repository/ storage tests
+├── androidMain/kotlin/com/rtapps/bulbous/   # app entry, controls/, tile/, widget/, actuals, res/
+└── jvmMain/kotlin/com/rtapps/bulbous/       # main.kt, BulbousTray, actuals
 
-baselineprofile/                     # Baseline-profile generator (needs device/emulator)
+baselineprofile/                     # startup-profile generator (needs a device/emulator)
 tools/mock-wiz/main.go               # Go mock bulb: UDP 38899, registration/getPilot/setPilot
-docs/                                # wiz-protocol.md, lessons.md, redesign-brief.md, adr/, design/ (historical)
-.specs-fire/                         # FIRE workflow: intents/, standards/ (constitution, coding, testing), runs/
+docs/                                # every reference document (index below)
 ```
 
+---
 
+## 13. Docs index
+
+| File | Contents |
+|---|---|
+| [TODO.md](./TODO.md) | Active work tracker |
+| [docs/GLOSSARY.md](./docs/GLOSSARY.md) | Domain vocabulary - use its terms, do not drift to synonyms |
+| [docs/wiz-protocol.md](./docs/wiz-protocol.md) | Wire protocol: transport, methods, params, scenes, error codes |
+| [docs/lessons.md](./docs/lessons.md) | Past regressions and the fixes that hold them |
+| [docs/device-verify-checklist.md](./docs/device-verify-checklist.md) | On-device verification steps |
+| [docs/adr/](./docs/adr/) | Architecture decisions (M3 Expressive, app-side Android-only Schedules) - flag, never silently contradict |
+| [docs/research/](./docs/research/) | Research notes (Android 17 local-network behaviour, WiZ schedules/capabilities, publishing and legal). Source-material paths they cite under `.scratch/` were local scratch and were removed on 2026-11-23 - the notes stand on their own. |
+| [docs/design/](./docs/design/) | Historical design references (pre-M3E) |
+| [docs/redesign-brief.md](./docs/redesign-brief.md), [docs/stability-audit-2026-09-15.md](./docs/stability-audit-2026-09-15.md), [docs/archive/](./docs/archive/) | Historical briefs, audit, superseded specs |
+
+Project skills live in `.agents/skills/` (gitignored, local): `unslop` for UI de-slop
+reviews. Reinstall with `git clone --depth 1 https://github.com/heydamir/unslop` and copy
+`skills/unslop` there.

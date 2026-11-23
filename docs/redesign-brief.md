@@ -1,7 +1,7 @@
 # Bulbous redesign — grill brief (2026-10-14)
 
 Status: shared understanding confirmed 2026-10-14; prototype folded back (findings below). Feeds `/to-spec`.
-Sources: grill rounds 1-4, ADB research of the official app, `docs/adr/0001`, `GLOSSARY.md`.
+Sources: grill rounds 1-4, ADB research of the official app, `docs/adr/0001`, `docs/GLOSSARY.md`.
 
 ## Destination
 
@@ -42,7 +42,7 @@ reduced-motion still honored. No version pins — latest including alphas (mater
 
 ## Domain
 
-`GLOSSARY.md` governs. Home (network location) -> Bulbs; **Room** = multi-bulb entity, one Room
+`docs/GLOSSARY.md` governs. Home (network location) -> Bulbs; **Room** = multi-bulb entity, one Room
 per Bulb (official model); **Light mode** = one-tap preset; **Scene** = Room/Bulb-scoped captured
 snapshot; **Effect** = phone-driven UDP animation; **Quick action**; **Hidden bulb**. The word
 "group" dies everywhere.
@@ -72,6 +72,9 @@ Quality bar: publish-grade — complete EN+ES, no silently dropped errors, a11y 
 Built and launch-verified: branch `prototype/nav-m3e` @ `641fa4e` (throwaway mini-project at
 `prototype/`; run `gradlew.bat --project-dir prototype run` with JAVA_HOME = Android Studio JBR
 from that worktree). Full report `prototype/REPORT.md`; screenshots `prototype/screenshots/`.
+The prototype worktree and its report were deleted with the 2026-11-23 compaction; the branch
+`prototype/nav-m3e` is still in the repo (`git worktree add` it to get the code back), and its
+findings below are what the shipped shell was built from.
 
 Answers to the four questions:
 
@@ -106,4 +109,5 @@ Next: `/to-spec`.
 ## References
 
 `docs/research/official-wiz-app-flows.md` · `docs/adr/0001-m3-expressive-design-system.md` ·
-`GLOSSARY.md` · `.scratch/official-wiz/` (screenshots, local only)
+`docs/GLOSSARY.md` (the `.scratch/official-wiz/` screenshot set was local scratch, removed
+2026-11-23)

@@ -1,40 +1,34 @@
-This is a Kotlin Multiplatform project targeting Android, Desktop (JVM).
+# Bulbous
 
-* [/composeApp](./composeApp/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-  - [commonMain](./composeApp/src/commonMain/kotlin) is for code that’s common for all targets.
-  - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-    For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-    the [iosMain](./composeApp/src/iosMain/kotlin) folder would be the right place for such calls.
-    Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./composeApp/src/jvmMain/kotlin)
-    folder is the appropriate location.
+A multi-bulb WiZ smart-light controller for **Android** and **Windows desktop**, built with
+Kotlin Compose Multiplatform. Bulbs are driven over the local LAN with the reverse-engineered
+WiZ UDP + JSON protocol (port 38899) - no cloud, no account, no authentication.
 
-### Build and Run Android Application
+Homes (network locations, auto-switched by Wi-Fi) and Rooms (virtual bulbs that fan commands
+out to their members), a Quick Settings tile, Device Controls, a Glance widget and a desktop
+tray all share the same protocol, discovery and state layer.
 
-To build and run the development version of the Android app, use the run configuration from the run widget
-in your IDE’s toolbar or build it directly from the terminal:
-- on macOS/Linux
-  ```shell
-  ./gradlew :composeApp:assembleDebug
-  ```
-- on Windows
-  ```shell
-  .\gradlew.bat :composeApp:assembleDebug
-  ```
+## Docs
 
-### Build and Run Desktop (JVM) Application
+| File | Contents |
+|---|---|
+| [AGENTS.md](./AGENTS.md) | Architecture, protocol invariants, coding/testing standards, build commands |
+| [TODO.md](./TODO.md) | Active work |
+| [docs/](./docs) | Protocol reference, lessons, glossary, ADRs, research |
 
-To build and run the development version of the desktop app, use the run configuration from the run widget
-in your IDE’s toolbar or run it directly from the terminal:
-- on macOS/Linux
-  ```shell
-  ./gradlew :composeApp:run
-  ```
-- on Windows
-  ```shell
-  .\gradlew.bat :composeApp:run
-  ```
+## Build and run
 
----
+From WSL against the Windows toolchain (details in [AGENTS.md](./AGENTS.md#11-build-and-run-wsl-against-the-windows-toolchain)):
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+```bash
+# validation gate
+cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat :composeApp:compileDebugKotlin :composeApp:processDebugResources :composeApp:jvmTest"
+
+# Android APK
+cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat :composeApp:assembleDebug"
+
+# desktop
+cmd.exe /c "set JAVA_HOME=%USERPROFILE%\AppData\Local\Programs\Android Studio\jbr&& gradlew.bat :composeApp:run"
+```
+
+No bulbs at hand? `go run tools/mock-wiz/main.go` puts up fake bulbs on UDP 38899.
