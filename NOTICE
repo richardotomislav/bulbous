@@ -1,0 +1,14 @@
+Bulbous — Third-Party Notices and Attributions
+
+This project is licensed under the GNU General Public License v3.0 (see LICENSE).
+It includes or references the following third-party works:
+
+1. pywizlight
+   - Project: https://github.com/sbidy/pywizlight
+   - License: MIT License
+   - Usage: Reference for the WiZ scene ID table documented in docs/wiz-protocol.md
+     and mapped in Bulbous's scene definitions.
+
+2. Hanken Grotesk
+   - License: SIL Open Font License 1.1
+   - Full license text: composeApp/src/commonMain/composeResources/font/hanken_grotesk_OFL.txt
