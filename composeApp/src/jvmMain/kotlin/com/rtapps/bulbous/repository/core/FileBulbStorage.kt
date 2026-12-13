@@ -10,6 +10,7 @@ import java.io.File
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * File-based implementation of BulbStorage for desktop using JSON.
@@ -38,21 +39,25 @@ class FileBulbStorage {
         }
     }
 
-    private val storageFile: File by lazy {
+    private val storageDir: File by lazy {
         val dir = File(System.getProperty("user.home"), STORAGE_DIR)
         if (!dir.exists()) {
             dir.mkdirs()
         }
-        File(dir, STORAGE_FILE)
+        try {
+            Files.setPosixFilePermissions(dir.toPath(), PosixFilePermissions.fromString("rwx------"))
+        } catch (_: UnsupportedOperationException) {
+            // Non-POSIX filesystem (e.g., Windows): ignore.
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            logger.w("FileBulbStorage", "Could not tighten permissions on ${dir.absolutePath}: ${e.message}")
+        }
+        dir
     }
 
-    private val settingsFile: File by lazy {
-        val dir = File(System.getProperty("user.home"), STORAGE_DIR)
-        if (!dir.exists()) {
-            dir.mkdirs()
-        }
-        File(dir, SETTINGS_FILE)
-    }
+    private val storageFile: File by lazy { File(storageDir, STORAGE_FILE) }
+
+    private val settingsFile: File by lazy { File(storageDir, SETTINGS_FILE) }
 
     suspend fun loadBulbs(): List<WizBulb> = withContext(Dispatchers.IO) {
         if (!storageFile.exists()) return@withContext emptyList()

@@ -5,15 +5,14 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
-import java.io.BufferedReader
-import java.io.InputStreamReader
-import java.io.PrintWriter
-import java.net.ServerSocket
-import java.net.SocketException
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import kotlinx.coroutines.cancel
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
+import java.net.ServerSocket
+import java.net.SocketException
 
 actual class HttpLogServer actual constructor() {
     private var serverJob: Job? = null
@@ -36,7 +35,7 @@ actual class HttpLogServer actual constructor() {
                     AppLogger().i("HttpLogServer", "Log server started on port $currentPort. Accessible via http://<device-ip>:$currentPort")
                     break
                 } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     attempts++
                     AppLogger().w("HttpLogServer", "Port $currentPort is busy, trying ${currentPort + 1}... (Attempt $attempts/$maxAttempts)")
                     currentPort++
@@ -60,23 +59,23 @@ actual class HttpLogServer actual constructor() {
                     launch {
                         connectionSemaphore.withPermit {
                             try {
-                                val reader = BufferedReader(InputStreamReader(clientSocket.getInputStream()))
-                                val writer = PrintWriter(clientSocket.getOutputStream())
+                                clientSocket.soTimeout = CLIENT_SO_TIMEOUT_MS
+                                readRequestLineCapped(clientSocket.getInputStream())
 
-                                // Read request line (e.g., GET / HTTP/1.1)
-                                val requestLine = reader.readLine()
-
-                                // Send HTTP response
                                 val logs = AppLogger("App", false).getAllLogsForExport()
                                 val html = LogPageHtml.render(logs)
+                                val bodyBytes = html.toByteArray(Charsets.UTF_8)
+                                val headerBytes = (
+                                    "HTTP/1.1 200 OK\r\n" +
+                                        "Content-Type: text/html; charset=utf-8\r\n" +
+                                        "Content-Length: ${bodyBytes.size}\r\n" +
+                                        "Connection: close\r\n\r\n"
+                                    ).toByteArray(Charsets.UTF_8)
 
-                                writer.println("HTTP/1.1 200 OK")
-                                writer.println("Content-Type: text/html; charset=utf-8")
-                                writer.println("Content-Length: ${html.toByteArray().size}")
-                                writer.println("Connection: close")
-                                writer.println()
-                                writer.print(html)
-                                writer.flush()
+                                val out = clientSocket.getOutputStream()
+                                out.write(headerBytes)
+                                out.write(bodyBytes)
+                                out.flush()
 
                                 clientSocket.close()
                             } catch (e: Exception) {
@@ -92,13 +91,13 @@ actual class HttpLogServer actual constructor() {
                     }
                 }
             } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                if (e is kotlinx.coroutines.CancellationException) throw e
                 AppLogger().e("HttpLogServer", "Failed to start log server: ${e.message}")
             } finally {
                 try {
                     serverSocket?.close()
                 } catch (e: Exception) {
-            if (e is kotlinx.coroutines.CancellationException) throw e
+                    if (e is kotlinx.coroutines.CancellationException) throw e
                     // Ignore
                 }
                 serverSocket = null
@@ -123,6 +122,26 @@ actual class HttpLogServer actual constructor() {
     actual fun close() {
         stop()
         scope.cancel()
+    }
+
+    companion object {
+        private const val CLIENT_SO_TIMEOUT_MS = 5000
+        private const val MAX_REQUEST_LINE_BYTES = 4096
+
+        private fun readRequestLineCapped(
+            input: InputStream,
+            maxBytes: Int = MAX_REQUEST_LINE_BYTES
+        ): String {
+            val out = ByteArrayOutputStream(minOf(256, maxBytes))
+            var count = 0
+            while (count < maxBytes) {
+                val b = input.read()
+                if (b == -1 || b == '\n'.code) break
+                if (b != '\r'.code) out.write(b)
+                count++
+            }
+            return out.toString(Charsets.UTF_8.name())
+        }
     }
 }
 

@@ -181,6 +181,29 @@ class BackupServiceTest {
     }
 
     @Test
+    fun `a file with external IP or hostname on a bulb is rejected and leaves the state untouched`() = runTest {
+        val persistence = seeded()
+        val before = persistence.state()
+        for (badIp in listOf("8.8.8.8", "172.32.0.1", "evil.example.com", "0.0.0.0", "255.255.255.255", "")) {
+            val payload = """{"version":1,"bulbs":[{"ip":"$badIp","mac":"FFEE00112233"}]}"""
+            val result = BackupService(persistence).restore(payload)
+            val error = assertIs<WizError.StorageError>(result.exceptionOrNull())
+            assertTrue(error.message!!.contains("disallowed IP"), "expected disallowed IP for '$badIp': ${error.message}")
+            assertEquals(before, persistence.state())
+        }
+    }
+
+    @Test
+    fun `private, link-local, and loopback IPv4 bulb addresses are accepted on restore`() = runTest {
+        for (goodIp in listOf("10.0.0.5", "172.16.0.1", "172.31.255.254", "192.168.1.50", "169.254.1.2", "127.0.0.1")) {
+            val persistence = FakeBulbPersistence()
+            val payload = """{"version":1,"bulbs":[{"ip":"$goodIp","mac":"FFEE00112233"}]}"""
+            val restored = BackupService(persistence).restore(payload)
+            assertTrue(restored.isSuccess, "expected '$goodIp' to be allowed: ${restored.exceptionOrNull()?.message}")
+        }
+    }
+
+    @Test
     fun `a file naming the same mac twice keeps the last entry instead of duplicating it`() = runTest {
         val persistence = FakeBulbPersistence()
         val payload = """

@@ -144,8 +144,8 @@ actual class AppLogger actual constructor(
         if (logsContent.isBlank()) return@withContext
         
         try {
-            val cacheDir = context.cacheDir
-            val exportFile = File(cacheDir, "wiz_controller_logs_${com.rtapps.bulbous.util.currentTimeMillis()}.txt")
+            val exportsDir = File(context.cacheDir, "exports").apply { mkdirs() }
+            val exportFile = File(exportsDir, "wiz_controller_logs_${com.rtapps.bulbous.util.currentTimeMillis()}.txt")
             FileWriter(exportFile).use { writer ->
                 writer.write(logsContent)
             }

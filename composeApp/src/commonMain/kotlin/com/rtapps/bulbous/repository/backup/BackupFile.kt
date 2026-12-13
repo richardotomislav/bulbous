@@ -84,6 +84,9 @@ fun BackupFile.validationError(): String? {
     if (settings.activeHomeId !in homes) {
         return "the active home '${settings.activeHomeId}' is not in the file"
     }
+    bulbs.firstOrNull { !isAllowedBulbIp(it.ip) }?.let { bulb ->
+        return "bulb '${bulb.mac}' has disallowed IP '${bulb.ip}' (only private, link-local, or loopback IPv4 addresses are allowed)"
+    }
     bulbs.firstOrNull { it.homeId !in homes }?.let { bulb ->
         return "bulb '${bulb.mac}' belongs to the unknown home '${bulb.homeId}'"
     }
@@ -91,6 +94,33 @@ fun BackupFile.validationError(): String? {
         return "Room '${room.id}' belongs to the unknown home '${room.homeId}'"
     }
     return null
+}
+
+/**
+ * Returns true only for strict dotted-quad IPv4 literals in local/private ranges:
+ * RFC 1918 (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), link-local (`169.254.0.0/16`),
+ * and loopback (`127.0.0.0/8`, used by local mock bulbs). Rejects hostnames and external IPs
+ * so a restored backup cannot direct UDP traffic or DNS lookups off-LAN.
+ */
+internal fun isAllowedBulbIp(ip: String): Boolean {
+    val parts = ip.split('.')
+    if (parts.size != 4) return false
+    val octets = IntArray(4)
+    for (i in 0..3) {
+        val p = parts[i]
+        if (p.isEmpty() || p.length > 3 || !p.all { it.isDigit() }) return false
+        if (p.length > 1 && p[0] == '0') return false
+        val value = p.toIntOrNull() ?: return false
+        if (value !in 0..255) return false
+        octets[i] = value
+    }
+    val o0 = octets[0]
+    val o1 = octets[1]
+    return o0 == 10 ||
+        (o0 == 172 && o1 in 16..31) ||
+        (o0 == 192 && o1 == 168) ||
+        (o0 == 169 && o1 == 254) ||
+        o0 == 127
 }
 
 private fun blankId(kind: String, ids: List<String>): String? =
